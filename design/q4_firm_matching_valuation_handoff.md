@@ -14,6 +14,16 @@ concentration and iterative 20-by-20 filters, and the embedding comparison are
 still pending. Juan owns the end-to-end pipeline and final-sample integration;
 Shuxin owns firm matching, valuation inputs, and the initial valuation benchmark.
 
+## S12 embedding pilot update
+
+An S12-only Q4 binary SVD and centered-PCA comparison, shared valuation split,
+firm/investor factor interface, and prepared RS-L-Min observed-holdings input
+are documented in [s12_svd_valuation_pilot.md](s12_svd_valuation_pilot.md).
+Juan can review the candidate-universe and paper conventions and take over the
+RS-L-Min implementation. The model is exploratory and the local holdings and
+outputs are not included in Git. Managed-portfolio predictions and RS-L-Min
+fitting are not implemented by this update.
+
 ## 1. What is available
 
 **Managed portfolio benchmark update:** A separate preliminary scoring
@@ -161,6 +171,14 @@ input files and output directory. No team embedding or final company sample has
 yet been supplied or evaluated.
 
 ## 6. Open issue: economic overlap between S12 and S34
+
+**Exploratory update (2026-11-29):** A local WRDS S12TYPE5 snapshot and
+security-level diagnostic indicate substantial potential overlap, while
+mapping coverage and date validity remain incomplete. The audit corrects an
+earlier simplification: S12 Q4 report dates include October and November,
+not only December. See [s12_s34_economic_overlap.md](s12_s34_economic_overlap.md)
+for denominators, timing, reproducible commands and limitations. Do not treat
+manager associations or common positions as proven duplication.
 
 S12 observations are funds; S34 observations are 13F reporting institutions or
 managers. A manager's S34 report can include positions already represented by
