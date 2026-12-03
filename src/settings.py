@@ -153,6 +153,17 @@ else:
 defaults["START_DATE"] = datetime.strptime("2022-01-01", "%Y-%m-%d")
 defaults["END_DATE"] = datetime.strptime("2022-12-31", "%Y-%m-%d")
 
+# The paper's single cross section: the quarter of everything the paper reports
+# for one quarter only, not averaged over 2005Q1-2022Q4. These are the text-based
+# embeddings (Section 5.2, Appendix D.2: "as of 2022.Q4"), Figure 4, Figure 7 and
+# Table 2 ("a single cross section in 2022.Q4"), and the managed portfolio
+# benchmark, Figure 12 ("The sample period is 2022.Q4").
+# It is fixed apart from the sample period on purpose: when END_DATE moves past
+# 2022, these outputs still use 2022Q4, so they can be compared with the paper.
+# The sample (START_DATE to END_DATE) must include it. A plain constant, not a
+# config() variable, so neither .env nor the command line can change it.
+PAPER_CROSS_SECTION_QUARTER = "2022Q4"
+
 
 ## File paths
 def if_relative_make_abs(path):
