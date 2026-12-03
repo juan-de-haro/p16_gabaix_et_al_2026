@@ -559,14 +559,23 @@ def task_build_chartbook_site():
 def task_s34_coverage_report():
     """Data validation table and figure for S34: filter counts and coverage."""
     out = OUTPUT_DIR / "s34_coverage"
+    s34_dir = DATA_DIR / "clean" / "s34"
+    # The sample filters (Panel C) read every quarter's holdings, so all of them
+    # are inputs: the pipeline quarter, which s34_clean builds, plus any other
+    # quarter already on disk (e.g. a full-history build).
+    pilot = s34_dir / str(pd.Period(_pipeline_quarter_end(), freq="Q"))
+    holdings = sorted(
+        {pilot / "holdings_s34.parquet", *s34_dir.glob("*/holdings_s34.parquet")}
+    )
     return {
         "actions": [[sys.executable, "src/holdings_pipeline/report_s34_coverage.py"]],
         "file_dep": [
             "src/holdings_pipeline/report_s34_coverage.py",
-            DATA_DIR / "clean" / "s34" / "filter_log_s34.parquet",
+            s34_dir / "filter_log_s34.parquet",
             DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet",
             DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp.parquet",
             MANUAL_DATA_DIR / "paper_figure2.csv",
+            *holdings,
         ],
         "targets": [
             out / "step_counts.parquet",
