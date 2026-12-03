@@ -148,8 +148,10 @@ else:
     defaults["STATA_EXE"] = get_stata_exe()
 
 ## Dates
-defaults["START_DATE"] = datetime.strptime("1913-01-01", "%Y-%m-%d")
-defaults["END_DATE"] = datetime.strptime("2024-12-31", "%Y-%m-%d")
+# Sample period of the data pulls: all four quarters of 2022 (2022Q1-2022Q4).
+# Change it here and commit, not in .env, so everyone builds the same sample.
+defaults["START_DATE"] = datetime.strptime("2022-01-01", "%Y-%m-%d")
+defaults["END_DATE"] = datetime.strptime("2022-12-31", "%Y-%m-%d")
 
 
 ## File paths

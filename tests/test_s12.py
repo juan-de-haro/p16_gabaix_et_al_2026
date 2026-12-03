@@ -1,10 +1,5 @@
 """Economic and timing edge cases for the S12 contribution pipeline."""
 
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
 import numpy as np
 import pandas as pd
 import pyarrow as pa

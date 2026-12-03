@@ -17,14 +17,15 @@ S12 scripts and tests live in `src/holdings_pipeline/`, alongside the S34/JKP
 scripts. Raw data, processed data, local configuration, and generated reports
 stay out of Git; each collaborator uses their own WRDS access to reproduce them.
 
-For the S12 development run, set `WRDS_USERNAME`, `START_DATE=2022-01-01`,
-and `END_DATE=2022-12-31` in your local, Git-ignored `.env`. Use your existing
-WRDS PostgreSQL login configuration (and Duo when prompted). Then run:
+For the S12 development run, set `WRDS_USERNAME` in your local, Git-ignored
+`.env`. The sample period (2022-01-01 to 2022-12-31) is set in `src/settings.py`;
+don't put `START_DATE` or `END_DATE` in `.env`. Use your existing WRDS PostgreSQL
+login configuration (and Duo when prompted). Then run:
 
 ```bash
 uv sync --locked
 uv run doit s12
-uv run pytest -q src/holdings_pipeline/test_s12.py
+uv run pytest -q tests/test_s12.py
 ```
 
 This downloads every available vintage of S12 reports **dated in 2022**, caches
@@ -49,7 +50,7 @@ Windows, also set `USER=<your name>` in `.env`, because `dodo.py` reads it.
 
 ```bash
 uv run doit s34_clean jkp
-uv run pytest -q src/holdings_pipeline/test_s34.py src/holdings_pipeline/test_jkp.py
+uv run pytest -q tests/test_s34.py tests/test_jkp.py
 ```
 
 Outputs in `_data/`:
@@ -98,7 +99,7 @@ After configuring local WRDS access and the 2022 date range above, run:
 
 ```bash
 uv run doit holdings_provisional
-uv run pytest -q src/holdings_pipeline/test_integrate_holdings.py
+uv run pytest -q tests/test_integrate_holdings.py
 ```
 
 This writes `_data/clean/combined/2022Q4/holdings_provisional.parquet` and
