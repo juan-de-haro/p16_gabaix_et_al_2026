@@ -9,6 +9,10 @@ A data science project
 
 ### S12 data contribution
 
+For the 2005Q1–2022Q4 sample, see the [historical S12 runbook and quarterly
+results](design/s12_history/README.md). It includes a single-quarter command
+and a full rebuild using the same cleaner.
+
 S12 scripts and tests live in `src/holdings_pipeline/`, alongside the S34/JKP
 scripts. Raw data, processed data, local configuration, and generated reports
 stay out of Git; each collaborator uses their own WRDS access to reproduce them.
@@ -136,161 +140,92 @@ Results, the shared firm split, and run metadata are saved locally under
 `_output/relative_valuation/2022Q4/`. The [application input notes](design/03_application_inputs.md#initial-relative-valuation-pilot)
 describe the score, pilot assumptions, and optional embedding input.
 
-### Full project template
+## Setup
 
-The quickest way to run code in this repo is to use the following steps.
-
-You must have TexLive (or another LaTeX distribution) installed on your computer and available in your path.
-You can do this by downloading and installing it from here ([windows](https://tug.org/texlive/windows.html#install)
-and [mac](https://tug.org/mactex/mactex-download.html) installers).
-
-
-This project uses [uv](https://docs.astral.sh/uv/) for dependency management. First, install uv if you haven't already:
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-Then sync the environment:
-```bash
-uv sync
-```
-
-Finally, run the project tasks:
-```bash
-doit
-```
-And that's it!
-
-
-### Other commands
-
-#### Unit Tests and Doc Tests
-
-You can run the unit test, including doctests, with the following command:
-```
-pytest --doctest-modules
-```
-
-You can build the documentation with:
-```
-rm ./src/.pytest_cache/README.md
-jupyter-book build -W ./
-```
-Use `del` instead of rm on Windows
-
-
-#### Setting Environment Variables
-
-You can [export your environment variables](https://stackoverflow.com/questions/43267413/how-to-set-environment-variables-from-env-file)
-from your `.env` files like so, if you wish. This can be done easily in a Linux or Mac terminal with the following command:
-```bash
-set -a  # automatically export all variables
-source .env
-set +a
-```
-On Windows (PowerShell):
-```powershell
-Get-Content .env | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process') } }
-```
-
-### Formatting
-
-This project uses [Ruff](https://docs.astral.sh/ruff/) for linting and formatting Python code.
+This project uses [uv](https://docs.astral.sh/uv/) for dependency management.
+Dependencies are defined in `pyproject.toml` and locked in `uv.lock`.
 
 ```bash
-# Auto-fix linting issues (e.g., unused imports, undefined names)
-ruff check . --fix
-
-# Format code (consistent style, spacing, line length)
-ruff format .
-
-# Sort imports, then fix linting issues, then format
-ruff format . && ruff check --select I --fix . && ruff check --fix .
+uv sync --locked      # install the locked environment
+uv add <package>      # add a dependency
+uv run doit list      # list the pipeline tasks
 ```
 
-- `ruff check --fix` applies safe auto-fixes for linting violations
-- `ruff format` formats code similar to Black
-- `--select I` targets only import sorting rules (isort-compatible)
+Compiling LaTeX reports in `reports/` requires TeX Live (or another LaTeX
+distribution) on your path.
 
-### General Directory Structure
+## Tests and formatting
 
- - The `assets` folder is used for things like hand-drawn figures or other
-   pictures that were not generated from code. These things cannot be easily
-   recreated if they are deleted.
-
- - The `_output` folder, on the other hand, contains dataframes and figures that are
-   generated from code. The entire folder should be able to be deleted, because
-   the code can be run again, which would again generate all of the contents.
-
- - The `data_manual` is for data that cannot be easily recreated. This data
-   should be version controlled. Anything in the `_data` folder or in
-   the `_output` folder should be able to be recreated by running the code
-   and can safely be deleted.
-
- - I'm using the `doit` Python module as a task runner. It works like `make` and
-   the associated `Makefile`s. To rerun the code, install `doit`
-   (https://pydoit.org/) and execute the command `doit` from the `src`
-   directory. Note that doit is very flexible and can be used to run code
-   commands from the command prompt, thus making it suitable for projects that
-   use scripts written in multiple different programming languages.
-
- - I'm using the `.env` file as a container for absolute paths that are private
-   to each collaborator in the project. You can also use it for private
-   credentials, if needed. It should not be tracked in Git.
-
-### Data and Output Storage
-
-I'll often use a separate folder for storing data. Any data in the data folder
-can be deleted and recreated by rerunning the PyDoit command (the pulls are in
-the dodo.py file). Any data that cannot be automatically recreated should be
-stored in the "data_manual" folder. Because of the risk of manually-created data
-getting changed or lost, I prefer to keep it under version control if I can.
-Thus, data in the "_data" folder is excluded from Git (see the .gitignore file),
-while the "data_manual" folder is tracked by Git.
-
-Output is stored in the "_output" directory. This includes dataframes, charts, and
-rendered notebooks. When the output is small enough, I'll keep this under
-version control. I like this because I can keep track of how dataframes change as my
-analysis progresses, for example.
-
-Of course, the _data directory and _output directory can be kept elsewhere on the
-machine. To make this easy, I always include the ability to customize these
-locations by defining the path to these directories in environment variables,
-which I intend to be defined in the `.env` file, though they can also simply be
-defined on the command line or elsewhere. The `settings.py` is responsible for
-loading these environment variables and doing some preprocessing on them.
-The `settings.py` file is the entry point for all other scripts to these
-definitions. That is, all code that references these variables and others are
-loaded by importing `config`.
-
-### Naming Conventions
-
- - **`pull_` vs `load_`**: Files or functions that pull data from an external
- data source are prepended with "pull_", as in "pull_fred.py". Functions that
- load data that has been cached in the "_data" folder are prepended with "load_".
- For example, inside of the `pull_CRSP_Compustat.py` file there is both a
- `pull_compustat` function and a `load_compustat` function. The first pulls from
- the web, whereas the other loads cached data from the "_data" directory.
-
-
-### Dependencies and Virtual Environments
-
-#### Working with `uv`
-
-This project uses [uv](https://docs.astral.sh/uv/) for fast, reliable Python package management. Dependencies are defined in `pyproject.toml` and locked in `uv.lock`.
-
-To sync your environment with the lockfile:
 ```bash
-uv sync
+uv run pytest
+uv run ruff check . --fix
+uv run ruff format .
 ```
 
-To add a new dependency:
-```bash
-uv add <package-name>
+CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
+`ruff format --check` on every push and pull request.
+
+## Directory structure
+
+- `src/holdings_pipeline/`: data pulls, cleaning, and holdings integration.
+- `src/valuation/`: valuation benchmarks and holdings-based models.
+- `src/` examples, kept as starting points: `01_example_notebook_interactive.ipynb.py`
+  (a ChartBook notebook), and `example_plot.py`, `example_table.py` and
+  `pandas_to_latex_demo.py`, which write the figure and tables that the example
+  reports include. They use synthetic data.
+- `design/`: design notes and handoff documents.
+- `data_manual/`: hand-curated inputs that cannot be recreated; tracked in Git.
+- `reports/`: LaTeX headers, bibliography, and example reports and slides
+  (`*_example.tex`). `uv run doit compile_latex_docs` builds the PDFs.
+- `assets/`: figures made by hand rather than by code (e.g. `star_network_n_nodes`,
+  an [Ipe](https://ipe.otfried.org/) drawing and its PDF). Unlike `_output/`,
+  they cannot be regenerated, so they are tracked in Git.
+- `_data/` and `_output/`: generated by the pipeline, ignored by Git, and safe
+  to delete. Their locations can be changed in `.env`; `src/settings.py` loads
+  all configuration through `config`.
+- `.env`: private, per-collaborator settings (WRDS username, paths). Never
+  commit it; start from `.env.example`.
+
+## Naming conventions
+
+- **`pull_` vs `load_`**: functions that query an external source start with
+  `pull_`; functions that read data already cached in `_data/` start with
+  `load_` (e.g. `load_raw_table` in `src/holdings_pipeline/pull_s12.py`).
+
+## Documentation site (ChartBook)
+
+`uv run doit build_chartbook_site` (or `uv run chartbook docs build -f`)
+builds the site into `docs/`. That folder is generated and ignored by Git, so
+never edit it: every build replaces it. The content comes from these sources:
+
+| To change | Edit |
+|---|---|
+| Title, description, contributors | `[project]` in `chartbook.toml` |
+| Home page | `README.md` (shown in full) |
+| Project notes (goals, data, methodology) | Markdown pages in `docs_src/site/`. A new page must also be listed in a `toctree` (`index_toc.md` or `project_overview.md`). |
+| Dataframes, charts, notebooks | An entry in `chartbook.toml`, plus a page in `docs_src/dataframes/` or `docs_src/charts/` |
+
+To add a dataframe or chart, declare it in `chartbook.toml` and write its page:
+
+```toml
+[dataframes.holdings_s12]
+name = "S12 holdings, 2022Q4"
+description = "Clean S12 fund holdings for the final quarter of the sample"
+path = "_data/clean/s12/2022Q4/holdings_s12.parquet"
+docs_path = "./docs_src/dataframes/holdings_s12.md"
+
+[charts.my_chart]
+name = "My chart"
+description = "One-line summary"
+dataframe = "holdings_s12"           # key of the dataframe it plots
+path = "./_output/my_chart.html"     # charts must be HTML (e.g. Plotly)
+docs_path = "./docs_src/charts/my_chart.md"
 ```
 
-To update all dependencies:
-```bash
-uv lock --upgrade
-uv sync
-```
+For a notebook, register its `.ipynb.py` in `notebook_tasks` in `dodo.py` and
+add `[notebooks.NAME]` with `path = "_output/NAME.ipynb"`. Declared files are
+written by the pipeline (`doit`), not by ChartBook.
 
+Check the manifest with `uv run chartbook run --check`, then rebuild the site.
+It warns about recommended fields that are missing (`sources`, `tags`, ...);
+the full field list is in `.claude/skills/chartbook/manifest_files.md`.

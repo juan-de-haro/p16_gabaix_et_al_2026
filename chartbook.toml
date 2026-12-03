@@ -4,10 +4,19 @@ description = "A data science project"
 maintainer = "Juan de Haro, Shuxin Zhang, Yanne Guo, Zonglin Li"
 contributors = ["Juan de Haro, Shuxin Zhang, Yanne Guo, Zonglin Li"]
 os_compatibility = ["Windows", "Linux", "macOS"]
-build = """
-module load anaconda3/3.11.4 TeXLive/2023
-doit
-"""
+requires_chartbook = ">=0.6.0"
+
+# TODO: once the project has outputs that are not results (a real LaTeX report,
+# the docs site, tests), keep `build` for results only:
+#   1. In dodo.py, set DOIT_CONFIG["default_tasks"] to the data, model, and
+#      figure tasks, so a bare `doit` skips the report, site, and tests.
+#   2. Add named scripts for the rest, run with `chartbook run <name>`, e.g.
+#        test = "pytest"
+#        paper = "doit compile_latex_docs"
+#   3. Declare the key outputs under [dataframes], [charts], and [models], so
+#      `chartbook run` checks that the build actually wrote them.
+[scripts]
+build = "doit"
 
 [notebooks]
 
@@ -16,9 +25,6 @@ doit
 name = "Example Notebook Interactive"
 description = "Example notebook for demonstrating how to construct a Chartbook notebook."
 path = "_output/01_example_notebook_interactive.ipynb"
-
-
-
 
 [dataframes]
 
