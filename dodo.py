@@ -340,6 +340,58 @@ def task_preprocess():
         }
 
 
+def task_rs_embeddings():
+    """Estimate the PCA recommender system embeddings, one quarter and variant each.
+
+    Reads _data/preprocessed/holdings/YYYYQn.parquet and writes the asset,
+    investor and components tables of design/04_application_inputs.md to
+    _data/embeddings/{model}/<table>/YYYYQn.parquet.
+    """
+    from embeddings.make_rs_embeddings import MODELS, TABLES
+
+    script = "src/embeddings/make_rs_embeddings.py"
+    # Same quarters as task_preprocess, so a quarter is embedded only when it
+    # can be preprocessed.
+    quarters = [task["name"] for task in task_preprocess()]
+    for q in quarters:
+        holdings = Path(DATA_DIR) / "preprocessed" / "holdings" / f"{q}.parquet"
+        for model in MODELS:
+            out = Path(DATA_DIR) / "embeddings" / model
+            yield {
+                "name": f"{model}:{q}",
+                "doc": f"Estimate {model} embeddings for {q}",
+                "actions": [[sys.executable, script, "--quarter", q, "--model", model]],
+                "file_dep": [holdings, script],
+                "targets": [out / table / f"{q}.parquet" for table in TABLES],
+                "clean": [],
+            }
+
+
+def task_figure3():
+    """Plot Figure 3: holdings variance explained by the RS embeddings.
+
+    Averages the components tables of every quarter estimated by
+    task_rs_embeddings and writes _output/figure3_rs_variance_explained.*.
+    """
+    from embeddings.plot_figure3 import OUT_NAME
+
+    script = "src/embeddings/plot_figure3.py"
+    components = [
+        target
+        for task in task_rs_embeddings()
+        for target in task["targets"]
+        if target.parent.name == "components"
+    ]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": components + [script],
+        "targets": [
+            Path(OUTPUT_DIR) / f"{OUT_NAME}.{ext}" for ext in ("png", "pdf", "csv")
+        ],
+        "clean": True,
+    }
+
+
 def task_holdings_provisional():
     """Combine date-valid S12/S34 firm holdings without economic deduplication."""
     from doit.tools import config_changed
