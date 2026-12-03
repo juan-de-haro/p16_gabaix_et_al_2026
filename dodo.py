@@ -574,7 +574,6 @@ def task_s34_coverage_report():
             s34_dir / "filter_log_s34.parquet",
             DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet",
             DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp.parquet",
-            MANUAL_DATA_DIR / "paper_figure2.csv",
             *holdings,
         ],
         "targets": [

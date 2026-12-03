@@ -172,15 +172,7 @@ def test_annual_coverage_and_figure():
     assert annual.loc[2011, "n_firms"] == pytest.approx(1450)  # all in the gap
     # 2017Q1-Q3 are in the gap, 2017Q4 is not
     assert annual.loc[2017, "n_firms"] == pytest.approx((3 * 1450 + 1590) / 4)
-    paper = pd.DataFrame(
-        {
-            "year": [2010, 2011],
-            "firms": [1571, 1565],
-            "investors": [5712, 5939],
-            "holdings_thousands": [673, 706],
-        }
-    )
-    fig = coverage_figure(annual, paper)
+    fig = coverage_figure(annual)
     assert len(fig.axes) == 3
 
 
@@ -204,5 +196,8 @@ def test_figure_note_reports_the_gap():
         if (p, st) not in {("B", "5d"), ("C", "c3")}
     ]
     note = figure_note(pd.concat([counts, pd.DataFrame(filler)]))
-    assert "drop 150-150 JKP firms per quarter, against a median of 10" in note
+    assert (
+        "drop 150-150 JKP firms per quarter, against a median of 10 in 2005-2010"
+        in note
+    )
     assert "Sample: 2010Q1–2018Q4" in note

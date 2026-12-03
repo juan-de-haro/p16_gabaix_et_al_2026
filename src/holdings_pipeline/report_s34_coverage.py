@@ -1,6 +1,6 @@
 """Data validation table for S34: what remains after each filter.
 
-Panel A: S34 holdings cleaning (pull_s34.py), from clean/s34/filter_log_s34.parquet.
+Panel A: S34 holdings cleaning (clean_s34.py), from clean/s34/filter_log_s34.parquet.
 Panel B: JKP firm universe, from clean/jkp/filter_log_jkp.parquet.
 Panel C: the sample filters of the paper's Appendix D, applied to the S34
     holdings of each quarter: restrict to firms in the JKP universe, drop
@@ -13,11 +13,10 @@ Outputs in OUTPUT_DIR/s34_coverage/:
     filter_steps.tex     LaTeX table with its note
     filter_steps.md      Markdown version with the same note
     coverage_over_time.png / .pdf  firms, investors, and holdings by year,
-                         compared with Figure 2 of the paper
+                         with the JKP universe as a reference
     coverage_over_time.md  caption and note for the figure
 
-The paper's values come from data_manual/paper_figure2.csv, read from the
-vector graphics of Figure 2 (see data_manual/data_README.md).
+Every output is built from the pipeline's own data.
 
 Usage (from the project root):
 
@@ -37,7 +36,6 @@ from settings import config
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUT_DIR = Path(config("OUTPUT_DIR")) / "s34_coverage"
-PAPER_FIG2 = Path(config("MANUAL_DATA_DIR")) / "paper_figure2.csv"
 # Thomson coverage gap after its 2011 feed migration (WRDS regenerated-data note)
 GAP = (pd.Timestamp("2011-03-31"), pd.Timestamp("2017-09-30"))
 TABLE_QUARTER = pd.Timestamp(config("PILOT_QUARTER", default="2022-12-31", cast=str))
@@ -206,7 +204,7 @@ def table_note(table, counts, quarter=TABLE_QUARTER):
     return (
         "Observations are manager–firm positions, investors are 13F institutions "
         "(Thomson Reuters manager numbers), and firms are CRSP PERMCOs. "
-        "Panel A follows the cleaning in pull_s34.py. Panel B lists the JKP firm "
+        "Panel A follows the cleaning in clean_s34.py. Panel B lists the JKP firm "
         "universe, so it has no holdings or investors. Panel C applies the sample "
         "filters of the paper's Appendix D to the Panel A holdings: firms in the "
         "Panel B universe, no investor with one position above 75% of its "
@@ -220,9 +218,7 @@ def table_note(table, counts, quarter=TABLE_QUARTER):
             else ". "
         )
         + f"The final sample in {q} has {final.q_n_obs:,.0f} positions held by "
-        f"{final.q_n_investors:,.0f} institutions in {final.q_n_firms:,.0f} firms. "
-        "S34 is reported at the 13F institution level, whereas the paper uses "
-        "FactSet fund-level holdings, so it has fewer investors than the paper."
+        f"{final.q_n_investors:,.0f} institutions in {final.q_n_firms:,.0f} firms."
     )
 
 
@@ -297,7 +293,7 @@ def _series(counts, panel, step, col):
 
 
 def annual_coverage(counts):
-    """Annual means of quarterly counts, as in the paper's Figure 2."""
+    """Annual means of quarterly counts."""
     q = pd.DataFrame(
         {
             "n_firms": _series(counts, "C", "c3", "n_firms"),
@@ -310,37 +306,32 @@ def annual_coverage(counts):
 
 
 def gap_summary(counts):
-    """JKP firms dropped by the sample filters, inside and outside the gap."""
+    """JKP firms dropped by the sample filters: range inside the gap, median before.
+
+    The baseline is 2005-2010, before both Thomson issues, so later quarters
+    affected by the historical-CUSIP fallback do not raise it.
+    """
     dropped = _series(counts, "B", "5d", "n_firms") - _series(
         counts, "C", "c3", "n_firms"
     )
     inside = (dropped.index >= GAP[0]) & (dropped.index <= GAP[1])
-    return dropped[inside].min(), dropped[inside].max(), dropped[~inside].median()
+    before = dropped.index < GAP[0]
+    return dropped[inside].min(), dropped[inside].max(), dropped[before].median()
 
 
-def coverage_figure(annual, paper):
-    """Three panels like Figure 2: firms, investors, holdings (thousands)."""
+def coverage_figure(annual):
+    """Three panels: firms (with the JKP universe), investors, holdings."""
     fig, axes = plt.subplots(1, 3, figsize=(12, 3.6))
     panels = [
-        ("n_firms", "firms", "Firms", 1),
-        ("n_investors", "investors", "Investors", 1),
-        ("n_obs", "holdings_thousands", "Holdings (thousands)", 1e-3),
+        ("n_firms", "Firms", 1),
+        ("n_investors", "Investors", 1),
+        ("n_obs", "Holdings (thousands)", 1e-3),
     ]
-    for ax, (ours, theirs, title, scale) in zip(axes, panels, strict=True):
+    for ax, (col, title, scale) in zip(axes, panels, strict=True):
         ax.axvspan(2010.5, 2017.5, color="0.9", zorder=0, label="Thomson coverage gap")
         ax.axvline(2022.5, color="0.5", lw=0.8, ls="-.", label="Update period")
-        ax.plot(
-            annual.index, annual[ours] * scale, marker="o", ms=3, label="S34 sample"
-        )
-        ax.plot(
-            paper["year"],
-            paper[theirs],
-            marker="s",
-            ms=3,
-            ls="--",
-            label="Paper (FactSet)",
-        )
-        if ours == "n_firms":
+        ax.plot(annual.index, annual[col] * scale, marker="o", ms=3, label="S34 sample")
+        if col == "n_firms":
             ax.plot(
                 annual.index,
                 annual["jkp_firms"],
@@ -352,37 +343,29 @@ def coverage_figure(annual, paper):
         ax.set_title(title)
         ax.set_ylim(bottom=0)
         ax.grid(alpha=0.3)
-    handles, labels = {}, []
-    for ax in axes:
-        for h, label in zip(*ax.get_legend_handles_labels(), strict=True):
-            if label not in handles:
-                handles[label] = h
-                labels.append(label)
-    fig.legend([handles[x] for x in labels], labels, loc="lower center", ncol=5)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=4)
     fig.tight_layout(rect=(0, 0.1, 1, 1))
     return fig
 
 
 def figure_note(counts):
-    lo, hi, outside = gap_summary(counts)
+    lo, hi, before = gap_summary(counts)
     period, _, _ = _period(counts)
     gap_counts = (
         f"In these quarters the filters drop {lo:,.0f}-{hi:,.0f} JKP firms per "
-        f"quarter, against a median of {outside:,.0f} in other quarters. "
-        if pd.notna(lo)
+        f"quarter, against a median of {before:,.0f} in 2005-2010. "
+        if pd.notna(lo) and pd.notna(before)
         else ""
     )
     return (
         "Annual means of quarterly counts. S34 sample: Thomson Reuters 13F "
         "holdings after the paper's Appendix D filters (Panel C of the filter "
-        "table). Paper: values read from the vector graphics of Figure 2 in "
-        "Gabaix, Koijen, Richmond, and Yogo (2026), FactSet data, 2005-2022. "
-        "JKP universe: firms before the holdings filters. Shaded: 2011Q1-2017Q3, "
-        "when Thomson's raw data lack the holdings of some widely held firms "
-        "after its 2011 feed migration (WRDS, S12/S34 Regenerated Data "
-        f"2010-2016). {gap_counts}S34 investors are 13F institutions, while the "
-        "paper counts funds, so S34 has fewer investors. Years after the "
-        f"dash-dotted line are the update period. Sample: {period}."
+        "table). JKP universe: firms before the holdings filters. Shaded: "
+        "2011Q1-2017Q3, when Thomson's raw data lack the holdings of some widely "
+        "held firms after its 2011 feed migration (WRDS, S12/S34 Regenerated Data "
+        f"2010-2016). {gap_counts}Years after the dash-dotted line are the "
+        f"update period. Sample: {period}."
     )
 
 
@@ -401,12 +384,11 @@ if __name__ == "__main__":
     (OUT_DIR / "filter_steps.md").write_text(
         to_markdown(table, counts), encoding="utf-8"
     )
-    fig = coverage_figure(annual_coverage(counts), pd.read_csv(PAPER_FIG2))
+    fig = coverage_figure(annual_coverage(counts))
     for ext in ("png", "pdf"):
         fig.savefig(OUT_DIR / f"coverage_over_time.{ext}", dpi=200)
     (OUT_DIR / "coverage_over_time.md").write_text(
-        "**S34 coverage over time compared with the paper (Figure 2)**\n\n"
-        f"*Note.* {figure_note(counts)}\n",
+        f"**S34 coverage over time**\n\n*Note.* {figure_note(counts)}\n",
         encoding="utf-8",
     )
     print(table.to_string())
