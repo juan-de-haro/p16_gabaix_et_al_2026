@@ -33,9 +33,25 @@ the supporting CRSP tables, and processes 2022Q4. Cached raw files are verified
 and reused. Clean outputs are in `_data/clean/s12/2022Q4/`; open
 `_output/s12/2022Q4/quality_report.html` for checks, counts, and assumptions.
 
-These are S12-only inputs to the joint pipeline. S12/S34 deduplication,
-JKP-based universe selection, the final 20x20 filter, and demeaning follow after
-combining sources. See [processing details](design/02_data_processing.md#implemented-s12-contribution).
+These are S12-only inputs to the joint pipeline. S12/S34 deduplication follows
+after combining sources. See [processing details](design/02_data_processing.md#implemented-s12-contribution).
+
+### Preprocessing (common sample)
+
+`src/holdings_pipeline/preprocess.py` applies the sample filters that every
+model and benchmark shares (Appendix D.1.2–D.1.3): the JKP firm universe, the
+75% concentration rule and the iterative 20x20 screen. It writes one set of
+aligned tables per quarter to `_data/preprocessed/<table>/YYYYQn.parquet`
+(`holdings`, `investors`, `firm_quarterly`, `firm_quarterly_jkp_full`,
+`firm_names`, `filter_log`).
+
+```bash
+uv run python src/holdings_pipeline/preprocess.py
+uv run pytest -q tests/test_preprocess.py
+```
+
+See [the preprocessing design](design/03_preprocessing.md) for its inputs,
+outputs and decisions.
 
 The optional ownership audit uses additional locally cached WRDS/SEC evidence;
 its provenance and unresolved findings are documented in the processing notes.
@@ -59,7 +75,7 @@ Outputs in `_data/`:
 - `clean/s34/<YYYYQn>/holdings_s34_security.parquet` (accepted security-level links for reconciliation)
 - `clean/s34/filter_log_s34.parquet` (all quarters)
 - Raw layer (`pull_s34.py`, as delivered): `raw/s34/<YYYYQn>/s34type1.parquet`, `s34type3.parquet`, `msf_v2.parquet`, and `raw/crsp/stocknames_v2.parquet`. `clean_s34.py` reads only these, so a cleaning change (e.g. `S34_HISTORICAL_FALLBACK`) reruns without WRDS.
-- JKP: `clean/jkp/firm_quarterly_jkp.parquet`, `firm_quarterly_jkp_full.parquet`, `filter_log_jkp.parquet`; raw layer `raw/jkp/jkp_raw.parquet` and `jkp_full_raw.parquet`
+- JKP: `clean/jkp/firm_quarterly_jkp.parquet`, `firm_quarterly_jkp_full.parquet`, `filter_log_jkp.parquet` (every JKP firm, aggregated to PERMCO; not filtered or winsorized); raw layer `raw/jkp/jkp_raw.parquet` and `jkp_full_raw.parquet`
 
 Units: S34 `dollar_holding` and `aum` are in USD; JKP `me` and `be` are in
 millions of USD. Each script's docstring documents its processing rules.
@@ -135,7 +151,7 @@ After building the provisional company table, run `python -m doit
 relative_valuation` in the project environment. This evaluates the paper's
 placebo, market-beta and four-characteristic reference models for 2022Q4.
 Results, the shared firm split, and run metadata are saved locally under
-`_output/relative_valuation/2022Q4/`. The [application input notes](design/03_application_inputs.md#initial-relative-valuation-pilot)
+`_output/relative_valuation/2022Q4/`. The [application input notes](design/04_application_inputs.md#initial-relative-valuation-pilot)
 describe the score, pilot assumptions, and optional embedding input.
 
 ## Setup
