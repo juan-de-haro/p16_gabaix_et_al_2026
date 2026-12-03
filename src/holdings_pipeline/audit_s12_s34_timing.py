@@ -13,8 +13,8 @@ paths = [
     Path("_data/raw/overlap/2022Q4/s12type5_2021_2023.parquet"),
     Path("_data/clean/s12/2022Q4/investors_s12.parquet"),
     Path("_data/clean/s12/2022Q4/holdings_s12_security.parquet"),
-    Path("_data/s34/investors_2022-12-31.pkl"),
-    Path("_data/s34/security_2022-12-31.pkl"),
+    Path("_data/clean/s34/2022Q4/investors_s34.parquet"),
+    Path("_data/clean/s34/2022Q4/holdings_s34_security.parquet"),
 ]
 for path in paths:
     digest = hashlib.sha256()
@@ -24,7 +24,7 @@ for path in paths:
     print("input sha256:", path, digest.hexdigest())
 m = pd.read_parquet("_data/raw/overlap/2022Q4/s12type5_2021_2023.parquet")
 i = pd.read_parquet("_data/clean/s12/2022Q4/investors_s12.parquet")
-s34 = pd.read_pickle("_data/s34/investors_2022-12-31.pkl")
+s34 = pd.read_parquet("_data/clean/s34/2022Q4/investors_s34.parquet")
 if m[["fdate", "fundno", "mgrcocd"]].isna().any().any():
     raise ValueError("Snapshot includes null mapping keys")
 if m.duplicated(["fdate", "fundno"]).any():
@@ -143,7 +143,7 @@ g = sec.groupby(["mgrcocd", "permno"], as_index=False).agg(
     s12_value=("dollar_holding", "sum"),
     n_funds=("fundno", "nunique"),
 )
-t = pd.read_pickle("_data/s34/security_2022-12-31.pkl")
+t = pd.read_parquet("_data/clean/s34/2022Q4/holdings_s34_security.parquet")
 t = (
     t.groupby(["mgrno", "permno"], as_index=False)
     .agg(s34_shares=("shares_adj", "sum"), s34_value=("dollar_holding", "sum"))

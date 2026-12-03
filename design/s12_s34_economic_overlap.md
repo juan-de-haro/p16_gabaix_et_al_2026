@@ -22,6 +22,10 @@ produced Q4 S12 and S34 files:
 PYTHONPATH=src python src/holdings_pipeline/audit_s12_s34_overlap.py
 ```
 
+The original run used the legacy S34 pickle outputs. The current scripts read
+the Q4 Parquet outputs produced by the current S34 pipeline; reruns should record
+new hashes and may differ if inputs or cleaning rules changed.
+
 The run output at `_output/overlap/2022Q4/audit_20261127.txt` records SHA-256
 hashes of all four inputs. Raw/cached data and output are git-ignored; each
 teammate needs WRDS access. S12 and S34 holdings are already matched, cleaned
@@ -168,3 +172,14 @@ The near-equality rule is a diagnostic, not a duplicate classifier. The 2.27%
 denominator is S12 value in these common security groups, not all holdings.
 We have not checked actual 13F filing-level evidence or obtained the original
 FactSet dataset. No subtraction or exclusion has been performed.
+
+## Parquet pipeline rerun (2026-12-03)
+
+Regenerated 2022Q4 S34 directly from WRDS using the current `pull_s34.py`, with
+historical CUSIP fallback disabled. It produced 1,203,720 clean holdings and
+6,763 investors. Both overlap scripts were rerun using the current S34 Parquet
+outputs and the previously cached S12 and TYPE5 inputs. All printed statistics
+match the 2026-11-27 and 2026-11-29 audit outputs exactly; input file hashes
+and formats differ and are recorded in the new local reports at
+`_output/overlap/2022Q4/20261203_s34_parquet/`. This confirms consistency for
+this Q4 rerun, not independently confirmed duplication or mapping validity.

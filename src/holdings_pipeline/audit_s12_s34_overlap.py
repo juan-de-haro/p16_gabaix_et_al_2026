@@ -16,13 +16,13 @@ h = pd.read_parquet(
     "_data/clean/s12/2022Q4/holdings_s12.parquet",
     columns=["investor_id", "permco", "dollar_holding"],
 )
-s = pd.read_pickle("_data/s34/holdings_2022-12-31.pkl")
-i = pd.read_pickle("_data/s34/investors_2022-12-31.pkl")
+s = pd.read_parquet("_data/clean/s34/2022Q4/holdings_s34.parquet")
+i = pd.read_parquet("_data/clean/s34/2022Q4/investors_s34.parquet")
 inputs = [
     Path("_data/raw/overlap/2022Q4/s12type5_q4.parquet"),
     Path("_data/clean/s12/2022Q4/holdings_s12.parquet"),
-    Path("_data/s34/holdings_2022-12-31.pkl"),
-    Path("_data/s34/investors_2022-12-31.pkl"),
+    Path("_data/clean/s34/2022Q4/holdings_s34.parquet"),
+    Path("_data/clean/s34/2022Q4/investors_s34.parquet"),
 ]
 for path in inputs:
     digest = hashlib.sha256()
