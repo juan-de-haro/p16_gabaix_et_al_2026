@@ -368,6 +368,31 @@ def task_rs_embeddings():
             }
 
 
+def task_placebo_embeddings():
+    """Draw the placebo asset embeddings (random N(0, 1)), one quarter each.
+
+    Reads the firms of _data/preprocessed/holdings/YYYYQn.parquet and writes
+    _data/embeddings/placebo/{asset,metadata}/YYYYQn.*. Root seed 32800.
+    """
+    from embeddings.make_placebo_embeddings import METADATA, MODEL, TABLES
+
+    script = "src/embeddings/make_placebo_embeddings.py"
+    # Same quarters as task_preprocess, like task_rs_embeddings.
+    quarters = [task["name"] for task in task_preprocess()]
+    out = Path(DATA_DIR) / "embeddings" / MODEL
+    for q in quarters:
+        holdings = Path(DATA_DIR) / "preprocessed" / "holdings" / f"{q}.parquet"
+        yield {
+            "name": q,
+            "doc": f"Draw the placebo embeddings for {q}",
+            "actions": [[sys.executable, script, "--quarter", q]],
+            "file_dep": [holdings, script],
+            "targets": [out / table / f"{q}.parquet" for table in TABLES]
+            + [out / METADATA / f"{q}.json"],
+            "clean": [],
+        }
+
+
 def task_figure3():
     """Plot Figure 3: holdings variance explained by the RS embeddings.
 
