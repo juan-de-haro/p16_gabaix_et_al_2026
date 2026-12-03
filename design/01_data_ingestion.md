@@ -63,7 +63,7 @@ transform share quantities.
 
 ### `raw_crsp_monthly`
 
-- **Script:** `pull_CRSP_stock.py` (already exists)
+- **Script:** `holdings_pipeline/pull_s12.py`
 - **One row per:** month × security
 - **Key:** `mthcaldt`, `permno`
 
@@ -79,7 +79,7 @@ transform share quantities.
 
 ### `raw_crsp_names`
 
-- **Script:** `pull_CRSP_stock.py`
+- **Script:** `holdings_pipeline/pull_s12.py`
 - **One row per:** security × name period
 - **Key:** `permno`, `namedt`
 
@@ -108,4 +108,3 @@ transform share quantities.
 
 - **Split adjustment factor:** which CRSP table provides it in the new CRSP format (`msf_v2`).
 - **Exact JKP column name** for dividends-to-assets.
-- **Template pulls** (`pull_CRSP_Compustat.py`, FF factors, MSIX index): not needed by this design. Remove them unless a later step uses them.
