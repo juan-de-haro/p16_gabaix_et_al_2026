@@ -174,3 +174,41 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
 - **`pull_` vs `load_`**: functions that query an external source start with
   `pull_`; functions that read data already cached in `_data/` start with
   `load_` (e.g. `load_raw_table` in `src/holdings_pipeline/pull_s12.py`).
+
+## Documentation site (ChartBook)
+
+`uv run doit build_chartbook_site` (or `uv run chartbook docs build -f`)
+builds the site into `docs/`. That folder is generated and ignored by Git, so
+never edit it: every build replaces it. The content comes from these sources:
+
+| To change | Edit |
+|---|---|
+| Title, description, contributors | `[project]` in `chartbook.toml` |
+| Home page | `README.md` (shown in full) |
+| Project notes (goals, data, methodology) | Markdown pages in `docs_src/site/`. A new page must also be listed in a `toctree` (`index_toc.md` or `project_overview.md`). |
+| Dataframes, charts, notebooks | An entry in `chartbook.toml`, plus a page in `docs_src/dataframes/` or `docs_src/charts/` |
+
+To add a dataframe or chart, declare it in `chartbook.toml` and write its page:
+
+```toml
+[dataframes.holdings_s12]
+name = "S12 holdings, 2022Q4"
+description = "Clean S12 fund holdings for the final quarter of the sample"
+path = "_data/clean/s12/2022Q4/holdings_s12.parquet"
+docs_path = "./docs_src/dataframes/holdings_s12.md"
+
+[charts.my_chart]
+name = "My chart"
+description = "One-line summary"
+dataframe = "holdings_s12"           # key of the dataframe it plots
+path = "./_output/my_chart.html"     # charts must be HTML (e.g. Plotly)
+docs_path = "./docs_src/charts/my_chart.md"
+```
+
+For a notebook, register its `.ipynb.py` in `notebook_tasks` in `dodo.py` and
+add `[notebooks.NAME]` with `path = "_output/NAME.ipynb"`. Declared files are
+written by the pipeline (`doit`), not by ChartBook.
+
+Check the manifest with `uv run chartbook run --check`, then rebuild the site.
+It warns about recommended fields that are missing (`sources`, `tags`, ...);
+the full field list is in `.claude/skills/chartbook/manifest_files.md`.
