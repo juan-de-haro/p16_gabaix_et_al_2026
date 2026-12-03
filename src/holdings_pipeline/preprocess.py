@@ -164,6 +164,8 @@ def preprocess_quarter(
             raise ValueError(f"{name} must contain only {quarter}")
 
     firms_q = firms[firms["quarter"] == end]
+    if firms_q.empty:
+        raise ValueError(f"The JKP firm table has no rows for {quarter}")
     eligible, log = firm_universe(firms_q, end)
 
     h = holdings

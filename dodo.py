@@ -244,10 +244,14 @@ def task_s34_clean():
 
 
 def task_jkp():
-    """Pull JKP characteristics and build the firm tables for the same quarter."""
+    """Pull JKP characteristics for the whole sample and build the firm tables."""
     from doit.tools import config_changed
 
-    q = _pipeline_quarter_end()
+    from holdings_pipeline.pull_s12 import sample_dates
+
+    # The whole sample (START_DATE to END_DATE), not only its last quarter:
+    # preprocessing needs the firm characteristics of every quarter.
+    start, end = (str(d.date()) for d in sample_dates())
     raw = [
         DATA_DIR / "raw" / "jkp" / "jkp_raw.parquet",
         DATA_DIR / "raw" / "jkp" / "jkp_full_raw.parquet",
@@ -259,8 +263,8 @@ def task_jkp():
             [
                 sys.executable,
                 "src/holdings_pipeline/pull_jkp.py",
-                f"--JKP_START={q}",
-                f"--JKP_END={q}",
+                f"--JKP_START={start}",
+                f"--JKP_END={end}",
             ]
         ],
         "file_dep": [
@@ -269,7 +273,7 @@ def task_jkp():
             MANUAL_DATA_DIR / "jkp_153_characteristics.csv",
         ],
         "targets": raw,
-        "uptodate": [config_changed({"quarter": q})],
+        "uptodate": [config_changed({"start": start, "end": end})],
         "clean": [],
     }
     yield {
@@ -290,6 +294,50 @@ def task_jkp():
         ],
         "clean": [],
     }
+
+
+def task_preprocess():
+    """Apply the common sample filters to the clean tables, one quarter at a time.
+
+    Reads the clean S12 tables of each quarter and the JKP firm tables, and
+    writes the aligned tables of design/03_preprocessing.md to
+    _data/preprocessed/<table>/YYYYQn.parquet.
+    """
+    from holdings_pipeline.preprocess import TABLES
+    from holdings_pipeline.pull_s12 import sample_dates
+
+    start, end = sample_dates()
+    jkp = [
+        DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp.parquet",
+        DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp_full.parquet",
+    ]
+    # task_s12 builds only the last quarter of the sample for now (issue #15).
+    # Earlier quarters are preprocessed only if their clean files already exist,
+    # so a fresh checkout does not fail on files no task can build yet.
+    last = str(end.to_period("Q"))
+    for period in pd.period_range(start, end, freq="Q"):
+        if period.start_time < start or period.end_time.normalize() > end:
+            continue
+        q = str(period)
+        clean = DATA_DIR / "clean" / "s12" / q
+        inputs = [
+            clean / f"{name}_s12.parquet"
+            for name in ("holdings", "investors", "firm_names")
+        ]
+        if q != last and not all(path.exists() for path in inputs):
+            continue
+        yield {
+            "name": q,
+            "doc": f"Apply the common sample filters to {q}",
+            "actions": [
+                [sys.executable, "src/holdings_pipeline/preprocess.py", "--quarter", q]
+            ],
+            "file_dep": inputs + jkp + ["src/holdings_pipeline/preprocess.py"],
+            "targets": [
+                DATA_DIR / "preprocessed" / table / f"{q}.parquet" for table in TABLES
+            ],
+            "clean": [],
+        }
 
 
 def task_holdings_provisional():

@@ -46,7 +46,7 @@ aligned tables per quarter to `_data/preprocessed/<table>/YYYYQn.parquet`
 `firm_names`, `filter_log`).
 
 ```bash
-uv run python src/holdings_pipeline/preprocess.py
+uv run doit preprocess
 uv run pytest -q tests/test_preprocess.py
 ```
 
