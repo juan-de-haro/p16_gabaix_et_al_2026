@@ -223,7 +223,11 @@ SAVED = sorted(DATA_DIR.glob("embeddings/rs_*/asset/*.parquet"))
 
 
 @pytest.mark.skipif(not SAVED, reason="no saved RS embeddings")
-@pytest.mark.parametrize("asset_path", SAVED, ids=lambda p: f"{p.parts[-3]}-{p.stem}")
+# ids as a list, not a function: with no saved files pytest would call the
+# function on a placeholder and fail at collection (as on CI, which has no data).
+@pytest.mark.parametrize(
+    "asset_path", SAVED, ids=[f"{p.parts[-3]}-{p.stem}" for p in SAVED]
+)
 def test_saved_embeddings_match_preprocessed_universe(asset_path):
     quarter, model_dir = asset_path.stem, asset_path.parents[1]
     holdings = pd.read_parquet(
