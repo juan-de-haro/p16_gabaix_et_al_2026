@@ -50,9 +50,9 @@ tests, and this handoff are intended to be shared through the repository.
    `model_metrics.csv` and `run_metadata.json`. Run the relevant tests with:
 
    ```bash
-   python -m pytest -q src/holdings_pipeline/test_integrate_holdings.py \
-       src/holdings_pipeline/test_q4_firm_characteristics.py \
-       src/valuation/test_relative_valuation.py
+   python -m pytest -q tests/test_integrate_holdings.py \
+       tests/test_q4_firm_characteristics.py \
+       tests/test_relative_valuation.py
    ```
 
 ## 3. Matching and firm-quarter inputs

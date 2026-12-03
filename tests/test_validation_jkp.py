@@ -6,10 +6,7 @@ plausible share of the previous step's firms, and that the final firm count
 is in a plausible range.
 """
 
-import sys
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pandas as pd
 import pytest

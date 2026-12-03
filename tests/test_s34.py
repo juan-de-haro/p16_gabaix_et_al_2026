@@ -5,13 +5,8 @@ with build_s34_quarter, so they need no network access. Output tests check
 the saved S34 files in DATA_DIR and are skipped when those files do not exist
 yet.
 
-    uv run pytest src/holdings_pipeline/test_s34.py
+    uv run pytest tests/test_s34.py
 """
-
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import pandas as pd

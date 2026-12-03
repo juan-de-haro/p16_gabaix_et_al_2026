@@ -5,13 +5,10 @@ one gvkey with two share classes (Berkshire A/B), several gvkeys in one PERMCO
 (Liberty Media tracking stocks), and the universe filters. Output tests check
 the saved firm tables in DATA_DIR and are skipped when they do not exist yet.
 
-    uv run pytest src/holdings_pipeline/test_jkp.py
+    uv run pytest tests/test_jkp.py
 """
 
-import sys
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import pandas as pd

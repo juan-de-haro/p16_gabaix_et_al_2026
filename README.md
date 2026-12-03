@@ -24,7 +24,7 @@ WRDS PostgreSQL login configuration (and Duo when prompted). Then run:
 ```bash
 uv sync --locked
 uv run doit s12
-uv run pytest -q src/holdings_pipeline/test_s12.py
+uv run pytest -q tests/test_s12.py
 ```
 
 This downloads every available vintage of S12 reports **dated in 2022**, caches
@@ -49,7 +49,7 @@ Windows, also set `USER=<your name>` in `.env`, because `dodo.py` reads it.
 
 ```bash
 uv run doit s34_clean jkp
-uv run pytest -q src/holdings_pipeline/test_s34.py src/holdings_pipeline/test_jkp.py
+uv run pytest -q tests/test_s34.py tests/test_jkp.py
 ```
 
 Outputs in `_data/`:
@@ -92,7 +92,7 @@ After configuring local WRDS access and the 2022 date range above, run:
 
 ```bash
 uv run doit holdings_provisional
-uv run pytest -q src/holdings_pipeline/test_integrate_holdings.py
+uv run pytest -q tests/test_integrate_holdings.py
 ```
 
 This writes `_data/clean/combined/2022Q4/holdings_provisional.parquet` and
