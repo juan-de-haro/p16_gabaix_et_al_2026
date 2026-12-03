@@ -17,9 +17,10 @@ S12 scripts and tests live in `src/holdings_pipeline/`, alongside the S34/JKP
 scripts. Raw data, processed data, local configuration, and generated reports
 stay out of Git; each collaborator uses their own WRDS access to reproduce them.
 
-For the S12 development run, set `WRDS_USERNAME`, `START_DATE=2022-01-01`,
-and `END_DATE=2022-12-31` in your local, Git-ignored `.env`. Use your existing
-WRDS PostgreSQL login configuration (and Duo when prompted). Then run:
+For the S12 development run, set `WRDS_USERNAME` in your local, Git-ignored
+`.env`. The sample period (2022-01-01 to 2022-12-31) is set in `src/settings.py`;
+don't put `START_DATE` or `END_DATE` in `.env`. Use your existing WRDS PostgreSQL
+login configuration (and Duo when prompted). Then run:
 
 ```bash
 uv sync --locked
