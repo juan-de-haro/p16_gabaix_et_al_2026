@@ -1,14 +1,9 @@
 """Tests for report_s34_coverage.py on small hand-made holdings (no data needed)."""
 
-import sys
-from pathlib import Path
-
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from report_s34_coverage import (  # noqa: E402
+from holdings_pipeline.report_s34_coverage import (
     LABELS,
     annual_coverage,
     coverage_figure,
