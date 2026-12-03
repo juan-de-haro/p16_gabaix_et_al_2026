@@ -34,9 +34,8 @@ tests, and this handoff are intended to be shared through the repository.
 
 1. Set up the repository's Python dependencies from `uv.lock`, and activate the
    project environment. Create a local, Git-ignored `.env` from `.env.example`.
-   Set your WRDS username and `S34_HISTORICAL_FALLBACK=False`. The 2022 sample
-   period is fixed in `src/settings.py`; do not set it in `.env`. Configure WRDS
-   authentication locally.
+   Set your WRDS username, `START_DATE=2022-01-01`, `END_DATE=2022-12-31`, and
+   `S34_HISTORICAL_FALLBACK=False`. Configure WRDS authentication locally.
 2. From the repository root, run:
 
    ```bash
