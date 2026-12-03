@@ -21,6 +21,8 @@ import pyarrow.parquet as pq
 
 from settings import config
 
+MAX_REPORT_AGE_DAYS = 5
+
 
 def sample_dates(start=None, end=None):
     start = pd.Timestamp(start if start is not None else config("START_DATE"))
@@ -141,10 +143,26 @@ def export_query(connection, query, params, target, force=False):
         "sha256": file_hash(target),
         "bytes": target.stat().st_size,
         "downloaded_at_utc": datetime.now(timezone.utc).isoformat(),
-        "selection": "Only source columns and date restrictions; no cleaning or joins.",
+        "selection": "See the recorded SQL and bound parameters for source selection.",
     }
-    manifest_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    part_manifest = manifest_path.with_suffix(".json.part")
+    part_manifest.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    part_manifest.replace(manifest_path)
     return metadata
+
+
+def connect_wrds():
+    # pgpass is used by libpq; passwords are never put in code or manifests.
+    return psycopg2.connect(
+        host="wrds-pgdata.wharton.upenn.edu",
+        port=9737,
+        dbname="wrds",
+        user=config("WRDS_USERNAME"),
+        sslmode="require",
+        connect_timeout=30,
+        application_name="p16_s12_pull",
+        options="-c default_transaction_read_only=on -c statement_timeout=600000",
+    )
 
 
 def pull(start=None, end=None, force=False, *, count_year=False):
@@ -157,17 +175,7 @@ def pull(start=None, end=None, force=False, *, count_year=False):
         raise ValueError("Source count receipts require one complete calendar year.")
     directory = raw_directory(start, end)
     params = {"start": start.date().isoformat(), "end": end.date().isoformat()}
-    # pgpass is used by libpq; passwords are never put in code or manifests.
-    connection = psycopg2.connect(
-        host="wrds-pgdata.wharton.upenn.edu",
-        port=9737,
-        dbname="wrds",
-        user=config("WRDS_USERNAME"),
-        sslmode="require",
-        connect_timeout=30,
-        application_name="p16_s12_pull",
-        options="-c default_transaction_read_only=on -c statement_timeout=600000",
-    )
+    connection = connect_wrds()
     try:
         receipt = None
         if count_year:

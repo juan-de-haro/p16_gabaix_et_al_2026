@@ -2,6 +2,8 @@
 
 The historical run covers 72 consecutive quarters and 73,149,773 fund–company–quarter positions. The [coverage table](quarterly_coverage.csv) has one row per quarter. The [validation matrix](validation_by_quarter.csv) gives the outcome of each of the 15 checks in each quarter. Both are aggregate snapshots of the sample built with the S12 cleaning rules in commit `8be2e87`.
 
+For the five-day report window and the 2002Q1–2025Q4 results, see the [96-quarter comparison](five_day/README.md).
+
 ## Reproduce the panel
 
 Run these commands from the repository root. Install the locked environment with `uv sync --locked`. Copy `.env.example` to `.env`, set `WRDS_USERNAME`, and configure your WRDS PostgreSQL login (including Duo if prompted). Your account needs access to `tfn.s12`, `tfn.s12type1`, `crspm.msenames` and `crspm.msf_v2`. The historical tasks specify each full calendar year explicitly.
@@ -12,7 +14,7 @@ To generate one quarter for a model run, use the quarter task.
 uv run doit -f dodo_s12_history.py quarter:2022Q4
 ```
 
-This fetches or verifies the **full year's** raw caches. Annual pulls keep all available vintages of reports dated in that year and obtain an independent WRDS row count by report quarter. The cleaner selects each fund's latest report in the quarter and its earliest available vintage. It uses report-date CRSP identifiers and split-adjusted shares to value eligible ordinary shares at quarter end.
+This fetches or verifies the **full year's** raw caches. Annual pulls keep all available vintages of reports dated in that year and obtain an independent WRDS row count by report quarter. The cleaner selects each fund's latest report in the quarter and its earliest available vintage. It now keeps reports within five calendar days of quarter end, inclusive. It uses report-date CRSP identifiers and split-adjusted shares to value eligible ordinary shares at quarter end.
 
 If the three verified annual caches, their sidecars and the quarter's original `source_row_counts.json` are already in the configured directories, you can rerun the cleaner offline. For example, to reproduce the flagged quarter 2005Q2, run the quarter task on its own.
 
