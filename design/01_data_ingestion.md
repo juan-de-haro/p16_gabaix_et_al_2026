@@ -80,7 +80,7 @@ only through `load_raw_s34()` and `load_crsp_names()`.
 
 ### `raw_crsp_monthly`
 
-- **Script:** `pull_CRSP_stock.py` (already exists)
+- **Script:** `holdings_pipeline/pull_s12.py`
 - **One row per:** month × security
 - **Key:** `mthcaldt`, `permno`
 
@@ -96,7 +96,7 @@ only through `load_raw_s34()` and `load_crsp_names()`.
 
 ### `raw_crsp_names`
 
-- **Script:** `pull_CRSP_stock.py`
+- **Script:** `holdings_pipeline/pull_s12.py`
 - **One row per:** security × name period
 - **Key:** `permno`, `namedt`
 
@@ -131,7 +131,5 @@ restricted to common, primary securities on the main exchange. `clean_jkp.py`
 reads the raw files only through `load_jkp_raw()` and `load_jkp_full_raw()`.
 
 ## Open questions
-
-- **Split adjustment factor (resolved):** `msf_v2.mthcumfacshr`, the cumulative factor to adjust shares. Both S12 and S34 use it to convert share quantities between dates.
-- **Exact JKP column name (resolved):** dividends-to-assets is `div_at`.
-- **Template pulls** (`pull_CRSP_Compustat.py`, FF factors, MSIX index): not needed by this design. Remove them unless a later step uses them.
+- **Split adjustment factor:** which CRSP table provides it in the new CRSP format (`msf_v2`).
+- **Exact JKP column name** for dividends-to-assets.
