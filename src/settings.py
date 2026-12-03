@@ -147,9 +147,37 @@ if "STATA_EXE" in cli_vars:
 else:
     defaults["STATA_EXE"] = get_stata_exe()
 
-## Dates
-defaults["START_DATE"] = datetime.strptime("1913-01-01", "%Y-%m-%d")
-defaults["END_DATE"] = datetime.strptime("2024-12-31", "%Y-%m-%d")
+########################################################
+## Sample period (fixed, version controlled)
+########################################################
+# The sample period defines which data the whole pipeline builds, so it is fixed
+# here, under version control, so every collaborator builds the same sample.
+# It CANNOT be set from `.env`, environment variables, or the command line:
+# `config()` raises an error if it finds an override. To change the sample,
+# edit these two lines and commit the change.
+# The S12/S34/JKP tasks process the quarter that contains END_DATE.
+# Historical runs that loop over years pass their dates explicitly instead.
+FIXED_SETTINGS = {
+    "START_DATE": datetime(2022, 1, 1),
+    "END_DATE": datetime(2022, 12, 31),
+}
+
+
+def _reject_override(var_name, cli_vars):
+    """Raise if a fixed setting is also defined outside settings.py."""
+    sources = []
+    if var_name in cli_vars:
+        sources.append(f"command line (--{var_name})")
+    env_sentinel = object()
+    if _config(var_name, default=env_sentinel) is not env_sentinel:
+        sources.append("environment variable or .env file")
+    if sources:
+        raise ValueError(
+            f"'{var_name}' is fixed in src/settings.py (FIXED_SETTINGS) and "
+            f"cannot be overridden, but it is also set in: {', '.join(sources)}. "
+            f"Remove it from there. To change the sample period, edit "
+            f"FIXED_SETTINGS in src/settings.py and commit the change."
+        )
 
 
 ## File paths
@@ -195,13 +223,22 @@ def config(
 ):
     """Config defines a variable that can be used in the project.
 
-    The definition of variables follows an order of precedence:
+    Variables in FIXED_SETTINGS (the sample period) always come from
+    settings.py; defining them anywhere else is an error.
+
+    Other variables follow an order of precedence:
     1. Command line arguments
     2. Environment variables
     3. Settings.py file
     4. Defaults defined in-line in the local file
     5. Error
     """
+
+    # 0. Fixed settings: only settings.py may define them
+    if var_name in FIXED_SETTINGS:
+        _reject_override(var_name, cli_vars)
+        value = FIXED_SETTINGS[var_name]
+        return cast(value) if cast is not None else value
 
     # 1. Command line arguments (highest priority)
     if var_name in cli_vars and cli_vars[var_name] is not None:
