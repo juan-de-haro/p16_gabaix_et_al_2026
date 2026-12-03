@@ -170,8 +170,8 @@ Kept separate so `firm_quarterly` stays small.
 ### Implemented S12 contribution
 
 `src/holdings_pipeline/clean_s12.py` produces an S12-only contribution to this design. Run
-`uv run doit s12` after setting `START_DATE` and `END_DATE` in the local `.env`;
-the last quarter of that period is processed. To process another fully covered
+`uv run doit s12`; the sample period (`START_DATE`, `END_DATE`) is set in
+`src/settings.py`, and the last quarter of that period is processed. To process another fully covered
 quarter, run `uv run python src/holdings_pipeline/clean_s12.py --quarter YYYYQn`.
 
 For each fund, it selects the latest `rdate` within the processing quarter and
