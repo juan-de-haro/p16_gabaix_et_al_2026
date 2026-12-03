@@ -9,9 +9,9 @@ import argparse
 import hashlib
 import json
 import sys
-from time import perf_counter
 from datetime import datetime, timezone
 from pathlib import Path
+from time import perf_counter
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -84,7 +84,9 @@ def arrow_type(column):
     return types[column.type_code]
 
 
-def export_query(connection, query, params, target, force=False, *, previous_queries=()):
+def export_query(
+    connection, query, params, target, force=False, *, previous_queries=()
+):
     """Atomically stream one source query to Parquet with a provenance sidecar."""
     target = Path(target)
     manifest_path = target.with_suffix(".json")
@@ -98,7 +100,9 @@ def export_query(connection, query, params, target, force=False, *, previous_que
             metadata["query"] in previous_queries and metadata["params"] == params
         )
         if not (same_query or known_previous):
-            raise ValueError(f"Cache provenance mismatch for {target}; use a separate data root.")
+            raise ValueError(
+                f"Cache provenance mismatch for {target}; use a separate data root."
+            )
         # Re-fetch interrupted files and known prior query versions from WRDS.
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_suffix(".parquet.part")

@@ -12,8 +12,8 @@ import sys
 sys.path.insert(1, "./src/")
 
 import shutil
-from os import environ
 from functools import partial
+from os import environ
 from pathlib import Path
 
 import pandas as pd
@@ -159,7 +159,7 @@ def task_s12_legacy_preflight():
 
 
 def task_s12_sources():
-    """Record WRDS date bounds for S12 reports, positions, prices and both names tables."""
+    """Record WRDS date coverage for all S12 and CRSP inputs."""
     return {
         "actions": [s12_source.source_coverage],
         "targets": [s12_source.COVERAGE],
@@ -204,8 +204,12 @@ def task_s12_crsp():
         "actions": [s12_source.pull_crsp],
         "task_dep": ["s12_sources"],
         "file_dep": [S12_SRC / "s12_extract.py", S12_SRC / "pull_s12.py"],
-        "targets": [s12_source.names_path(m) for m in mappings] + [S12_CRSP / "cache.json"],
-        "uptodate": [config_changed({"years": list(YEARS)}), s12_source.shared_files_present],
+        "targets": [s12_source.names_path(m) for m in mappings]
+        + [S12_CRSP / "cache.json"],
+        "uptodate": [
+            config_changed({"years": list(YEARS)}),
+            s12_source.shared_files_present,
+        ],
     }
 
 
@@ -443,11 +447,7 @@ def task_firm_characteristics():
             OUTPUT_DIR / "firm_characteristics" / quarter / "firm_coverage.parquet",
             OUTPUT_DIR / "firm_characteristics" / quarter / "coverage_audit.json",
         ],
-        "uptodate": [
-            config_changed(
-                {"quarter": quarter}
-            )
-        ],
+        "uptodate": [config_changed({"quarter": quarter})],
         "clean": [],
     }
 

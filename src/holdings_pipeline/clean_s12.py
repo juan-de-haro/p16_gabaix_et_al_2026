@@ -590,7 +590,9 @@ def clean(start=None, end=None, quarter=None, *, selected_cache=False):
         if not name_file.exists():
             # Earlier selected-cache runs stored the normalized projection here.
             name_file = RAW / "crsp" / name_files[name_source]
-            if not {"ncusip", "namedt", "nameendt"} <= set(pq.read_schema(name_file).names):
+            if not {"ncusip", "namedt", "nameendt"} <= set(
+                pq.read_schema(name_file).names
+            ):
                 raise ValueError(f"Rebuild the S12 CRSP names cache for {name_source}")
         names = pd.read_parquet(
             name_file,
