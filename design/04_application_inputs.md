@@ -22,19 +22,35 @@
 
 ## Model outputs (common format)
 
-Every embedding model writes the same three tables, one file per model and quarter, under `_data/embeddings/` (not `_data/app/`: embeddings are model outputs that the benchmarks read, not inputs to a model).
+Every embedding model writes the same three tables and a metadata file, one file per model and quarter, under `_data/embeddings/` (not `_data/app/`: embeddings are model outputs that the benchmarks read, not inputs to a model).
 
 | Table | Path | One row per | Columns |
 |---|---|---|---|
 | `asset_embeddings` | `_data/embeddings/{model}/asset/YYYYQn.parquet` | firm | `quarter`, `permco`, `emb_0` … `emb_{K-1}` |
 | `investor_embeddings` | `_data/embeddings/{model}/investor/YYYYQn.parquet` | investor | `quarter`, `investor_id`, `emb_0` … `emb_{K-1}` |
 | `components` | `_data/embeddings/{model}/components/YYYYQn.parquet` | embedding dimension | `quarter`, `k`, `singular_value`, `explained_variance_ratio`, `cumulative_explained_variance` |
+| `metadata` | `_data/embeddings/{model}/metadata/YYYYQn.json` | run | see [Run metadata](#run-metadata) |
 
 - Keys are unique and non-null, and every `emb_*` value is finite.
 - `asset_embeddings` has exactly the firms of `_data/preprocessed/holdings/YYYYQn.parquet`, and `investor_embeddings` exactly its investors. The relative valuation benchmark already accepts `asset_embeddings` as is ([handoff §5](q4_firm_matching_valuation_handoff.md#5-interface-for-asset-embeddings)).
 - `emb_0` is the first (most important) dimension. For nested models (PCA), a model with K dimensions is the first K columns.
 - `components` is written only by models that have one (the PCA variants). `k` is the dimension number (1 = `emb_0`), so `cumulative_explained_variance` at `k` is the share explained by a model with `k` dimensions. It produces Figure 3 directly.
 - Embeddings from different quarters are **not comparable** without alignment: each quarter is estimated separately, and the embeddings are identified only up to rotation and sign.
+
+### Run metadata
+
+Each run writes a JSON file recording what it used and what it wrote, so anyone can check that two runs match:
+
+| Key | Content |
+|---|---|
+| `input` | path of the holdings file (relative to `DATA_DIR`), `file_sha256` (hash of the file), `content_sha256` (hash of `investor_id`, `permco` and `dollar_holding`, sorted, so it is the same for the same data in another row order or Parquet version), and the position, investor and firm counts |
+| `parameters` | `n_dimensions`, `min_degree`, `winsor_quantiles`, `blas_threads` |
+| `code` | script, git `commit`, and `dirty` (true if tracked files differed from the commit) |
+| `versions` | Python, numpy, pandas, pyarrow |
+| `outputs` | SHA-256 of each table written |
+| `created_at` | UTC time of the run |
+
+To compare your run with a colleague's: equal `content_sha256` means the same input data; equal output hashes (with the versions pinned in `uv.lock`) mean the same embeddings. The saved-output tests fail if the preprocessed holdings changed after the embeddings were estimated.
 
 `{model}` is one of `rs_binary`, `rs_ranks`, `rs_l_0`, `rs_l_min` (implemented first), later `rs_l`, `word2vec`, `ps_bert`, `os_bert`.
 

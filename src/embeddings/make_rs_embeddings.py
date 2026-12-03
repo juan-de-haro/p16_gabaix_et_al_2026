@@ -27,6 +27,11 @@ Reads DATA_DIR/preprocessed/holdings/YYYYQn.parquet only. Writes:
     DATA_DIR/embeddings/{model}/asset/YYYYQn.parquet       quarter, permco, emb_*
     DATA_DIR/embeddings/{model}/investor/YYYYQn.parquet    quarter, investor_id, emb_*
     DATA_DIR/embeddings/{model}/components/YYYYQn.parquet  explained variance by k
+    DATA_DIR/embeddings/{model}/metadata/YYYYQn.json       what the run used
+
+The metadata records the input (file and content hashes, counts), the
+parameters, the git commit, the library versions and the hashes of the written
+files, so two runs can be checked to have used the same data and code.
 
 Usage, from the project root:
 
@@ -34,15 +39,21 @@ Usage, from the project root:
 """
 
 import argparse
+import hashlib
+import json
 import os
+import platform
+import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import pandas as pd
+import pyarrow
 from threadpoolctl import threadpool_limits
 
 from settings import config
@@ -56,6 +67,7 @@ N_DIMENSIONS = 128
 MIN_DEGREE = 20
 WINSOR_QUANTILES = (0.025, 0.975)
 TABLES = ("asset", "investor", "components")
+METADATA = "metadata"
 INPUT_COLUMNS = ["quarter", "investor_id", "permco", "dollar_holding", "log_h"]
 # OpenBLAS starts one thread per core. On Apple Silicon (performance plus
 # efficiency cores) that makes the SVD about 50 times slower than with 8 threads.
@@ -210,21 +222,112 @@ def estimate_quarter(holdings, model, n_dimensions=N_DIMENSIONS, min_degree=MIN_
 
 
 def save_quarter(tables, model, quarter, out_dir=OUT_DIR):
+    """Write the tables and return their paths."""
+    paths = {}
     for name in TABLES:
         path = Path(out_dir) / model / name / f"{quarter}.parquet"
         path.parent.mkdir(parents=True, exist_ok=True)
         tables[name].to_parquet(path, index=False)
+        paths[name] = path
+    return paths
 
 
-def run(quarter, model, n_dimensions=N_DIMENSIONS, in_dir=IN_DIR, out_dir=OUT_DIR):
-    holdings = pd.read_parquet(
-        Path(in_dir) / f"{quarter}.parquet", columns=INPUT_COLUMNS
-    )
+def file_sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def content_sha256(holdings):
+    """Hash of the holdings the model uses, independent of row order and format.
+
+    Unlike the file hash, it does not change when the same data is written by
+    another Parquet version or in another row order.
+    """
+    keys = ["investor_id", "permco"]
+    data = holdings[keys + ["dollar_holding"]].sort_values(keys)
+    hashed = pd.util.hash_pandas_object(data, index=False).to_numpy()
+    return hashlib.sha256(hashed.tobytes()).hexdigest()
+
+
+def git_state():
+    """Current commit, and whether tracked files differ from it."""
+    root = Path(__file__).resolve().parents[2]
+
+    def git(*args):
+        result = subprocess.run(
+            ["git", *args], cwd=root, capture_output=True, text=True, check=True
+        )
+        return result.stdout.strip()
+
+    try:
+        commit = git("rev-parse", "HEAD")
+        dirty = bool(git("status", "--porcelain", "--untracked-files=no"))
+    except (OSError, subprocess.CalledProcessError):
+        return {"commit": None, "dirty": None}
+    return {"commit": commit, "dirty": dirty}
+
+
+def run_metadata(
+    holdings, model, quarter, input_path, output_paths, n_dimensions, min_degree
+):
+    """What one run used and wrote, to check that two runs match."""
+    input_path = Path(input_path)
+    try:
+        shown_path = str(input_path.resolve().relative_to(DATA_DIR.resolve()))
+    except ValueError:
+        shown_path = input_path.name
+    return {
+        "model": model,
+        "quarter": quarter,
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "input": {
+            "path": shown_path,
+            "file_sha256": file_sha256(input_path),
+            "content_sha256": content_sha256(holdings),
+            "n_positions": len(holdings),
+            "n_investors": int(holdings["investor_id"].nunique()),
+            "n_firms": int(holdings["permco"].nunique()),
+        },
+        "parameters": {
+            "n_dimensions": n_dimensions,
+            "min_degree": min_degree,
+            "winsor_quantiles": list(WINSOR_QUANTILES),
+            "blas_threads": BLAS_THREADS,
+        },
+        "code": {"script": "src/embeddings/make_rs_embeddings.py", **git_state()},
+        "versions": {
+            "python": platform.python_version(),
+            "numpy": np.__version__,
+            "pandas": pd.__version__,
+            "pyarrow": pyarrow.__version__,
+        },
+        "outputs": {
+            name: {"file": path.name, "sha256": file_sha256(path)}
+            for name, path in output_paths.items()
+        },
+    }
+
+
+def run(
+    quarter,
+    model,
+    n_dimensions=N_DIMENSIONS,
+    in_dir=IN_DIR,
+    out_dir=OUT_DIR,
+    min_degree=MIN_DEGREE,
+):
+    input_path = Path(in_dir) / f"{quarter}.parquet"
+    holdings = pd.read_parquet(input_path, columns=INPUT_COLUMNS)
     expected = pd.Period(quarter, freq="Q").end_time.normalize()
     if not (holdings["quarter"] == expected).all():
         raise ValueError(f"Holdings file for {quarter} has other quarter dates")
-    tables = estimate_quarter(holdings, model, n_dimensions)
-    save_quarter(tables, model, quarter, out_dir)
+    tables = estimate_quarter(holdings, model, n_dimensions, min_degree)
+    paths = save_quarter(tables, model, quarter, out_dir)
+    meta = run_metadata(
+        holdings, model, quarter, input_path, paths, n_dimensions, min_degree
+    )
+    meta_path = Path(out_dir) / model / METADATA / f"{quarter}.json"
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
+    meta_path.write_text(json.dumps(meta, indent=2) + "\n")
     return tables
 
 

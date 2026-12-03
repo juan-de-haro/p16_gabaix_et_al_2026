@@ -7,6 +7,7 @@ holdings and are skipped when they do not exist yet.
     uv run pytest tests/test_rs_embeddings.py
 """
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -15,15 +16,19 @@ import pytest
 from sklearn.decomposition import PCA
 
 from embeddings.make_rs_embeddings import (
+    METADATA,
     MODELS,
     N_DIMENSIONS,
     TABLES,
     build_matrix,
     centered_log_holdings,
     check_holdings,
+    content_sha256,
     estimate_quarter,
+    file_sha256,
     pca_embeddings,
     percentile_ranks,
+    run,
 )
 from settings import config
 
@@ -216,6 +221,40 @@ def test_estimate_quarter_is_deterministic():
         pd.testing.assert_frame_equal(first[name], second[name])
 
 
+# ---------------------------------------------------------------- metadata
+
+
+def test_content_sha256_ignores_row_order_and_detects_changes():
+    h = _holdings()
+    assert content_sha256(h) == content_sha256(h.sample(frac=1, random_state=2))
+    changed = h.copy()
+    changed.loc[changed.index[0], "dollar_holding"] *= 1.01
+    assert content_sha256(changed) != content_sha256(h)
+
+
+def test_run_writes_metadata(tmp_path):
+    h = _holdings()
+    (tmp_path / "in").mkdir()
+    h.to_parquet(tmp_path / "in" / "2022Q4.parquet", index=False)
+    run("2022Q4", "rs_l_0", 4, tmp_path / "in", tmp_path / "out", min_degree=3)
+
+    model_dir = tmp_path / "out" / "rs_l_0"
+    meta = json.loads((model_dir / METADATA / "2022Q4.json").read_text())
+    assert meta["model"] == "rs_l_0" and meta["quarter"] == "2022Q4"
+    assert meta["input"]["file_sha256"] == file_sha256(
+        tmp_path / "in" / "2022Q4.parquet"
+    )
+    assert meta["input"]["content_sha256"] == content_sha256(h)
+    assert meta["input"]["n_positions"] == len(h)
+    assert meta["input"]["n_investors"] == h.investor_id.nunique()
+    assert meta["input"]["n_firms"] == h.permco.nunique()
+    assert meta["parameters"]["n_dimensions"] == 4
+    assert set(meta["code"]) >= {"commit", "dirty"}
+    for name in TABLES:
+        path = model_dir / name / "2022Q4.parquet"
+        assert meta["outputs"][name]["sha256"] == file_sha256(path)
+
+
 # ---------------------------------------------------------------- saved outputs
 
 DATA_DIR = Path(config("DATA_DIR"))
@@ -247,3 +286,22 @@ def test_saved_embeddings_match_preprocessed_universe(asset_path):
         assert np.isfinite(table[emb].to_numpy()).all()
     x = asset[emb].to_numpy()
     np.testing.assert_allclose(x.T @ x / len(x), np.eye(len(emb)), atol=1e-8)
+
+
+@pytest.mark.skipif(not SAVED, reason="no saved RS embeddings")
+@pytest.mark.parametrize(
+    "asset_path", SAVED, ids=[f"{p.parts[-3]}-{p.stem}" for p in SAVED]
+)
+def test_saved_metadata_matches_current_files(asset_path):
+    """Fails when the embeddings are older than their preprocessed input."""
+    quarter, model_dir = asset_path.stem, asset_path.parents[1]
+    meta_path = model_dir / METADATA / f"{quarter}.json"
+    assert meta_path.exists(), f"{meta_path} missing: rerun the embeddings"
+    meta = json.loads(meta_path.read_text())
+    holdings = DATA_DIR / "preprocessed" / "holdings" / f"{quarter}.parquet"
+    assert meta["input"]["file_sha256"] == file_sha256(holdings), (
+        "preprocessed holdings changed since the embeddings were estimated"
+    )
+    for name in TABLES:
+        path = model_dir / name / f"{quarter}.parquet"
+        assert meta["outputs"][name]["sha256"] == file_sha256(path)

@@ -347,7 +347,7 @@ def task_rs_embeddings():
     investor and components tables of design/04_application_inputs.md to
     _data/embeddings/{model}/<table>/YYYYQn.parquet.
     """
-    from embeddings.make_rs_embeddings import MODELS, TABLES
+    from embeddings.make_rs_embeddings import METADATA, MODELS, TABLES
 
     script = "src/embeddings/make_rs_embeddings.py"
     # Same quarters as task_preprocess, so a quarter is embedded only when it
@@ -362,7 +362,8 @@ def task_rs_embeddings():
                 "doc": f"Estimate {model} embeddings for {q}",
                 "actions": [[sys.executable, script, "--quarter", q, "--model", model]],
                 "file_dep": [holdings, script],
-                "targets": [out / table / f"{q}.parquet" for table in TABLES],
+                "targets": [out / table / f"{q}.parquet" for table in TABLES]
+                + [out / METADATA / f"{q}.json"],
                 "clean": [],
             }
 
