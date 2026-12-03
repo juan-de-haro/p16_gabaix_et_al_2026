@@ -17,14 +17,9 @@ S12 scripts and tests live in `src/holdings_pipeline/`, alongside the S34/JKP
 scripts. Raw data, processed data, local configuration, and generated reports
 stay out of Git; each collaborator uses their own WRDS access to reproduce them.
 
-The sample period is fixed in `src/settings.py` (`FIXED_SETTINGS`, currently
-2022-01-01 to 2022-12-31) so that everyone builds the same sample. Do **not**
-set `START_DATE` or `END_DATE` in `.env`: `config()` raises an error if you do.
-To change the sample, edit `FIXED_SETTINGS` and commit the change.
-
-For the S12 development run, set `WRDS_USERNAME` in your local, Git-ignored
-`.env`. Use your existing WRDS PostgreSQL login configuration (and Duo when
-prompted). Then run:
+For the S12 development run, set `WRDS_USERNAME`, `START_DATE=2022-01-01`,
+and `END_DATE=2022-12-31` in your local, Git-ignored `.env`. Use your existing
+WRDS PostgreSQL login configuration (and Duo when prompted). Then run:
 
 ```bash
 uv sync --locked
@@ -48,8 +43,8 @@ The dependency lock pins PyArrow 19.0.1 for compatibility with NumPy 1.26.4.
 ### S34 and JKP data contribution
 
 S34 (TR 13F institutional holdings) and JKP (firm characteristics) scripts and
-tests live in `src/holdings_pipeline/`. They use the same settings as S12
-and process the quarter of `END_DATE` (2022Q4, fixed in `src/settings.py`). On
+tests live in `src/holdings_pipeline/`. They use the same `.env` settings as S12
+and process the quarter of `END_DATE` (2022Q4 for the development run). On
 Windows, also set `USER=<your name>` in `.env`, because `dodo.py` reads it.
 
 ```bash
@@ -91,7 +86,7 @@ for the common pilot; set `S34_HISTORICAL_FALLBACK=True` only for a separately
 labelled sensitivity run, then rerun `s34` and the combined task. Do not use
 `S34_SKIP_EXISTING=True` while changing this matching policy.
 
-After configuring local WRDS access, run:
+After configuring local WRDS access and the 2022 date range above, run:
 
 ```bash
 uv run doit holdings_provisional
@@ -110,7 +105,7 @@ or provide final portfolio weights. It is an input to Juan's final-sample stage.
 
 ### Provisional 2022Q4 company characteristics
 
-With the same WRDS access, run:
+With the same ignored `.env` date range and WRDS access, run:
 
 ```bash
 conda run -n finm python -m doit firm_characteristics
