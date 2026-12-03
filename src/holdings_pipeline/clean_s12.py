@@ -565,7 +565,7 @@ def clean(start=None, end=None, quarter=None, *, selected_cache=False):
     directory = raw_directory(start, end)
     name_source = "crspm.msenames"
     if selected_cache:
-        from holdings_pipeline.s12_extract import RAW, annual_dir
+        from holdings_pipeline.s12_extract import RAW, annual_dir, names_path
 
         directory = annual_dir(quarter.year)
         reference = json.loads((directory / "source_row_counts.json").read_text())
@@ -586,8 +586,14 @@ def clean(start=None, end=None, quarter=None, *, selected_cache=False):
             raise ValueError(
                 f"{quarter}: WRDS timing audit disagrees with downloaded rows or funds"
             )
+        name_file = names_path(Path(name_files[name_source]).stem)
+        if not name_file.exists():
+            # Earlier selected-cache runs stored the normalized projection here.
+            name_file = RAW / "crsp" / name_files[name_source]
+            if not {"ncusip", "namedt", "nameendt"} <= set(pq.read_schema(name_file).names):
+                raise ValueError(f"Rebuild the S12 CRSP names cache for {name_source}")
         names = pd.read_parquet(
-            RAW / "crsp" / name_files[name_source],
+            name_file,
             filters=[
                 ("namedt", "<=", quarter.end_time.date()),
                 ("nameendt", ">=", quarter.start_time.date()),

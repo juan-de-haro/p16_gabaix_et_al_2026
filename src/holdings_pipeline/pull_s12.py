@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import sys
+from time import perf_counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -83,32 +84,38 @@ def arrow_type(column):
     return types[column.type_code]
 
 
-def export_query(connection, query, params, target, force=False):
+def export_query(connection, query, params, target, force=False, *, previous_queries=()):
     """Atomically stream one source query to Parquet with a provenance sidecar."""
     target = Path(target)
     manifest_path = target.with_suffix(".json")
     if target.exists() and manifest_path.exists() and not force:
         metadata = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if (
-            metadata["query"] == query
-            and metadata["params"] == params
-            and metadata["sha256"] == file_hash(target)
-        ):
+        same_query = metadata["query"] == query and metadata["params"] == params
+        if same_query and metadata["sha256"] == file_hash(target):
             print(f"Cached {target.name}: {metadata['rows']:,} rows", flush=True)
             return metadata
-        raise ValueError(
-            f"Cache provenance mismatch for {target}; use --force to replace."
+        known_previous = (
+            metadata["query"] in previous_queries and metadata["params"] == params
         )
+        if not (same_query or known_previous):
+            raise ValueError(f"Cache provenance mismatch for {target}; use a separate data root.")
+        # Re-fetch interrupted files and known prior query versions from WRDS.
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_suffix(".parquet.part")
     rows_written = 0
     writer = None
+    fetch_time = arrow_time = parquet_time = 0.0
+    started = perf_counter()
     try:
         with connection.cursor(name="s12_export") as cursor:
             cursor.itersize = 100_000
+            now = perf_counter()
             cursor.execute(query, params)
+            fetch_time += perf_counter() - now
             while True:
+                now = perf_counter()
                 rows = cursor.fetchmany(100_000)
+                fetch_time += perf_counter() - now
                 if writer is None:
                     schema = pa.schema(
                         [
@@ -119,11 +126,16 @@ def export_query(connection, query, params, target, force=False):
                     writer = pq.ParquetWriter(temporary, schema, compression="zstd")
                 if not rows:
                     break
+                now = perf_counter()
                 arrays = [
                     pa.array(values, type=field.type)
                     for values, field in zip(zip(*rows), schema)
                 ]
-                writer.write_table(pa.Table.from_arrays(arrays, schema=schema))
+                batch = pa.Table.from_arrays(arrays, schema=schema)
+                arrow_time += perf_counter() - now
+                now = perf_counter()
+                writer.write_table(batch)
+                parquet_time += perf_counter() - now
                 rows_written += len(rows)
                 print(f"{target.name}: {rows_written:,} rows", flush=True)
         writer.close()
@@ -143,6 +155,12 @@ def export_query(connection, query, params, target, force=False):
         "sha256": file_hash(target),
         "bytes": target.stat().st_size,
         "downloaded_at_utc": datetime.now(timezone.utc).isoformat(),
+        "timing_seconds": {
+            "execute_fetch": fetch_time,
+            "arrow": arrow_time,
+            "parquet": parquet_time,
+            "wall": perf_counter() - started,
+        },
         "selection": "See the recorded SQL and bound parameters for source selection.",
     }
     part_manifest = manifest_path.with_suffix(".json.part")

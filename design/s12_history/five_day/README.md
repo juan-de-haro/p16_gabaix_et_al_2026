@@ -33,7 +33,7 @@ uv run python src/holdings_pipeline/s12_extract.py --year 2022 --mapping msename
 uv run python src/holdings_pipeline/clean_s12.py --selected-cache --start-date 2022-01-01 --end-date 2022-12-31 --quarter 2022Q4
 ```
 
-Repeat the annual pull once per year and the clean step once per quarter. For 2025 use `--year 2025 --mapping stocknames_v2` and the corresponding 2025 dates. The existing `doit s12` route also enforces the five-day rule in Python on its all-vintage raw cache. The filter log distinguishes rows, funds and date-linked firms lost at the timing step from the final fund–company positions in the quarterly comparison.
+Repeat the annual pull once per year and the clean step once per quarter. For 2025 use `--year 2025 --mapping stocknames_v2` and the corresponding 2025 dates. The main `doit s12` route applies the five-day rule during the SQL pull and checks it in the Python cleaner. The filter log distinguishes rows, funds and date-linked firms lost at the timing step from the final fund–company positions in the quarterly comparison.
 
 To regenerate all three CSVs, point the comparison command at the archived pre-window holdings, post-window holdings and post-window validation reports. Each input directory contains quarter subdirectories. Use additional `--panel` arguments if individual years are stored separately.
 
