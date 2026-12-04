@@ -8,6 +8,13 @@
 
 # Exclude _output directory since it's should generated automatically
 /_output/*
+# ...except the empty folder of each paper figure (_output/figures/<figure>/),
+# kept in git by its .gitkeep. What the build writes inside stays ignored.
+!/_output/figures/
+/_output/figures/*
+!/_output/figures/*/
+/_output/figures/*/*
+!/_output/figures/*/.gitkeep
 
 # Exclude PDFs generated from source LaTeX files, which are kept in the reports directory
 /reports/*.pdf
