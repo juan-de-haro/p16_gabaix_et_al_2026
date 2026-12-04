@@ -30,6 +30,7 @@ With the project environment and WRDS credentials configured, the following rebu
 
 ```sh
 uv run python src/holdings_pipeline/s12_extract.py --year 2022 --mapping msenames
+uv run python src/holdings_pipeline/pull_crsp.py
 uv run python src/holdings_pipeline/clean_s12.py --selected-cache --start-date 2022-01-01 --end-date 2022-12-31 --quarter 2022Q4
 ```
 

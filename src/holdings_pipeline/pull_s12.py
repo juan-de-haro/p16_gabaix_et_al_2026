@@ -3,12 +3,18 @@
 The sample is selected on RDATE, not FDATE. All available vintages of those
 reports are retained. Selection of the first vintage belongs to clean_s12.py.
 PostgreSQL server-side cursors keep the download's memory use bounded.
+
+This module also holds the WRDS helpers that s12_extract.py and pull_crsp.py
+share: the streaming Parquet writer, the connection slots and the cache locks.
 """
 
 import argparse
 import hashlib
 import json
+import sqlite3
 import sys
+import time
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
@@ -185,6 +191,52 @@ def connect_wrds():
         application_name="p16_s12_pull",
         options="-c default_transaction_read_only=on -c statement_timeout=600000",
     )
+
+
+CONNECTION_DIRECTORY = Path(config("DATA_DIR")) / "raw" / ".wrds_connections"
+
+
+@contextmanager
+def wrds_session():
+    """Limit simultaneous WRDS connections across doit workers sharing a data root."""
+    locks = CONNECTION_DIRECTORY
+    locks.mkdir(parents=True, exist_ok=True)
+    while True:
+        for slot in range(3):
+            with closing(sqlite3.connect(locks / f"{slot}.sqlite", timeout=0)) as lock:
+                try:
+                    lock.execute("BEGIN EXCLUSIVE")
+                except sqlite3.OperationalError as exc:
+                    if exc.sqlite_errorcode not in (
+                        sqlite3.SQLITE_BUSY,
+                        sqlite3.SQLITE_LOCKED,
+                    ):
+                        raise
+                    continue
+                with closing(connect_wrds()) as connection:
+                    yield connection
+                return
+        time.sleep(0.5)
+
+
+@contextmanager
+def cache_lock(directory):
+    """Lock one cache across writers, including recovery after interruption."""
+    directory.mkdir(parents=True, exist_ok=True)
+    with closing(
+        sqlite3.connect(directory / ".cache_lock.sqlite", timeout=1800)
+    ) as lock:
+        lock.execute("BEGIN EXCLUSIVE")
+        yield
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists() and json.loads(path.read_text()) == value:
+        return
+    tmp = path.with_suffix(".json.part")
+    tmp.write_text(json.dumps(value, indent=2), encoding="utf-8")
+    tmp.replace(path)
 
 
 def pull(start=None, end=None, force=False, *, count_year=False):

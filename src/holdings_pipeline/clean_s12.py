@@ -565,7 +565,8 @@ def clean(start=None, end=None, quarter=None, *, selected_cache=False):
     directory = raw_directory(start, end)
     name_source = "crspm.msenames"
     if selected_cache:
-        from holdings_pipeline.s12_extract import RAW, annual_dir, names_path
+        from holdings_pipeline.pull_crsp import monthly_path, names_path
+        from holdings_pipeline.s12_extract import annual_dir
 
         directory = annual_dir(quarter.year)
         reference = json.loads((directory / "source_row_counts.json").read_text())
@@ -588,12 +589,7 @@ def clean(start=None, end=None, quarter=None, *, selected_cache=False):
             )
         name_file = names_path(Path(name_files[name_source]).stem)
         if not name_file.exists():
-            # Earlier selected-cache runs stored the normalized projection here.
-            name_file = RAW / "crsp" / name_files[name_source]
-            if not {"ncusip", "namedt", "nameendt"} <= set(
-                pq.read_schema(name_file).names
-            ):
-                raise ValueError(f"Rebuild the S12 CRSP names cache for {name_source}")
+            raise FileNotFoundError(f"{name_file} is missing: run `doit crsp`")
         names = pd.read_parquet(
             name_file,
             filters=[
@@ -677,13 +673,17 @@ def clean(start=None, end=None, quarter=None, *, selected_cache=False):
     step("security_alias_collisions_quarantined", linked)
 
     if selected_cache:
+        # Split factors are taken at each report's FDATE, which can be later
+        # than the quarter, so read the CRSP months through the last FDATE.
         last = max(quarter.year, selected.fdate.max().year)
+        paths = [monthly_path(y) for y in range(quarter.year, last + 1)]
+        missing = [str(p) for p in paths if not p.exists()]
+        if missing:
+            raise FileNotFoundError(
+                f"CRSP monthly files {missing} are missing: run `doit crsp`"
+            )
         monthly_input = pd.concat(
-            [
-                pd.read_parquet(RAW / "crsp/msf_v2" / f"{y}.parquet")
-                for y in range(quarter.year, last + 1)
-            ],
-            ignore_index=True,
+            [pd.read_parquet(p) for p in paths], ignore_index=True
         )
     else:
         monthly_input = load_raw_table("crsp_monthly", start, end)
