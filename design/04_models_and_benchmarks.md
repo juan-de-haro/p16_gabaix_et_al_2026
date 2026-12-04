@@ -1,14 +1,22 @@
-# Layer 4: Application Inputs
+# Layer 4: Models and Benchmarks
 
 > **Status:** The provisional relative valuation pilot is implemented. The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`), and so are the text-based embeddings of the firm names (`uv run doit -n 2 -P thread text_embeddings`). The placebo embeddings are implemented (`uv run doit placebo_embeddings`). The other layer 4 interfaces remain to be designed.
 
-**Goal:** reshape the layer 3 preprocessed tables into the exact input each model or benchmark needs. This layer is analysis, not cleaning. It reads only layer 3 tables (and model outputs); the one exception is `firm_monthly`, read from layer 2 because the comovement benchmark needs every CRSP firm. It is also where the steps used by only some models or benchmarks run: centered log holdings for the RS-L models, winsorizing firm characteristics, and train/test splits (see [03_preprocessing.md](03_preprocessing.md#what-this-layer-does-not-do)).
+**Goal:** estimate the models and run the benchmarks on the layer 3 preprocessed tables. This layer is analysis, not cleaning. It reads only layer 3 tables (and model outputs); the one exception is `firm_monthly`, read from layer 2 because the comovement benchmark needs every CRSP firm. The preprocessed tables are already the input of every model and benchmark, so there is no separate folder of application inputs (no `_data/app/`). The steps used by only some models or benchmarks run in memory, inside their own script: centered log holdings for the RS-L models, winsorizing firm characteristics, and train/test splits (see [03_preprocessing.md](03_preprocessing.md#what-this-layer-does-not-do)).
+
+**Where this layer writes:**
+
+| What | Folder |
+|---|---|
+| Model outputs (embeddings) | `_data/embeddings/{model}/`, see [Model outputs](#model-outputs-common-format) |
+| Benchmark data: the split, the cases and the results (scores) of each model | `_data/benchmarks/{benchmark}/`, with `{benchmark}` one of `relative_valuation`, `return_comovement`, `managed_portfolio`; see [Benchmark inputs](#benchmark-inputs) |
+| Figures and tables of the paper | `_output/figures/{figure}/` and `_output/tables/{table}/` |
 
 ## Shared inputs
 
 | Table | Built from | Purpose |
 |---|---|---|
-| `splits` | `holdings`, `firm_quarterly` | Train/test split for each benchmark, made once with a fixed seed so every model uses the same split |
+| `splits` | `holdings`, `firm_quarterly` | Train/test split for each benchmark, made once with a fixed seed so every model uses the same split. Saved in `_data/benchmarks/{benchmark}/` |
 
 ## Model inputs
 
@@ -23,7 +31,7 @@
 
 ## Model outputs (common format)
 
-Every embedding model writes the same three tables and a metadata file, one file per model and quarter, under `_data/embeddings/` (not `_data/app/`: embeddings are model outputs that the benchmarks read, not inputs to a model).
+Every embedding model writes the same three tables and a metadata file, one file per model and quarter, under `_data/embeddings/`: they are model outputs that the benchmarks read.
 
 | Table | Path | One row per | Columns |
 |---|---|---|---|
@@ -62,7 +70,7 @@ PCA variants of the recommender system: RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min
 - **Script:** `src/embeddings/make_rs_embeddings.py`
 - **Run:** `uv run python src/embeddings/make_rs_embeddings.py --quarter 2022Q4 --model rs_l_min`. One quarter and one variant per run, about 3 seconds each. `uv run doit rs_embeddings` runs every quarter × variant as subtasks (`rs_embeddings:rs_l_min:2022Q4`, …).
 - **Tests:** `uv run pytest tests/test_rs_embeddings.py`
-- **Figure 3:** `uv run doit figure3` (`src/embeddings/plot_figure3.py`) averages the `components` tables of every estimated quarter and writes `_output/figure3_rs_variance_explained.{png,pdf,csv}`.
+- **Figure 3:** `uv run doit figures:figure03_rs_variance_explained` (or `uv run doit figures` for every figure) (`src/embeddings/plot_figure3.py`) averages the `components` tables of every estimated quarter and writes `_output/figures/figure03_rs_variance_explained/figure03_rs_variance_explained.{png,pdf,csv}`.
 - **Reads:** `_data/preprocessed/holdings/YYYYQn.parquet` only
 - **Writes:** the three tables of [Model outputs](#model-outputs-common-format)
 - **Paper reference:** Section 3.2 (pp. 12–13), equation (7); Table 1; Appendix B, step 4 (normalization); Appendix D.1.3 (centered log holdings); Section 6.1 and Figure 3 (explained variance)
@@ -139,7 +147,7 @@ Embeddings of the firm names from OpenAI and Cohere (Section 5.2 and Appendix D.
 - **Tests:** `uv run pytest tests/test_text_embeddings.py` (fake clients, no API calls)
 - **Reads:** `_data/preprocessed/firm_names/YYYYQn.parquet` only
 - **Writes:** `_data/embeddings/{openai,cohere}/asset/YYYYQn.parquet` and `metadata/YYYYQn.json`. There is no investor or components table: a text model embeds firms only, and is not a PCA.
-- **Quarter:** only `PAPER_CROSS_SECTION_QUARTER` in `settings.py` (2022Q4), the paper's single cross section, also used by Figures 4, 7 and 12 and Table 2. It is a constant apart from the sample period, so it stays 2022Q4 when `END_DATE` is extended, and the results compare with the paper. The text embeddings are current snapshots, and using them in earlier quarters would be a look-ahead bias (Section 5.2). If the sample period does not include the quarter, the doit subtasks fail and say why.
+- **Quarter:** only `PAPER_CROSS_SECTION_QUARTER` in `settings.py` (2022Q4), the paper's single cross section, also used by Figures 4, 7 and 12 and Table 2 (`uv run doit tables:table02_openai_nearest_firms`, written to `_output/tables/table02_openai_nearest_firms/`). It is a constant apart from the sample period, so it stays 2022Q4 when `END_DATE` is extended, and the results compare with the paper. The text embeddings are current snapshots, and using them in earlier quarters would be a look-ahead bias (Section 5.2). If the sample period does not include the quarter, the doit subtasks fail and say why.
 
 | | OpenAI | Cohere |
 |---|---|---|
@@ -183,6 +191,8 @@ The metadata records `firms_sha256` (hash of the sorted permcos) and `n_firms` a
 `src/valuation/relative_valuation.py` still draws its own four-dimensional placebo (`placebo_4`) inside the pilot, also with seed 32800 but not from this stream. When the benchmarks read `_data/embeddings/`, they should use this placebo instead, so every benchmark scores the same draws.
 
 ## Benchmark inputs
+
+Each benchmark keeps its data in `_data/benchmarks/{benchmark}/`: the split, the cases it scores, and the results (scores of each model). Its figure goes in `_output/figures/` (Figures 5–7 for relative valuation, 9 for return comovement, 12–13 for the managed portfolio benchmark). The relative valuation pilot still writes to `_output/relative_valuation/{quarter}/`; it should move to `_data/benchmarks/relative_valuation/`.
 
 | Benchmark | Built from | Input |
 |---|---|---|

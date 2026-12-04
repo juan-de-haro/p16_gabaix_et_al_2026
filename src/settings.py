@@ -194,6 +194,22 @@ def _reject_override(var_name, cli_vars):
 # config() variable, so neither .env nor the command line can change it.
 PAPER_CROSS_SECTION_QUARTER = "2022Q4"
 
+# The figures and tables of the paper that we replicate. Each one has its own
+# folder, OUTPUT_DIR/figures/<name>/ or OUTPUT_DIR/tables/<name>/, created by
+# create_directories() (`doit config`). The script of each one writes its files
+# there, named <name>.png, <name>.csv, ...
+PAPER_FIGURES = (
+    "figure03_rs_variance_explained",
+    "figure04_variance_explained_chars_text",
+    "figure05_relative_valuation",
+    "figure06_relative_valuation_emb_plus_chars",
+    "figure07_relative_valuation_text",
+    "figure09_return_comovement",
+    "figure12_managed_portfolio",
+    "figure13_managed_portfolio_high_dim",
+)
+PAPER_TABLES = ("table02_openai_nearest_firms",)
+
 
 ## File paths
 def if_relative_make_abs(path):
@@ -299,9 +315,19 @@ def config(
         ) from e
 
 
+def output_folders():
+    """The folder of each figure and table of the paper, in OUTPUT_DIR."""
+    output_dir = config("OUTPUT_DIR")
+    return [output_dir / "figures" / name for name in PAPER_FIGURES] + [
+        output_dir / "tables" / name for name in PAPER_TABLES
+    ]
+
+
 def create_directories():
     config("DATA_DIR").mkdir(parents=True, exist_ok=True)
     config("OUTPUT_DIR").mkdir(parents=True, exist_ok=True)
+    for folder in output_folders():
+        folder.mkdir(parents=True, exist_ok=True)
 
 
 if __name__ == "__main__":

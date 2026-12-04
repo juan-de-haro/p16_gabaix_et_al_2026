@@ -29,16 +29,16 @@ DOIT_CONFIG = {
     "dep_file": "./.doit-db.sqlite",
     "reporter": S12Reporter,
     "default_tasks": [
+        "config",
         "s12_preflight",
         "s12",
-        "config",
         "jkp",
         "preprocess",
         "rs_embeddings",
         "placebo_embeddings",
-        "figure3",
+        "figures",
         "text_embeddings",
-        "table2",
+        "tables",
         # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
         # firm_characteristics, relative_valuation) is left out while the team
         # works with S12 only. Run it by name.
@@ -121,10 +121,16 @@ def copy_file(origin_path, destination_path, mkdir=True):
 
 
 def task_config():
-    """Create empty directories for data and output if they don't exist"""
+    """Create the data and output directories, and a folder per paper figure and table.
+
+    The folders are listed in PAPER_FIGURES and PAPER_TABLES (settings.py). They
+    are targets, so the task runs again if any of them is deleted.
+    """
+    from settings import output_folders
+
     return {
         "actions": ["python ./src/settings.py"],
-        "targets": [DATA_DIR, OUTPUT_DIR],
+        "targets": [DATA_DIR, OUTPUT_DIR, *output_folders()],
         "file_dep": ["./src/settings.py"],
         "clean": [],
     }
@@ -436,7 +442,7 @@ def task_rs_embeddings():
     """Estimate the PCA recommender system embeddings, one quarter and variant each.
 
     Reads _data/preprocessed/holdings/YYYYQn.parquet and writes the asset,
-    investor and components tables of design/04_application_inputs.md to
+    investor and components tables of design/04_models_and_benchmarks.md to
     _data/embeddings/{model}/<table>/YYYYQn.parquet.
     """
     from embeddings.make_rs_embeddings import METADATA, MODELS, TABLES
@@ -484,14 +490,16 @@ def task_placebo_embeddings():
         }
 
 
-def task_figure3():
-    """Plot Figure 3: holdings variance explained by the RS embeddings.
+def task_figures():
+    """Plot the figures of the paper, one subtask per figure.
 
-    Averages the components tables of every quarter estimated by
-    task_rs_embeddings and writes _output/figure3_rs_variance_explained.*.
+    Each subtask is named after its folder in _output/figures/ (such as
+    figures:figure03_rs_variance_explained) and writes its files there.
     """
-    from embeddings.plot_figure3 import OUT_NAME
+    from embeddings import plot_figure3
 
+    # Figure 3: holdings variance explained by the RS embeddings. Averages the
+    # components tables of every quarter estimated by task_rs_embeddings.
     script = "src/embeddings/plot_figure3.py"
     components = [
         target
@@ -499,11 +507,14 @@ def task_figure3():
         for target in task["targets"]
         if target.parent.name == "components"
     ]
-    return {
+    yield {
+        "name": plot_figure3.OUT_NAME,
+        "doc": "Figure 3: holdings variance explained by the RS embeddings",
         "actions": [[sys.executable, script]],
         "file_dep": components + [script],
         "targets": [
-            Path(OUTPUT_DIR) / f"{OUT_NAME}.{ext}" for ext in ("png", "pdf", "csv")
+            plot_figure3.FIGURE_DIR / f"{plot_figure3.OUT_NAME}.{ext}"
+            for ext in ("png", "pdf", "csv")
         ],
         "clean": True,
     }
@@ -563,18 +574,23 @@ def task_text_embeddings():
         yield task
 
 
-def task_table2():
-    """Table 2: the ten closest firms to Apple, Citigroup and Walmart (OpenAI).
+def task_tables():
+    """Make the tables of the paper, one subtask per table.
 
-    Reads the OpenAI embeddings written by task_text_embeddings and writes
-    _output/table2_openai_nearest_firms.{csv,tex}.
+    Each subtask is named after its folder in _output/tables/ (such as
+    tables:table02_openai_nearest_firms) and writes its files there.
     """
+    from embeddings import make_table2
     from settings import PAPER_CROSS_SECTION_QUARTER
 
+    # Table 2: the ten closest firms to Apple, Citigroup and Walmart, by their
+    # OpenAI embeddings written by task_text_embeddings.
     script = "src/embeddings/make_table2.py"
     quarter = PAPER_CROSS_SECTION_QUARTER
-    stem = Path(OUTPUT_DIR) / "table2_openai_nearest_firms"
-    return {
+    stem = make_table2.TABLE_DIR / make_table2.OUT_NAME
+    yield {
+        "name": make_table2.OUT_NAME,
+        "doc": "Table 2: the ten closest firms by their OpenAI embeddings",
         "actions": [[sys.executable, script]],
         "file_dep": [
             Path(DATA_DIR) / "embeddings" / "openai" / "asset" / f"{quarter}.parquet",

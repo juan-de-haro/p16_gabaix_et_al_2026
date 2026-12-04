@@ -7,11 +7,12 @@ averages the quarterly estimates over 2005Q1-2022Q4; this script averages every
 quarter for which all four models have been estimated.
 
 Reads DATA_DIR/embeddings/{model}/components/YYYYQn.parquet (written by
-make_rs_embeddings.py). Writes:
+make_rs_embeddings.py). Writes, in FIGURE_DIR =
+OUTPUT_DIR/figures/figure03_rs_variance_explained/:
 
-    OUTPUT_DIR/figure3_rs_variance_explained.png   the figure
-    OUTPUT_DIR/figure3_rs_variance_explained.pdf   the figure, vector
-    OUTPUT_DIR/figure3_rs_variance_explained.csv   the plotted values
+    figure03_rs_variance_explained.png   the figure
+    figure03_rs_variance_explained.pdf   the figure, vector
+    figure03_rs_variance_explained.csv   the plotted values
 
 Usage, from the project root:
 
@@ -36,7 +37,9 @@ from settings import config
 DATA_DIR = Path(config("DATA_DIR"))
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 EMBEDDINGS_DIR = DATA_DIR / "embeddings"
-OUT_NAME = "figure3_rs_variance_explained"
+# The folder of the figure in OUTPUT_DIR/figures/ and the stem of its files.
+OUT_NAME = "figure03_rs_variance_explained"
+FIGURE_DIR = OUTPUT_DIR / "figures" / OUT_NAME
 
 MIN_DIMENSION = 4
 LABELS = {
@@ -166,7 +169,7 @@ def plot(curves, quarters):
     return fig
 
 
-def run(embeddings_dir=EMBEDDINGS_DIR, output_dir=OUTPUT_DIR):
+def run(embeddings_dir=EMBEDDINGS_DIR, output_dir=FIGURE_DIR):
     components = load_components(embeddings_dir)
     quarters = sorted(components["label"].unique())
     curves = average_curves(components)
