@@ -48,8 +48,13 @@ def compare(
     dimensions=4,
     seed=32800,
     allow_intersection=False,
+    repeat_baselines=True,
 ):
-    """Evaluate every model with one common universe, target, placebo and split."""
+    """Evaluate every model with one common universe, target, placebo and split.
+
+    repeat_baselines=False scores the placebo, beta and characteristics with the
+    first model only (they are the same for every model, on the shared split).
+    """
     if not models:
         raise ValueError("At least one named embedding model is required")
     if "__placebo__" in models:
@@ -87,7 +92,7 @@ def compare(
     chosen = firms.loc[pd.to_numeric(firms.permco).isin(common)].copy()
     all_metrics, all_predictions, per_model = [], {}, {}
     split_reference = None
-    for name, table in selected.items():
+    for i, (name, table) in enumerate(selected.items()):
         metrics, predictions, meta = evaluate(
             chosen,
             quarter,
@@ -95,6 +100,7 @@ def compare(
             seed,
             placebo_embeddings=external,
             placebo_dimensions=dimensions,
+            baselines=repeat_baselines or i == 0,
         )
         keys = predictions[KEY + ["split", "valuation_residual"]]
         if split_reference is None:

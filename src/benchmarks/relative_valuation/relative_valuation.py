@@ -113,8 +113,15 @@ def evaluate(
     allow_partial_embeddings=False,
     placebo_embeddings=None,
     placebo_dimensions=4,
+    baselines=True,
 ):
-    """Return fixed split, predictions, model scores, and reproducibility metadata."""
+    """Return fixed split, predictions, model scores, and reproducibility metadata.
+
+    baselines=False scores only the embeddings (alone and with the
+    characteristics), not the placebo, beta and characteristics: they do not
+    depend on the embeddings, so a comparison of several models on one split
+    needs them once.
+    """
     frame, emb_cols, clip_bounds, coverage = prepare_inputs(
         firms, quarter, embeddings, allow_partial_embeddings
     )
@@ -159,11 +166,13 @@ def evaluate(
             raise ValueError(
                 "External placebo must cover all comparison firms with finite values"
             )
-    models = {
-        f"placebo_{placebo_dimensions}": placebo_cols,
-        "beta": ["beta_60m"],
-        "characteristics_4": CHARS,
-    }
+    models = {}
+    if baselines:
+        models = {
+            f"placebo_{placebo_dimensions}": placebo_cols,
+            "beta": ["beta_60m"],
+            "characteristics_4": CHARS,
+        }
     if emb_cols:
         models["embeddings"] = emb_cols
         models["embeddings_plus_characteristics"] = emb_cols + CHARS
@@ -219,14 +228,11 @@ def evaluate(
         "winsorization": clip_bounds,
         "stage1_sample": "all firms in quarter, before train/test split",
         "preprocessing": (
-            "characteristics clipped on full provisional cross-section; "
-            "scaling fitted within CV training folds"
+            "characteristics clipped on the quarter's common preprocessed S12 "
+            "cross-section; scaling fitted within CV training folds"
         ),
         "score": "1 - variance(test residual - prediction) / variance(test residual)",
-        "status": (
-            "provisional_overlap_unresolved; no final joint sample; "
-            "no temporal out-of-sample test"
-        ),
+        "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
         "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf",
     }
     return metrics, predictions, meta

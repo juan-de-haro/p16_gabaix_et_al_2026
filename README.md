@@ -141,13 +141,15 @@ unresolved.
 ### Relative valuation benchmark
 
 After building the preprocessed holdings and firm characteristics and the RS and
-placebo embeddings, run `uv run doit relative_valuation`. For every sample
-quarter, this scores the placebo, market-beta, four-characteristic and RS models
-on one common set of firms, with 4 and 128 embedding dimensions. Results, the
-shared firm split, and run metadata are saved under
-`_data/benchmarks/relative_valuation/comparison/<run>/`. The
-[2022 handoff](design/relative_valuation_2022_handoff.md) describes the inputs,
-outputs and limits.
+placebo embeddings, run `uv run doit relative_valuation`. Subtask
+`relative_valuation:<quarter>` scores the placebo, market-beta,
+four-characteristic and RS models of one quarter on one common set of firms, at
+4 (base), 10 (large) and 128 embedding dimensions, alone and with the four
+characteristics; `relative_valuation:summary` averages the quarters (eq. 15).
+Tables are saved in `_data/benchmarks/relative_valuation/<table>/<quarter>.parquet`
+and `summary/`, and `uv run doit figures` draws Figures 5 and 6 in
+`_output/figures/`. The [2022 handoff](design/relative_valuation_2022_handoff.md)
+describes the inputs, outputs and limits.
 
 ## Setup
 
@@ -177,7 +179,8 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
 ## Directory structure
 
 - `src/holdings_pipeline/`: data pulls, cleaning, and holdings integration.
-- `src/benchmarks/relative_valuation/`: valuation benchmarks and holdings-based models.
+- `src/benchmarks/`: the benchmarks and their figures (`plot_figure5.py`, `plot_figure6.py`);
+  `relative_valuation/` holds the relative valuation benchmark.
 - `src/` examples, kept as starting points: `01_example_notebook_interactive.ipynb.py`
   (a ChartBook notebook), and `example_plot.py`, `example_table.py` and
   `pandas_to_latex_demo.py`, which write the figure and tables that the example

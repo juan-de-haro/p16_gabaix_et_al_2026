@@ -550,6 +550,33 @@ def task_figures():
         "clean": True,
     }
 
+    # Figures 5 and 6: the relative valuation benchmark, from the summary table
+    # of task_relative_valuation (the quarters of the paper's sample period
+    # that are in the sample).
+    from benchmarks import plot_figure5, plot_figure6
+    from benchmarks.relative_valuation.run_relative_valuation import summary_path
+
+    for module, doc in (
+        (plot_figure5, "Figure 5: relative valuation benchmark, base and large"),
+        (plot_figure6, "Figure 6: relative valuation, embeddings plus chars"),
+    ):
+        script = f"src/benchmarks/{module.__name__.split('.')[-1]}.py"
+        file_dep = [summary_path("results"), script]
+        if module is not plot_figure5:
+            # Figure 6 imports the style and loader of Figure 5.
+            file_dep.append("src/benchmarks/plot_figure5.py")
+        yield {
+            "name": module.OUT_NAME,
+            "doc": doc,
+            "actions": [[sys.executable, script]],
+            "file_dep": file_dep,
+            "targets": [
+                module.FIGURE_DIR / f"{module.OUT_NAME}.{ext}"
+                for ext in ("png", "pdf", "csv")
+            ],
+            "clean": True,
+        }
+
 
 def task_text_embeddings():
     """Download the OpenAI and Cohere embeddings of the firm names, 2022Q4.
@@ -704,91 +731,69 @@ def task_firm_characteristics():
     }
 
 
-def _rv_outputs_complete(root, quarters):
-    """Detect deleted outputs even when the latest-run pointer still exists."""
-    import json
-
-    pointer = Path(root) / "latest.json"
-    try:
-        info = json.loads(pointer.read_text(encoding="utf-8"))
-        if info["quarters"] != list(quarters) or info["dimensions"] != [4, 128]:
-            return False
-        name = info["run_directory"]
-        if not name or Path(name).name != name:
-            return False
-        run = Path(root) / name
-        files = [run / "all_quarters.csv"]
-        if len(quarters) > 1:
-            files.append(run / "mean_by_model.csv")
-            for k in (4, 128):
-                files.extend(
-                    run / "annual_mean" / f"k{k}" / name
-                    for name in (
-                        "relative_valuation.png",
-                        "relative_valuation.pdf",
-                        "relative_valuation_plus_chars.png",
-                        "relative_valuation_plus_chars.pdf",
-                    )
-                )
-        for quarter in quarters:
-            for k in (4, 128):
-                folder = run / quarter / f"k{k}"
-                files.extend(
-                    folder / name
-                    for name in ("metrics.csv", "predictions.parquet", "metadata.json")
-                )
-                files.extend(
-                    folder / "figures" / name
-                    for name in (
-                        "relative_valuation.png",
-                        "relative_valuation.pdf",
-                        "relative_valuation_plus_chars.png",
-                        "relative_valuation_plus_chars.pdf",
-                    )
-                )
-        return all(path.is_file() for path in files)
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
-
-
 def task_relative_valuation():
-    """Compare RS models on the common preprocessed sample for each quarter."""
-    from benchmarks.relative_valuation.run_relative_valuation import MODELS
+    """Run the relative valuation benchmark (Figures 5 and 6), one quarter each.
 
-    root = DATA_DIR / "benchmarks" / "relative_valuation" / "comparison"
-    dependencies = [
-        "src/benchmarks/relative_valuation/run_relative_valuation.py",
-        "src/benchmarks/relative_valuation/compare_embeddings.py",
-        "src/benchmarks/relative_valuation/relative_valuation.py",
-        "src/benchmarks/relative_valuation/plot_comparison.py",
+    Subtask relative_valuation:<q> explains the valuation residual of quarter q
+    (firm_quarterly) by the asset embeddings of q, for every quarter of the
+    sample; relative_valuation:summary pools them. Writes
+    _data/benchmarks/relative_valuation/<table>/<q>.* and summary/* (see
+    src/benchmarks/relative_valuation/run_relative_valuation.py).
+    """
+    from doit.exceptions import TaskFailed
+
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        METADATA,
+        OUT_DIR,
+        SUMMARY_TABLES,
+        TABLES,
+        input_paths,
+        output_path,
+        sample_quarters,
+        summary_path,
+    )
+
+    folder = "src/benchmarks/relative_valuation"
+    script = f"{folder}/run_relative_valuation.py"
+    # The scoring modules it runs, and make_rs_embeddings.py, whose
+    # file_sha256 and git_state it imports.
+    code = [
+        script,
+        f"{folder}/compare_embeddings.py",
+        f"{folder}/relative_valuation.py",
+        "src/embeddings/make_rs_embeddings.py",
     ]
-    for quarter in QUARTERS:
-        dependencies += [
-            DATA_DIR / "preprocessed" / table / f"{quarter}.parquet"
-            for table in ("holdings", "firm_quarterly")
-        ]
-        for model in (*MODELS, "placebo"):
-            dependencies += [
-                DATA_DIR / "embeddings" / model / "asset" / f"{quarter}.parquet",
-                DATA_DIR / "embeddings" / model / "metadata" / f"{quarter}.json",
-            ]
-    return {
-        "actions": [
-            [
-                sys.executable,
-                "src/benchmarks/relative_valuation/run_relative_valuation.py",
-                "--data-dir",
-                str(DATA_DIR),
-                "--output-root",
-                str(root),
-                "--quarters",
-                *QUARTERS,
-            ]
-        ],
-        "file_dep": dependencies,
-        "task_dep": ["rs_embeddings", "placebo_embeddings"],
-        "targets": [root / "latest.json"],
-        "uptodate": [partial(_rv_outputs_complete, root, QUARTERS)],
+    quarters = sample_quarters()
+    for q in quarters:
+        inputs = input_paths(q, DATA_DIR)
+        yield {
+            "name": q,
+            "doc": f"Relative valuation benchmark, {q}",
+            "actions": [[sys.executable, script, "--quarter", q]],
+            "file_dep": [inputs["firm_quarterly"], inputs["holdings"]]
+            + list(inputs["embeddings"].values())
+            + list(inputs["embedding_metadata"].values())
+            + code,
+            "targets": [output_path(table, q) for table in TABLES]
+            + [OUT_DIR / METADATA / f"{q}.json"],
+            "clean": [],
+        }
+    if quarters:
+        summary = [[sys.executable, script, "--summary", "--quarters", *quarters]]
+    else:
+        # Fail when run, not when dodo.py loads, so other tasks still work.
+        problem = (
+            "The sample has no quarter: the relative valuation benchmark needs "
+            "a whole quarter inside START_DATE to END_DATE in settings.py."
+        )
+        summary = [lambda problem=problem: TaskFailed(problem)]
+    yield {
+        "name": "summary",
+        "doc": "Relative valuation benchmark, pooled over the quarters (Figure 5)",
+        "actions": summary,
+        "file_dep": [output_path("results", q) for q in quarters] + [script],
+        "targets": [summary_path(table) for table in SUMMARY_TABLES]
+        + [OUT_DIR / "summary" / "metadata.json"],
         "clean": [],
     }
 

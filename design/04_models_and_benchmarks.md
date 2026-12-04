@@ -192,7 +192,7 @@ The relative valuation benchmark reads this placebo, at the same number of dimen
 
 ## Benchmark inputs
 
-Each benchmark keeps its data in `_data/benchmarks/{benchmark}/`: the split, the cases it scores, and the results (scores of each model). Its figure goes in `_output/figures/` (Figures 5–7 for relative valuation, 9 for return comovement, 12–13 for the managed portfolio benchmark). Relative valuation writes its data to `_data/benchmarks/relative_valuation/comparison/<run>/`.
+Each benchmark keeps its data in `_data/benchmarks/{benchmark}/`: the split, the cases it scores, and the results (scores of each model). Its figure goes in `_output/figures/` (Figures 5–7 for relative valuation, 9 for return comovement, 12–13 for the managed portfolio benchmark). Relative valuation writes one file per quarter in `_data/benchmarks/relative_valuation/{split,predictions,results,metadata}/` and the mean over quarters in `summary/`; Figures 5 and 6 are drawn from `summary/results.parquet`.
 
 | Benchmark | Built from | Input |
 |---|---|---|
