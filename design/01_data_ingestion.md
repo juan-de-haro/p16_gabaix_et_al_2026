@@ -43,9 +43,10 @@ and valuation take place in the cleaner. All report headers remain available in
 `_data/raw/s12/<year>/s12type1.parquet`. The adjacent selected position file has
 five columns and a sidecar with query text, parameters, row count, SHA-256 and
 stage timings. `source_row_counts.json` records independent WRDS counts.
-The build shares CRSP monthly partitions through the last selected reporting
-vintage. Mapping uses `crspm.msenames` through 2024 and `crsp.stocknames_v2`
-for 2025. See the [S12 runbook](s12_history/README.md).
+The S12 pull reads no CRSP file: its CUSIP prefilter joins the CRSP name table
+inside WRDS. The cleaner reads the CRSP files of `pull_crsp.py` (below).
+Mapping uses `crspm.msenames` through 2024 and `crsp.stocknames_v2` for 2025.
+See the [S12 runbook](s12_history/README.md).
 
 ### `raw_s34_holdings`
 
@@ -82,7 +83,10 @@ only through `load_raw_s34()` and `load_crsp_names()`.
 
 ### `raw_crsp_monthly`
 
-- **Script:** `holdings_pipeline/pull_s12.py`
+- **Script:** `holdings_pipeline/pull_crsp.py` (`doit crsp`), independent of S12
+- **Files:** `_data/raw/crsp/msf_v2/<year>.parquet`, from the first sample year
+  through the last year CRSP covers, because S12 split factors are taken at the
+  report's file date, which can fall after the sample ends
 - **One row per:** month × security
 - **Key:** `mthcaldt`, `permno`
 
@@ -98,7 +102,9 @@ only through `load_raw_s34()` and `load_crsp_names()`.
 
 ### `raw_crsp_names`
 
-- **Script:** `holdings_pipeline/pull_s12.py`
+- **Script:** `holdings_pipeline/pull_crsp.py` (`doit crsp`), independent of S12
+- **Files:** `_data/raw/crsp/names/msenames.parquet` (report years through
+  2024) and `_data/raw/crsp/names/stocknames_v2.parquet` (2025 on)
 - **One row per:** security × name period
 - **Key:** `permno`, `namedt`
 

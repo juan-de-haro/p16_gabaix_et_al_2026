@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from holdings_pipeline import pull_crsp
 from holdings_pipeline import s12_extract as s12_source
 from holdings_pipeline.s12_history import OUTPUT_FILES, QUARTERS, YEARS, summarize
 from holdings_pipeline.s12_reporter import S12Reporter
@@ -130,8 +131,6 @@ def task_config():
 
 
 S12_SRC = Path("src/holdings_pipeline")
-S12_RAW = Path(DATA_DIR) / "raw"
-S12_CRSP = S12_RAW / "crsp"
 S12_CLEAN_FILES = (
     "holdings_s12",
     "holdings_s12_security",
@@ -199,20 +198,23 @@ def task_s12_year():
         }
 
 
-def task_s12_crsp():
-    """Cache shared CRSP inputs including the later months needed for split factors."""
+def task_crsp():
+    """Cache the CRSP name histories and monthly files in DATA_DIR/raw/crsp/.
+
+    Independent of S12: the monthly files run from the first sample year
+    through the last year CRSP covers, which includes the later months that
+    S12 split factors need. To take newer CRSP data, run `doit forget crsp`.
+    """
     from doit.tools import config_changed
 
-    mappings = sorted({s12_source.mapping_for_year(y) for y in YEARS})
+    mappings = sorted(pull_crsp.sample_mappings(YEARS[0], YEARS[-1]))
     return {
-        "actions": [s12_source.pull_crsp],
-        "task_dep": ["s12_sources"],
-        "file_dep": [S12_SRC / "s12_extract.py", S12_SRC / "pull_s12.py"],
-        "targets": [s12_source.names_path(m) for m in mappings]
-        + [S12_CRSP / "cache.json"],
+        "actions": [pull_crsp.pull],
+        "file_dep": [S12_SRC / "pull_crsp.py", S12_SRC / "pull_s12.py"],
+        "targets": [pull_crsp.names_path(m) for m in mappings] + [pull_crsp.MANIFEST],
         "uptodate": [
             config_changed({"years": list(YEARS)}),
-            s12_source.shared_files_present,
+            pull_crsp.files_present,
         ],
     }
 
@@ -226,7 +228,7 @@ def task_s12_quarter():
         raw = s12_source.annual_dir(year)
         yield {
             "name": q,
-            "task_dep": [f"s12_year:{year}", "s12_crsp"],
+            "task_dep": [f"s12_year:{year}", "crsp"],
             "actions": [
                 [
                     sys.executable,
@@ -243,11 +245,12 @@ def task_s12_quarter():
             "file_dep": [
                 S12_SRC / "clean_s12.py",
                 S12_SRC / "s12_extract.py",
+                S12_SRC / "pull_crsp.py",
                 raw / "raw_s12_holdings.parquet",
                 raw / "s12type1.parquet",
                 raw / "source_row_counts.json",
-                S12_CRSP / "cache.json",
-                s12_source.names_path(s12_source.mapping_for_year(year)),
+                pull_crsp.MANIFEST,
+                pull_crsp.names_path(pull_crsp.mapping_for_year(year)),
             ],
             "targets": [dest / (n + ".parquet") for n in S12_CLEAN_FILES]
             + [
@@ -635,7 +638,7 @@ def task_firm_characteristics():
         "file_dep": [
             DATA_DIR / "clean" / "combined" / quarter / "holdings_provisional.parquet",
             DATA_DIR / "raw" / "jkp" / "jkp_raw.parquet",
-            S12_CRSP / "msf_v2" / f"{period.year}.parquet",
+            pull_crsp.monthly_path(period.year),
             "src/holdings_pipeline/build_q4_firm_characteristics.py",
             "src/holdings_pipeline/clean_s12.py",
         ],

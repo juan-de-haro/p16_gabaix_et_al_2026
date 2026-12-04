@@ -8,11 +8,10 @@ from tempfile import NamedTemporaryFile
 
 from doit.reporter import ConsoleReporter
 
+from holdings_pipeline.pull_crsp import MAPPINGS, mapping_for_year
 from holdings_pipeline.s12_extract import (
     COVERAGE,
-    MAPPINGS,
     annual_dir,
-    mapping_for_year,
     missing_sources,
     verified_year_counts,
 )
