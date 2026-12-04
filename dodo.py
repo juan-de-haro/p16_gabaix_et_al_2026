@@ -345,6 +345,44 @@ def task_s34_clean():
     }
 
 
+def task_s12type5():
+    """Download the S12 fund-to-manager mapping around the paper's quarter (WRDS)."""
+    from doit.tools import config_changed
+
+    from holdings_pipeline.pull_s12type5 import (
+        raw_file,
+        snapshot_quarters,
+        snapshot_window,
+    )
+
+    return {
+        "actions": [[sys.executable, "src/holdings_pipeline/pull_s12type5.py"]],
+        "file_dep": ["src/holdings_pipeline/pull_s12type5.py"],
+        "targets": [raw_file(q) for q in snapshot_quarters()],
+        "uptodate": [config_changed({"window": snapshot_window()})],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_overlap_audit():
+    """Extension: 2022Q4 coverage and potential overlap of S12 and S34."""
+    from data_comparison.overlap_audit import OUT_DIR, OUTPUT_FILES, input_files
+
+    script = "src/data_comparison/overlap_audit.py"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            "src/holdings_pipeline/pull_s12type5.py",
+            *input_files().values(),
+        ],
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
 def task_jkp():
     """Pull JKP characteristics for the whole sample and build the firm tables."""
     from doit.tools import config_changed
