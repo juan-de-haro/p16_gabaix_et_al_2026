@@ -199,9 +199,41 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
   `pull_`; functions that read data already cached in `_data/` start with
   `load_` (e.g. `load_raw_table` in `src/holdings_pipeline/pull_s12.py`).
 
+## Building with ChartBook
+
+`chartbook.toml` declares what the pipeline builds: the clean S12 and JKP
+tables, the common sample (`_data/preprocessed/`), the embeddings, the S12
+validation summaries, and the figures and tables of the paper. Build it with
+
+```bash
+uv run chartbook run          # runs `doit`, then checks that every declared output was written
+uv run chartbook run --check  # checks the manifest, builds nothing
+```
+
+`doit` alone builds the results only (`default_tasks` in `dodo.py`). The rest
+are named scripts of `chartbook.toml`:
+
+| Command | Runs |
+|---|---|
+| `uv run chartbook run test` | `doit run_pytest` |
+| `uv run chartbook run paper` | `doit compile_latex_docs` (the example reports) |
+| `uv run chartbook run docs` | `doit build_chartbook_site` |
+
+Read a declared output from Python by its name, e.g.
+`data.load("preprocessed_holdings")` (`from chartbook import data`); a glob of
+one file per quarter reads as one table. Each figure task also writes
+`<figure>.html`, the PNG in a page, because ChartBook shows charts as HTML
+(`src/chart_html.py`).
+
+The OpenAI and Cohere embeddings are marked `keep = true`: they come from paid
+API calls, so every version stays in the ChartBook store once a snapshot is
+made, and `uv run chartbook restore` puts them back after a clean or on a new
+machine. `chartbook snapshot` (after committing) is what makes a build readable
+by other pipelines; `chartbook run` does not do it.
+
 ## Documentation site (ChartBook)
 
-`uv run doit build_chartbook_site` (or `uv run chartbook docs build -f`)
+`uv run chartbook run docs` (or `uv run chartbook docs build -f`)
 builds the site into `docs/`. That folder is generated and ignored by Git, so
 never edit it: every build replaces it. The content comes from these sources:
 
@@ -215,17 +247,18 @@ never edit it: every build replaces it. The content comes from these sources:
 To add a dataframe or chart, declare it in `chartbook.toml` and write its page:
 
 ```toml
-[dataframes.holdings_s12]
-name = "S12 holdings, 2022Q4"
-description = "Clean S12 fund holdings for the final quarter of the sample"
-path = "_data/clean/s12/2022Q4/holdings_s12.parquet"
-docs_path = "./docs_src/dataframes/holdings_s12.md"
+[dataframes.my_table]
+name = "My table"
+description = "One-line summary"
+path = "./_data/my_table/*.parquet"  # a file, or a glob of one file per quarter
+docs_path = "./docs_src/dataframes/my_table.md"
 
 [charts.my_chart]
 name = "My chart"
 description = "One-line summary"
-dataframe = "holdings_s12"           # key of the dataframe it plots
-path = "./_output/my_chart.html"     # charts must be HTML (e.g. Plotly)
+dataframe = "my_table"               # key of the dataframe it plots
+path = "./_output/my_chart.html"     # charts must be HTML: for a matplotlib PNG,
+                                     # add chart_html_action to its doit task
 docs_path = "./docs_src/charts/my_chart.md"
 ```
 

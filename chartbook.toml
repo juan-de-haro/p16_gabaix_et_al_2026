@@ -1,33 +1,548 @@
 [project]
 name = "P16. Asset and Investor Embeddings"
-description = "A data science project"
+description = "Replication of Gabaix, Koijen, Richmond and Yogo, Asset Embeddings: S12 mutual fund holdings, the common sample, the recommender system, text and placebo embeddings, and the paper's figures and tables."
 maintainer = "Juan de Haro, Shuxin Zhang, Yanne Guo, Zonglin Li"
 contributors = ["Juan de Haro, Shuxin Zhang, Yanne Guo, Zonglin Li"]
 os_compatibility = ["Windows", "Linux", "macOS"]
 requires_chartbook = ">=0.6.0"
 
-# TODO: once the project has outputs that are not results (a real LaTeX report,
-# the docs site, tests), keep `build` for results only:
-#   1. In dodo.py, set DOIT_CONFIG["default_tasks"] to the data, model, and
-#      figure tasks, so a bare `doit` skips the report, site, and tests.
-#   2. Add named scripts for the rest, run with `chartbook run <name>`, e.g.
-#        test = "pytest"
-#        paper = "doit compile_latex_docs"
-#   3. Declare the key outputs under [dataframes], [charts], and [models], so
-#      `chartbook run` checks that the build actually wrote them.
+# `chartbook run` runs `build` and fails if it did not write every path declared
+# below. `build` makes the results only (DOIT_CONFIG["default_tasks"] in
+# dodo.py); the rest are named scripts, run with `chartbook run <name>`.
 [scripts]
 build = "doit"
-
-[notebooks]
-
+test = "doit run_pytest"
+paper = "doit compile_latex_docs"
+docs = "doit build_chartbook_site"
 
 [notebooks.01_example_notebook_interactive]
 name = "Example Notebook Interactive"
 description = "Example notebook for demonstrating how to construct a Chartbook notebook."
 path = "_output/01_example_notebook_interactive.ipynb"
 
-[dataframes]
+#####################################################################
+## Layer 2: clean tables (design/02_data_processing.md)
+#####################################################################
 
+[dataframes.holdings_s12]
+name = "S12 fund holdings, clean"
+description = "Clean S12 mutual fund holdings by quarter, fund and firm (permco), one file per quarter"
+path = "./_data/clean/s12/*/holdings_s12.parquet"
+docs_path = "./docs_src/dataframes/clean_s12.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "WRDS PostgreSQL: tfn.s12, tfn.s12type1 and CRSP (doit s12)"
+tags = ["Holdings", "S12", "Layer 2"]
+date_col = "quarter"
 
-[charts]
+[dataframes.investors_s12]
+name = "S12 funds, clean"
+description = "The S12 funds of the clean holdings, one row per quarter and fund, one file per quarter"
+path = "./_data/clean/s12/*/investors_s12.parquet"
+docs_path = "./docs_src/dataframes/clean_s12.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "WRDS PostgreSQL: tfn.s12, tfn.s12type1 and CRSP (doit s12)"
+tags = ["Investors", "S12", "Layer 2"]
+date_col = "quarter"
 
+[dataframes.firm_quarterly_jkp]
+name = "JKP firm characteristics"
+description = "The eight JKP characteristics of the paper, by quarter and firm, every quarter of the sample, not winsorized"
+path = "./_data/clean/jkp/firm_quarterly_jkp.parquet"
+docs_path = "./docs_src/dataframes/clean_jkp.md"
+sources = ["JKP Global Factor Data", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "WRDS PostgreSQL: contrib_global_factor.global_factor (doit jkp)"
+tags = ["Firm characteristics", "JKP", "Layer 2"]
+date_col = "quarter"
+
+[dataframes.firm_quarterly_jkp_full]
+name = "JKP firm characteristics, all 153"
+description = "The 153 main JKP characteristics, by quarter and firm, every quarter of the sample, not winsorized"
+path = "./_data/clean/jkp/firm_quarterly_jkp_full.parquet"
+docs_path = "./docs_src/dataframes/clean_jkp.md"
+sources = ["JKP Global Factor Data", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "WRDS PostgreSQL: contrib_global_factor.global_factor (doit jkp)"
+tags = ["Firm characteristics", "JKP", "Layer 2"]
+date_col = "quarter"
+
+#####################################################################
+## Layer 3: the common sample (design/03_preprocessing.md)
+#####################################################################
+
+[dataframes.preprocessed_holdings]
+name = "Holdings, common sample"
+description = "Holdings of the common sample, investor by firm, portfolio weights recomputed, one file per quarter"
+path = "./_data/preprocessed/holdings/*.parquet"
+docs_path = "./docs_src/dataframes/preprocessed.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP Global Factor Data"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "Built from the layer 2 tables (doit preprocess)"
+tags = ["Holdings", "Layer 3"]
+date_col = "quarter"
+
+[dataframes.preprocessed_investors]
+name = "Investors, common sample"
+description = "The investors of the common sample, one row per quarter and investor, one file per quarter"
+path = "./_data/preprocessed/investors/*.parquet"
+docs_path = "./docs_src/dataframes/preprocessed.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP Global Factor Data"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "Built from the layer 2 tables (doit preprocess)"
+tags = ["Investors", "Layer 3"]
+date_col = "quarter"
+
+[dataframes.preprocessed_firm_quarterly]
+name = "Firm characteristics, common sample"
+description = "The eight JKP characteristics of the firms of the common sample, not winsorized, one file per quarter"
+path = "./_data/preprocessed/firm_quarterly/*.parquet"
+docs_path = "./docs_src/dataframes/preprocessed.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP Global Factor Data"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "Built from the layer 2 tables (doit preprocess)"
+tags = ["Firm characteristics", "Layer 3"]
+date_col = "quarter"
+
+[dataframes.preprocessed_firm_quarterly_jkp_full]
+name = "Firm characteristics, all 153, common sample"
+description = "The 153 main JKP characteristics of the firms of the common sample, not winsorized, one file per quarter"
+path = "./_data/preprocessed/firm_quarterly_jkp_full/*.parquet"
+docs_path = "./docs_src/dataframes/preprocessed.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP Global Factor Data"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "Built from the layer 2 tables (doit preprocess)"
+tags = ["Firm characteristics", "Layer 3"]
+date_col = "quarter"
+
+[dataframes.preprocessed_firm_names]
+name = "Firm names, common sample"
+description = "The CRSP company name of each firm of the common sample, the text of the text embeddings, one file per quarter"
+path = "./_data/preprocessed/firm_names/*.parquet"
+docs_path = "./docs_src/dataframes/preprocessed.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP Global Factor Data"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "Built from the layer 2 tables (doit preprocess)"
+tags = ["Firm names", "Layer 3"]
+date_col = "quarter"
+
+[dataframes.preprocessed_filter_log]
+name = "Filter log, common sample"
+description = "Rows, investors and firms left after each filter of the common sample, one file per quarter"
+path = "./_data/preprocessed/filter_log/*.parquet"
+docs_path = "./docs_src/dataframes/preprocessed.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP Global Factor Data"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "Built from the layer 2 tables (doit preprocess)"
+tags = ["Validation", "Layer 3"]
+date_col = "quarter"
+
+#####################################################################
+## Layer 4: embeddings (design/04_models_and_benchmarks.md)
+#####################################################################
+
+[dataframes.embeddings_rs_binary_asset]
+name = "RS-Binary asset embeddings"
+description = "128-dimensional RS-Binary embedding of each firm, by quarter, one file per quarter"
+path = "./_data/embeddings/rs_binary/asset/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_rs.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
+tags = ["Embeddings", "Recommender system", "Layer 4"]
+date_col = "quarter"
+
+[dataframes.embeddings_rs_binary_investor]
+name = "RS-Binary investor embeddings"
+description = "128-dimensional RS-Binary embedding of each investor, by quarter, one file per quarter"
+path = "./_data/embeddings/rs_binary/investor/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_rs.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
+tags = ["Embeddings", "Recommender system", "Layer 4"]
+date_col = "quarter"
+
+[dataframes.embeddings_rs_binary_components]
+name = "RS-Binary explained variance"
+description = "Singular values and explained variance of each RS-Binary dimension, by quarter, one file per quarter"
+path = "./_data/embeddings/rs_binary/components/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_rs.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
+tags = ["Embeddings", "Recommender system", "Layer 4"]
+date_col = "quarter"
+
+[dataframes.embeddings_rs_ranks_asset]
+name = "RS-Ranks asset embeddings"
+description = "128-dimensional RS-Ranks embedding of each firm, by quarter, one file per quarter"
+path = "./_data/embeddings/rs_ranks/asset/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_rs.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
+tags = ["Embeddings", "Recommender system", "Layer 4"]
+date_col = "quarter"
+
+[dataframes.embeddings_rs_ranks_investor]
+name = "RS-Ranks investor embeddings"
+description = "128-dimensional RS-Ranks embedding of each investor, by quarter, one file per quarter"
+path = "./_data/embeddings/rs_ranks/investor/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_rs.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
+tags = ["Embeddings", "Recommender system", "Layer 4"]
+date_col = "quarter"
+
+[dataframes.embeddings_rs_ranks_components]
+name = "RS-Ranks explained variance"
+description = "Singular values and explained variance of each RS-Ranks dimension, by quarter, one file per quarter"
+path = "./_data/embeddings/rs_ranks/components/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_rs.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
+tags = ["Embeddings", "Recommender system", "Layer 4"]
+date_col = "quarter"
+
+[dataframes.embeddings_rs_l_0_asset]
+name = "RS-L-0 asset embeddings"
+description = "128-dimensional RS-L-0 embedding of each firm, by quarter, one file per quarter"
+path = "./_data/embeddings/rs_l_0/asset/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_rs.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
+tags = ["Embeddings", "Recommender system", "Layer 4"]
+date_col = "quarter"
+
+[dataframes.embeddings_rs_l_0_investor]
+name = "RS-L-0 investor embeddings"
+description = "128-dimensional RS-L-0 embedding of each investor, by quarter, one file per quarter"
+path = "./_data/embeddings/rs_l_0/investor/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_rs.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
+tags = ["Embeddings", "Recommender system", "Layer 4"]
+date_col = "quarter"
+
+[dataframes.embeddings_rs_l_0_components]
+name = "RS-L-0 explained variance"
+description = "Singular values and explained variance of each RS-L-0 dimension, by quarter, one file per quarter"
+path = "./_data/embeddings/rs_l_0/components/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_rs.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
+tags = ["Embeddings", "Recommender system", "Layer 4"]
+date_col = "quarter"
+
+[dataframes.embeddings_rs_l_min_asset]
+name = "RS-L-Min asset embeddings"
+description = "128-dimensional RS-L-Min embedding of each firm, by quarter, one file per quarter"
+path = "./_data/embeddings/rs_l_min/asset/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_rs.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
+tags = ["Embeddings", "Recommender system", "Layer 4"]
+date_col = "quarter"
+
+[dataframes.embeddings_rs_l_min_investor]
+name = "RS-L-Min investor embeddings"
+description = "128-dimensional RS-L-Min embedding of each investor, by quarter, one file per quarter"
+path = "./_data/embeddings/rs_l_min/investor/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_rs.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
+tags = ["Embeddings", "Recommender system", "Layer 4"]
+date_col = "quarter"
+
+[dataframes.embeddings_rs_l_min_components]
+name = "RS-L-Min explained variance"
+description = "Singular values and explained variance of each RS-L-Min dimension, by quarter, one file per quarter"
+path = "./_data/embeddings/rs_l_min/components/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_rs.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
+tags = ["Embeddings", "Recommender system", "Layer 4"]
+date_col = "quarter"
+
+[dataframes.embeddings_placebo_asset]
+name = "Placebo asset embeddings"
+description = "128 random N(0, 1) draws per firm of the common sample, by quarter, one file per quarter"
+path = "./_data/embeddings/placebo/asset/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_placebo.md"
+sources = ["Random draws (root seed 32800)"]
+providers = ["This project"]
+provider_links = ["https://numpy.org/doc/stable/reference/random/generator.html"]
+pull_method = "numpy random draws (doit placebo_embeddings)"
+tags = ["Embeddings", "Placebo", "Layer 4"]
+date_col = "quarter"
+
+# keep = true: each download is a paid API call that cannot be redone byte for
+# byte. Every version stays in the store, and `chartbook restore` puts the
+# table and its run metadata back, so the scripts do not call the APIs again.
+[dataframes.embeddings_openai_asset]
+name = "OpenAI text embeddings of the firm names"
+description = "3,072-dimensional text-embedding-3-large embedding of each firm's CRSP name, 2022Q4"
+path = "./_data/embeddings/openai/asset/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_text.md"
+sources = ["CRSP company names", "OpenAI embeddings API"]
+providers = ["WRDS", "OpenAI"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/", "https://platform.openai.com/docs/guides/embeddings"]
+license = "WRDS subscription (names); OpenAI API terms (vectors)"
+restrictions = "Derived from data licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "OpenAI API, src/embeddings/make_openai_embeddings.py (doit text_embeddings)"
+tags = ["Embeddings", "Text", "Layer 4"]
+date_col = "quarter"
+keep = true
+
+[dataframes.embeddings_cohere_asset]
+name = "Cohere text embeddings of the firm names"
+description = "1,024-dimensional embed-english-v3.0 embedding of each firm's CRSP name, 2022Q4"
+path = "./_data/embeddings/cohere/asset/*.parquet"
+docs_path = "./docs_src/dataframes/embeddings_text.md"
+sources = ["CRSP company names", "Cohere embed API"]
+providers = ["WRDS", "Cohere"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/", "https://docs.cohere.com/reference/embed"]
+license = "WRDS subscription (names); Cohere API terms (vectors)"
+restrictions = "Derived from data licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "Cohere API, src/embeddings/make_cohere_embeddings.py (doit text_embeddings)"
+tags = ["Embeddings", "Text", "Layer 4"]
+date_col = "quarter"
+keep = true
+
+[files.openai_metadata]
+name = "OpenAI embeddings: run metadata"
+description = "What each OpenAI download used and returned: input hashes, parameters, API usage, checks"
+path = "./_data/embeddings/openai/metadata"
+sources = ["OpenAI embeddings API"]
+providers = ["OpenAI"]
+docs = "One JSON file per quarter, written with `embeddings_openai_asset`. `make_openai_embeddings.py` compares it with the names and parameters of a new run, and skips the API call when nothing changed. Kept with the table for that reason."
+tags = ["Embeddings", "Text", "Metadata"]
+keep = true
+
+[files.cohere_metadata]
+name = "Cohere embeddings: run metadata"
+description = "What each Cohere download used and returned: input hashes, parameters, API usage, checks"
+path = "./_data/embeddings/cohere/metadata"
+sources = ["Cohere embed API"]
+providers = ["Cohere"]
+docs = "One JSON file per quarter, written with `embeddings_cohere_asset`. `make_cohere_embeddings.py` compares it with the names and parameters of a new run, and skips the API call when nothing changed. Kept with the table for that reason."
+tags = ["Embeddings", "Text", "Metadata"]
+keep = true
+
+#####################################################################
+## Validation of the S12 sample
+#####################################################################
+
+[dataframes.s12_quarterly_coverage]
+name = "S12 coverage by quarter"
+description = "Funds, firms, positions, CRSP match rate and checks passed, by quarter"
+path = "./_output/s12_history/quarterly_coverage.csv"
+docs_path = "./docs_src/dataframes/s12_history.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "Summary of the per-quarter validation reports (doit s12)"
+tags = ["Validation", "S12"]
+
+[dataframes.s12_validation_by_quarter]
+name = "S12 validation checks by quarter"
+description = "Whether each validation check of the clean S12 sample passed, one column per quarter"
+path = "./_output/s12_history/validation_by_quarter.csv"
+docs_path = "./docs_src/dataframes/s12_history.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "Summary of the per-quarter validation reports (doit s12)"
+tags = ["Validation", "S12"]
+
+[dataframes.s12_exceptions]
+name = "S12 ownership exceptions"
+description = "Firms whose total fund ownership is implausible, by quarter"
+path = "./_output/s12_history/exceptions.csv"
+docs_path = "./docs_src/dataframes/s12_history.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+access_types = ["WRDS subscription"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+pull_method = "Summary of the per-quarter validation reports (doit s12)"
+tags = ["Validation", "S12"]
+
+[files.s12_quality_reports]
+name = "S12 quality reports"
+description = "The quality report of each quarter of the clean S12 sample, one HTML page per quarter"
+path = "./_output/s12/*/quality_report.html"
+docs_path = "./docs_src/files/s12_quality_reports.md"
+sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
+providers = ["WRDS"]
+license = "WRDS subscription"
+restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
+tags = ["Validation", "S12"]
+
+#####################################################################
+## Figures and tables of the paper (_output/figures/, _output/tables/)
+#####################################################################
+# Each chart is the HTML page that task_figures (dodo.py) writes around the
+# figure's PNG; its dataframe is the CSV of the plotted values.
+
+[dataframes.figure03_rs_variance_explained]
+name = "Figure 3: plotted values"
+description = "Share of the holdings variance explained by each RS model, by number of dimensions, averaged over quarters"
+path = "./_output/figures/figure03_rs_variance_explained/figure03_rs_variance_explained.csv"
+docs = "The values plotted in Figure 3: one row per number of dimensions (`dimension`), one column per RS model (`RS-Binary`, `RS-Ranks`, `RS-L-0`, `RS-L-Min`). Written by `src/embeddings/plot_figure3.py`."
+sources = ["Thomson Reuters S12 mutual fund holdings"]
+providers = ["WRDS"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/"]
+pull_method = "Computed from the RS components tables (doit figures)"
+tags = ["Figure", "Recommender system"]
+
+[charts.figure03_rs_variance_explained]
+name = "Figure 3: holdings variance explained by the RS embeddings"
+description = "Share of the cross-sectional variance of the holdings explained by RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min, for 4 to 128 dimensions"
+dataframe = "figure03_rs_variance_explained"
+tags = ["Figure", "Recommender system"]
+frequency = "Quarterly"
+units = "Share of variance"
+observation_period = "Quarter end, averaged over the quarters of the sample"
+series = ["RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min"]
+path = "./_output/figures/figure03_rs_variance_explained/figure03_rs_variance_explained.html"
+docs_path = "./docs_src/charts/figure03_rs_variance_explained.md"
+
+[dataframes.figure04_variance_explained_chars_text]
+name = "Figure 4: plotted values"
+description = "Pooled R-squared of each panel's target on the first K factors of each method, 2022Q4"
+path = "./_output/figures/figure04_variance_explained_chars_text/figure04_variance_explained_chars_text.csv"
+docs = "The values plotted in Figure 4, long format: `quarter`, `panel` (A to D), `target`, `method` (Holdings-based, JKP, Cohere, OpenAI, Placebo), `dimension` (K) and `r2`. Written by `src/embeddings/plot_figure4.py`."
+sources = ["Thomson Reuters S12 mutual fund holdings", "JKP Global Factor Data", "OpenAI embeddings API", "Cohere embed API"]
+providers = ["WRDS", "OpenAI", "Cohere"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/", "https://platform.openai.com/docs/guides/embeddings", "https://docs.cohere.com/reference/embed"]
+pull_method = "Computed from the common sample and the embeddings (doit figures)"
+tags = ["Figure", "Embeddings"]
+
+[charts.figure04_variance_explained_chars_text]
+name = "Figure 4: variance explained by holdings, characteristics and text"
+description = "R-squared of holdings, JKP characteristics and text embeddings on the first K factors of each way of describing firms, 2022Q4"
+dataframe = "figure04_variance_explained_chars_text"
+tags = ["Figure", "Embeddings"]
+units = "R-squared"
+frequency = "Single cross section (2022Q4)"
+observation_period = "Quarter end"
+series = ["Holdings-based", "JKP", "Cohere", "OpenAI", "Placebo"]
+path = "./_output/figures/figure04_variance_explained_chars_text/figure04_variance_explained_chars_text.html"
+docs_path = "./docs_src/charts/figure04_variance_explained_chars_text.md"
+
+[dataframes.table02_openai_nearest_firms]
+name = "Table 2: the ten closest firms by their OpenAI embeddings"
+description = "The ten firms closest to Apple, Citigroup and Walmart by the cosine similarity of their OpenAI embeddings, 2022Q4"
+path = "./_output/tables/table02_openai_nearest_firms/table02_openai_nearest_firms.csv"
+docs = "Table 2 of the paper: `target` (Apple, Citigroup, Walmart), `rank` (1 to 10), `permco`, `name`, `cosine_similarity`, and `paper_rank`, the firm's rank in the paper's table (empty if it is not there). Written by `src/embeddings/make_table2.py` with the LaTeX version, `table02_openai_nearest_firms.tex`, in the same folder."
+sources = ["CRSP company names", "OpenAI embeddings API"]
+providers = ["WRDS", "OpenAI"]
+provider_links = ["https://wrds-www.wharton.upenn.edu/", "https://platform.openai.com/docs/guides/embeddings"]
+pull_method = "Computed from the OpenAI embeddings (doit tables)"
+tags = ["Table", "Text"]
