@@ -213,6 +213,8 @@ PAPER_FIGURES = (
     "figure06_relative_valuation_emb_plus_chars",
     "figure07_relative_valuation_text",
     "figure09_return_comovement",
+    "figure10_return_comovement_emb_plus_chars",
+    "figure11_return_comovement_high_dim",
     "figure12_managed_portfolio",
     "figure13_managed_portfolio_high_dim",
 )

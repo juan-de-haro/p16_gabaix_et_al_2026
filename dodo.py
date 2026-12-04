@@ -37,6 +37,8 @@ DOIT_CONFIG = {
         "rs_embeddings",
         "placebo_embeddings",
         "relative_valuation",
+        "firm_monthly",
+        "return_comovement",
         "managed_portfolio",
         "figures",
         "text_embeddings",
@@ -492,6 +494,104 @@ def task_placebo_embeddings():
         }
 
 
+def task_firm_monthly():
+    """Build firm_monthly, the monthly return and market cap of every CRSP firm.
+
+    Layer 2: reads the raw CRSP monthly files of the sample years
+    (_data/raw/crsp/msf_v2/<year>.parquet, task_crsp) and writes
+    _data/clean/crsp/firm_monthly.parquet, which the return comovement
+    benchmark reads.
+    """
+    from doit.tools import config_changed
+
+    from holdings_pipeline.clean_firm_monthly import OUT_PATH, sample_years
+
+    script = "src/holdings_pipeline/clean_firm_monthly.py"
+    years = list(sample_years())
+    return {
+        "actions": [[sys.executable, script]],
+        "task_dep": ["crsp"],
+        "file_dep": [pull_crsp.monthly_path(y) for y in years]
+        + [script, "src/holdings_pipeline/clean_s12.py"],
+        "targets": [OUT_PATH],
+        "uptodate": [config_changed({"years": years})],
+        "clean": [],
+    }
+
+
+def task_return_comovement():
+    """Run the return comovement benchmark (Figure 9), one return quarter each.
+
+    Subtask return_comovement:<t> explains the monthly returns of quarter t
+    (firm_monthly) by the asset embeddings and characteristics of t - 1, for
+    every t with t - 1 and t in the sample; return_comovement:summary pools
+    them. Writes _data/benchmarks/return_comovement/<table>/<t>.* and
+    summary/* (see src/benchmarks/return_comovement.py). RS-L and Word2Vec are
+    scored only where their embeddings are saved.
+    """
+    from doit.exceptions import TaskFailed
+
+    from benchmarks.return_comovement import (
+        METADATA,
+        OUT_DIR,
+        PER_K,
+        SUMMARY_TABLES,
+        TABLES,
+        input_paths,
+        output_path,
+        sample_quarters,
+        summary_path,
+    )
+
+    script = "src/benchmarks/return_comovement.py"
+    quarters = sample_quarters()
+    for q in quarters:
+        inputs = input_paths(q, DATA_DIR)
+        # The per-K models (RS-L, Word2Vec) are optional: depend on their files
+        # only where they exist, so the task runs without them.
+        embeddings = [
+            path
+            for (model, _), path in inputs["embeddings"].items()
+            if model not in PER_K or Path(path).exists()
+        ]
+        yield {
+            "name": q,
+            "doc": f"Return comovement benchmark, returns {q}",
+            "actions": [[sys.executable, script, "--quarter", q]],
+            "task_dep": ["firm_monthly"],
+            "file_dep": [inputs["firm_monthly"], inputs["firm_quarterly"]]
+            + embeddings
+            + [script],
+            "targets": [output_path(table, q) for table in TABLES]
+            + [OUT_DIR / METADATA / f"{q}.json"],
+            "clean": [],
+        }
+    if quarters:
+        summary = [[sys.executable, script, "--summary", "--quarters", *quarters]]
+    else:
+        # Fail when run, not when dodo.py loads, so other tasks still work.
+        problem = (
+            "The sample has no return quarter: the return comovement benchmark "
+            "needs two consecutive quarters (t - 1 and t) inside START_DATE to "
+            "END_DATE in settings.py."
+        )
+        summary = [lambda problem=problem: TaskFailed(problem)]
+    yield {
+        "name": "summary",
+        "doc": "Return comovement benchmark, pooled over the quarters (Figure 9)",
+        "actions": summary,
+        "file_dep": [
+            output_path(table, q)
+            for q in quarters
+            for table in ("monthly", "bootstrap")
+        ]
+        + [script],
+        "targets": [summary_path(table) for table in SUMMARY_TABLES]
+        + [OUT_DIR / "summary" / "metadata.json"],
+        "clean": [],
+    }
+
+
 def task_figures():
     """Plot the figures of the paper, one subtask per figure.
 
@@ -555,17 +655,47 @@ def task_figures():
     # of task_relative_valuation (the quarters of the paper's sample period
     # that are in the sample).
     from benchmarks import plot_figure5, plot_figure6
-    from benchmarks.relative_valuation.run_relative_valuation import summary_path
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        summary_path as rv_summary_path,
+    )
 
     for module, doc in (
         (plot_figure5, "Figure 5: relative valuation benchmark, base and large"),
         (plot_figure6, "Figure 6: relative valuation, embeddings plus chars"),
     ):
         script = f"src/benchmarks/{module.__name__.split('.')[-1]}.py"
-        file_dep = [summary_path("results"), script]
+        file_dep = [rv_summary_path("results"), script]
         if module is not plot_figure5:
             # Figure 6 imports the style and loader of Figure 5.
             file_dep.append("src/benchmarks/plot_figure5.py")
+        yield {
+            "name": module.OUT_NAME,
+            "doc": doc,
+            "actions": [[sys.executable, script]],
+            "file_dep": file_dep,
+            "targets": [
+                module.FIGURE_DIR / f"{module.OUT_NAME}.{ext}"
+                for ext in ("png", "pdf", "csv")
+            ],
+            "clean": True,
+        }
+
+    # Figures 9-11: the return comovement benchmark, from the summary table of
+    # task_return_comovement (the return quarters of the paper's sample period
+    # that are in the sample).
+    from benchmarks import plot_figure9, plot_figure10, plot_figure11
+    from benchmarks.return_comovement import summary_path as rc_summary_path
+
+    for module, doc in (
+        (plot_figure9, "Figure 9: return comovement benchmark, base and large"),
+        (plot_figure10, "Figure 10: return comovement, embeddings plus chars"),
+        (plot_figure11, "Figure 11: return comovement, high dimensions"),
+    ):
+        script = f"src/benchmarks/{module.__name__.split('.')[-1]}.py"
+        file_dep = [rc_summary_path("results"), script]
+        if module is not plot_figure9:
+            # Figures 10 and 11 import the style and loader of Figure 9.
+            file_dep.append("src/benchmarks/plot_figure9.py")
         yield {
             "name": module.OUT_NAME,
             "doc": doc,
