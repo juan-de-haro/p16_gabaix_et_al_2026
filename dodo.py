@@ -33,6 +33,8 @@ DOIT_CONFIG = {
         "config",
         "jkp",
         "preprocess",
+        "rs_embeddings",
+        "figure3",
         # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
         # firm_characteristics, relative_valuation) is left out while the team
         # works with S12 only. Run it by name.
@@ -434,8 +436,7 @@ def task_rs_embeddings():
     from embeddings.make_rs_embeddings import METADATA, MODELS, TABLES
 
     script = "src/embeddings/make_rs_embeddings.py"
-    # Same quarters as task_preprocess, so a quarter is embedded only when it
-    # can be preprocessed.
+    # Same quarters as task_preprocess: every quarter of the sample.
     quarters = [task["name"] for task in task_preprocess()]
     for q in quarters:
         holdings = Path(DATA_DIR) / "preprocessed" / "holdings" / f"{q}.parquet"
