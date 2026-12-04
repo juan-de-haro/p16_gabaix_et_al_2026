@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
+import pytest
 
 from holdings_pipeline.clean_s12 import (
     aggregate_firms,
@@ -13,6 +14,7 @@ from holdings_pipeline.clean_s12 import (
     prepare_market,
     remove_source_conflicts,
     select_reports,
+    selected_snapshot,
     value_positions,
 )
 
@@ -90,6 +92,50 @@ def test_latest_report_earliest_vintage_and_no_stale_carry():
     assert chosen.iloc[0].fundno == 1
     assert chosen.iloc[0].rdate == pd.Timestamp("2022-12-31")
     assert chosen.iloc[0].fdate == pd.Timestamp("2023-03-31")
+
+
+def test_report_window_uses_calendar_days_and_earliest_valid_vintage():
+    reports = pd.DataFrame(
+        [
+            (1, "2022-12-26", "2023-01-31"),
+            (1, "2022-12-26", "2022-12-31"),
+            (1, "2022-11-30", "2022-12-31"),
+            (2, "2022-12-25", "2022-12-31"),
+            (3, "2022-12-31", "2023-03-31"),
+            (4, "2023-01-01", "2023-01-31"),
+        ],
+        columns=["fundno", "rdate", "fdate"],
+    )
+    result = select_reports(reports, "2022Q4").set_index("fundno")
+    assert set(result.index) == {1, 3}
+    assert result.loc[1, "fdate"] == pd.Timestamp("2022-12-31")
+    assert result.loc[3, "fdate"] == pd.Timestamp("2023-03-31")
+
+
+def test_sql_cache_must_match_python_date_and_vintage_selection(tmp_path):
+    quarter = pd.Period("2022Q4")
+    dates = pd.to_datetime(["2022-12-26", "2022-12-26", "2022-12-25"])
+    headers = pd.DataFrame(
+        {
+            "fundno": [1, 1, 2],
+            "rdate": dates.date,
+            "fdate": pd.to_datetime(["2022-12-31", "2023-01-31", "2022-12-31"]).date,
+            "fundname": ["A", "A", "B"],
+            "country": ["US"] * 3,
+            "ioc": [1] * 3,
+        }
+    )
+    headers.to_parquet(tmp_path / "s12type1.parquet", index=False)
+    positions = headers[["fundno", "rdate", "fdate"]].assign(cusip="00000001", shares=3)
+    cache = tmp_path / "raw_s12_holdings.parquet"
+    positions.iloc[:1].to_parquet(cache, index=False)
+    frame, _, chosen, counts = selected_snapshot(tmp_path, quarter)
+    assert counts == (1, 1)
+    assert frame.fundno.tolist() == chosen.fundno.tolist() == [1]
+    for invalid in (1, 2):
+        positions.iloc[[0, invalid]].to_parquet(cache, index=False)
+        with pytest.raises(ValueError, match="selected report metadata"):
+            selected_snapshot(tmp_path, quarter)
 
 
 def test_source_conflicts_are_not_summed_or_arbitrarily_kept():

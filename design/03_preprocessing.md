@@ -184,8 +184,6 @@ uv run pytest tests/test_preprocess.py
 
 The `doit` task has one subtask per quarter of the sample (`START_DATE` to `END_DATE` in `settings.py`). Each subtask depends on the clean S12 tables of its quarter and on the JKP firm tables, so `doit` first runs `s12` and `jkp` if they are out of date. `jkp:pull` downloads the JKP characteristics of the whole sample.
 
-`task_s12` still builds only the last quarter of the sample (issue #15). Until it builds every quarter, the earlier quarters get a `preprocess` subtask only if their clean S12 files already exist, so a fresh checkout does not fail on files no task can build yet.
-
 The script can also run on its own, without `doit`:
 
 ```bash
@@ -227,7 +225,5 @@ Steps for 2022Q4:
 
 ## Open points
 
-- **Report-date rule in the S12 input.** The paper keeps fund reports only if they are within five days of the quarter end (Appendix D.1.1); `clean_s12.py` does not yet (issue #17). Fixing it upstream will change the investors entering this layer.
 - **Combined S12/S34 input.** When S34 returns, the combined holdings must follow the [input schema](#required-columns), with deduplication of overlapping funds and managers done in layer 2.
-- **All quarters in `doit`.** Once `task_s12` builds every quarter (issue #15), remove the "only if the clean files exist" condition in `task_preprocess` and make each subtask depend on the S12 task of its quarter.
 - **`chartbook.toml` declarations** for the outputs are still to be added.

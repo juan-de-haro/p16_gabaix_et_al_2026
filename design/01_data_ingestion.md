@@ -4,7 +4,7 @@
 
 ## Rules
 
-1. **No transformations.** No filters, merges, or new columns. The only restrictions are the date range and the columns we request.
+1. **Retain source values.** S12 also requests the selected report vintages and candidate security codes described below.
 2. **Original column names.** Renaming happens in layer 2.
 3. **One script per source.** Each `pull_<source>.py` saves its tables to `_data/raw/` and has a matching `load_<table>()` function. Layer 2 reads data only through these functions.
 4. **Not committed.** Raw data is copyrighted. It stays out of Git.
@@ -23,7 +23,7 @@
 
 ### `raw_s12_holdings`
 
-- **Script:** `pull_s12.py` (implemented for the S12 contribution)
+- **Script:** `s12_extract.py` with the streaming writer from `pull_s12.py`
 - **One row per:** file date × fund × security
 - **Key:** `fdate`, `fundno`, `cusip`
 
@@ -32,18 +32,20 @@
 | `fdate` | Data vintage date; the reported share quantities incorporate splits through this date |
 | `rdate` | Actual date of the reported portfolio holdings; neither date is an SEC publication timestamp |
 | `fundno` | Fund identifier |
-| `fundname` | Fund name |
+| `fundname` | Fund name, stored with the other report headers |
 | `cusip` | Security identifier |
 | `shares` | Shares held |
 
-The implemented pull selects the annual sample on `rdate` and retains all
-available `fdate` vintages, including later vintages of an in-sample report.
-Files are cached under `_data/raw/s12/START_END/`, with one Parquet file per
-source table and JSON sidecars containing the query, timestamp, row count, and
-SHA-256 checksum. The supporting raw CRSP tables cover the report period through
-the last included vintage so that the share basis can be converted correctly.
-The raw layer does not select funds, remove stale versions, join tables, or
-transform share quantities.
+WRDS SQL selects the latest `rdate` per fund and quarter and its earliest eligible
+`fdate`, then applies the inclusive five-calendar-day report window. A historical
+CUSIP prefilter reduces transfer. Quarter-specific date matching, stock eligibility
+and valuation take place in the cleaner. All report headers remain available in
+`_data/raw/s12/<year>/s12type1.parquet`. The adjacent selected position file has
+five columns and a sidecar with query text, parameters, row count, SHA-256 and
+stage timings. `source_row_counts.json` records independent WRDS counts.
+The build shares CRSP monthly partitions through the last selected reporting
+vintage. Mapping uses `crspm.msenames` through 2024 and `crsp.stocknames_v2`
+for 2025. See the [S12 runbook](s12_history/README.md).
 
 ### `raw_s34_holdings`
 
