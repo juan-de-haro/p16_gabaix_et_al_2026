@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from chart_html import write_chart_html
 from holdings_pipeline import pull_crsp
 from holdings_pipeline import s12_extract as s12_source
 from holdings_pipeline.s12_history import OUTPUT_FILES, QUARTERS, YEARS, summarize
@@ -39,15 +40,16 @@ DOIT_CONFIG = {
         "figures",
         "text_embeddings",
         "tables",
-        # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
-        # firm_characteristics, relative_valuation) is left out while the team
-        # works with S12 only. Run it by name.
-        "summary_stats",
-        "example_plot",
         "run_notebooks",
-        "compile_latex_docs",
-        "build_chartbook_site",
-        "run_pytest",
+        # Results only: `doit` is the build of `chartbook run`, which checks
+        # that it wrote everything chartbook.toml declares. The S34 pilot
+        # (s34_pull, s34_clean, holdings_provisional, firm_characteristics,
+        # relative_valuation) is left out while the team works with S12 only.
+        # The rest are scripts of chartbook.toml, run by name:
+        #   chartbook run paper   compile_latex_docs (and the example figure
+        #                         and tables it includes)
+        #   chartbook run docs    build_chartbook_site
+        #   chartbook run test    run_pytest
     ],
 }
 
@@ -490,11 +492,18 @@ def task_placebo_embeddings():
         }
 
 
+def chart_html_action(module):
+    """The doit action that writes the HTML page of a figure module's PNG."""
+    return (write_chart_html, [module.FIGURE_DIR / f"{module.OUT_NAME}.png"])
+
+
 def task_figures():
     """Plot the figures of the paper, one subtask per figure.
 
     Each subtask is named after its folder in _output/figures/ (such as
-    figures:figure03_rs_variance_explained) and writes its files there.
+    figures:figure03_rs_variance_explained) and writes its files there. After
+    the script, it writes <name>.html, the PNG in a page: the chart that
+    chartbook.toml declares, since ChartBook shows a chart as HTML.
     """
     from embeddings import plot_figure3
 
@@ -510,11 +519,11 @@ def task_figures():
     yield {
         "name": plot_figure3.OUT_NAME,
         "doc": "Figure 3: holdings variance explained by the RS embeddings",
-        "actions": [[sys.executable, script]],
+        "actions": [[sys.executable, script], chart_html_action(plot_figure3)],
         "file_dep": components + [script],
         "targets": [
             plot_figure3.FIGURE_DIR / f"{plot_figure3.OUT_NAME}.{ext}"
-            for ext in ("png", "pdf", "csv")
+            for ext in ("png", "pdf", "csv", "html")
         ],
         "clean": True,
     }
@@ -532,7 +541,7 @@ def task_figures():
     yield {
         "name": plot_figure4.OUT_NAME,
         "doc": "Figure 4: variance explained by holdings, characteristics and text",
-        "actions": [[sys.executable, script]],
+        "actions": [[sys.executable, script], chart_html_action(plot_figure4)],
         "file_dep": [
             data / "preprocessed" / "holdings" / f"{q}.parquet",
             data / "preprocessed" / "firm_quarterly_jkp_full" / f"{q}.parquet",
@@ -544,7 +553,7 @@ def task_figures():
         ],
         "targets": [
             plot_figure4.FIGURE_DIR / f"{plot_figure4.OUT_NAME}.{ext}"
-            for ext in ("png", "pdf", "csv")
+            for ext in ("png", "pdf", "csv", "html")
         ],
         "clean": True,
     }
