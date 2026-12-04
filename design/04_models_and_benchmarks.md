@@ -209,7 +209,7 @@ Can a model tell which firm a fund holds, from the other firms it holds? The man
 - **Tests:** `uv run pytest tests/test_managed_portfolio.py tests/test_plot_figure12_13.py`
 - **Quarter:** `PAPER_CROSS_SECTION_QUARTER` (2022Q4), as for the text embeddings; the doit task fails with a message if the sample period does not include it
 - **Reads:** `_data/preprocessed/holdings/` (only `quarter`, `investor_id`, `permco`, `dollar_holding`, `log_h`: `portfolio_weight`, `ownership_share` and the like are computed with the masked position, so they would leak it), `_data/preprocessed/firm_quarterly/`, `_data/embeddings/placebo/asset/`, and `_data/embeddings/rs_l_min/asset/` for a leakage diagnostic only
-- **Scope:** Placebo, Beta, Chars, RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min. RS-L has a slot (below). Word2Vec and PS-BERT are not replicated.
+- **Scope:** Placebo, Beta, Chars, RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min. RS-L and Word2Vec have slots (below). PS-BERT is not replicated.
 
 The split, the masking and the form of eq. (19) follow the pilot of Shuxin Zhang (branch `shuxin/managed-portfolio-benchmark`, `design/managed_portfolio_benchmark.md` there).
 
@@ -256,13 +256,13 @@ In `_data/benchmarks/managed_portfolio/`, one file per quarter:
 | `alpha_cv` | model × K × alpha | `cv_mse`, the cross-validated error |
 | `case_scores` | model × K × test investor | `log_p` of the target, `log_uniform`, `n_candidates` |
 | `differences` | pair of results | `mp_diff` (MP of `model_a` minus `model_b`), `mp_diff_se` (paired bootstrap), `z` |
-| `results` | model × K | `mp`, `mp_se`, `alpha`, `status` (`estimated`, `not_estimated`, `diagnostic`), `size` (`base`, `large`, `high_dim`), the sums behind `mp`, the diagnostics `mp_ols`, `mp_delta_colmean`, `tau_oracle`, `mp_tau_oracle`, `mp_eq19_printed`, and `cases_sha256` |
+| `results` | model × K | `mp`, `mp_se`, `alpha`, `status` (`estimated`, `diagnostic`; a model that could not be estimated has no rows), `size` (`base`, `large`, `high_dim`), the sums behind `mp`, the diagnostics `mp_ols`, `mp_delta_colmean`, `tau_oracle`, `mp_tau_oracle`, `mp_eq19_printed`, and `cases_sha256` |
 | `embeddings/{model}/asset` | firm | the train-only RS embeddings at the largest K scored (10; 128 for RS-L-Min), for audit |
 | `metadata` (json) | run | input hashes, parameters, checks, git state, versions, output hashes |
 
-The run raises an error before scoring if a test fund is in the training or cross-validation samples, and after saving if the placebo's |MP| exceeds 0.02 (a scorer check, above). It warns if the placebo exceeds 0.01, if a penalty other than the placebo's is on the edge of its grid, or if Beta scores at least as high as Chars. The placebo's penalty is expected on the edge; the metadata records it (`placebo_alpha_on_grid_edge`) and why RS-L was not estimated (`rs_l`). `case_scores` and `cases` are fund-level: keep them local. `results` is declared in `chartbook.toml` (`managed_portfolio_results`).
+The run raises an error before scoring if a test fund is in the training or cross-validation samples, and after saving if the placebo's |MP| exceeds 0.02 (a scorer check, above). It warns if the placebo exceeds 0.01, if a penalty other than the placebo's is on the edge of its grid, or if Beta scores at least as high as Chars. The placebo's penalty is expected on the edge; the metadata records it (`placebo_alpha_on_grid_edge`) and, for each outside model, which module estimated it or why it was not estimated (`estimators`); a model not estimated makes the run warn. `case_scores` and `cases` are fund-level: keep them local. `results` is declared in `chartbook.toml` (`managed_portfolio_results`).
 
-Figures: `_output/figures/figure12_managed_portfolio/` and `_output/figures/figure13_managed_portfolio_high_dim/`, each `.png`, `.pdf` and `.csv` (with the paper's values read off its figures, approximate). Figure 12 draws Placebo, Beta and Chars as single bars in a third colour, as the paper does (Placebo at 6 dimensions; its 10-dimension score is in the results), and an empty slot for RS-L. Its whiskers and Figure 13's band are the marginal 95% intervals of each MP; they overstate the uncertainty of a comparison between models, for which `differences` gives the paired SE.
+Figures: `_output/figures/figure12_managed_portfolio/` and `_output/figures/figure13_managed_portfolio_high_dim/`, each `.png`, `.pdf` and `.csv` (with the paper's values read off its figures, approximate). Figure 12 draws Placebo, Beta and Chars as single bars in a third colour, as the paper does (Placebo at 6 dimensions; its 10-dimension score is in the results). A model with no results for the quarter (RS-L and Word2Vec, until they are estimated) is left out of the figure, with a warning, and the subtitle names it. Its whiskers and Figure 13's band are the marginal 95% intervals of each MP; they overstate the uncertainty of a comparison between models, for which `differences` gives the paired SE.
 
 ### Check against the paper (2022Q4)
 
@@ -288,9 +288,14 @@ Figure 13, RS-L-Min at K = 4, 8, 16, 32, 64, 128: ours 0.156, 0.178, 0.173, 0.18
 
 The likeliest cause of the RS gaps is the sample: S12 mutual funds only, where the paper also has ETFs, closed-end funds, variable annuities and hedge funds from FactSet.
 
-### RS-L slot
+### RS-L and Word2Vec slots
 
-RS-L is not nested in K, so it is estimated once per K. When `src/embeddings/make_rs_l_embeddings.py` (branch `juan/rs-l-embeddings`) is on this branch, the benchmark calls its `estimate_quarter(train_holdings, quarter, K, min_degree=1)` on the **training funds only** for K = 6 and 10 and scores the asset table with the same fold-in; RS-L's own cross-validation of its penalties stays inside it. Until then RS-L is `not_estimated` and Figure 12 leaves its slot empty. The saved all-investor `rs_l_k*` embeddings must not be used: they include the test funds.
+RS-L and Word2Vec are estimated by modules of their own, listed in `ESTIMATORS` in `managed_portfolio.py`. Neither is nested in K, so each is estimated once per K. When its module is on this branch, the benchmark calls its `estimate_quarter(train_holdings, quarter, K, **kwargs)` on the **training funds only** for K = 6 and 10 and scores the returned `asset` table with the same fold-in. Any cross-validation of the model's own hyperparameters stays inside the module.
+
+- **RS-L:** `src/embeddings/make_rs_l_embeddings.py` (branch `juan/rs-l-embeddings`), called with `min_degree=1`.
+- **Word2Vec:** `src/embeddings/make_word2vec_embeddings.py`, not written yet. It must provide `estimate_quarter(holdings, quarter, n_dimensions)` returning `({"asset": table, ...}, metadata)`, the asset table with `permco` and `emb_0` … `emb_{K-1}`, one row per firm of the quarter.
+
+Until a module exists, its model has no rows in `results`, the run warns, and Figure 12 leaves it out (with a warning). Saved embeddings in `_data/embeddings/` must not be used for these models: they are estimated on every fund, the test funds and their masked positions included, so the score would be biased upward.
 
 ## Initial relative valuation pilot
 

@@ -33,7 +33,6 @@ import numpy as np
 
 from benchmarks.managed_portfolio import HIGH_DIMS, LABELS, OUT_DIR
 from benchmarks.plot_figure12 import (
-    COLORS,
     GRID,
     TEXT_PRIMARY,
     TEXT_SECONDARY,
@@ -49,7 +48,8 @@ MODEL = "rs_l_min"
 # The paper's RS-L-Min line in Figure 13 (2022Q4), read off the rendered
 # figure: approximate.
 PAPER = {4: 0.134, 8: 0.15, 16: 0.158, 32: 0.163, 64: 0.165, 128: 0.159}
-COLOR = COLORS["base"]
+# The blue the figure had before Figure 12 took the paper's colours.
+COLOR = "#257de0"
 
 
 def figure_table(results, dims=HIGH_DIMS):

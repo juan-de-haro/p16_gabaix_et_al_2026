@@ -15,8 +15,10 @@ Steps for one quarter:
        context) and their log dollar holdings, nothing else.
     3. Asset embeddings x_a of each model, estimated without the test
        investors: the recommender systems (PCA, make_rs_embeddings.py) on the
-       training investors only; the characteristics and the placebo use no
-       holdings. Every x_a is standardized across firms.
+       training investors only, and so are RS-L and Word2Vec, by their own
+       modules (ESTIMATORS), when they are on this branch; a model whose module
+       is missing is left out, with a warning. The characteristics and the
+       placebo use no holdings. Every x_a is standardized across firms.
     4. Investor embedding of a test investor, eq. (6) on its context: a ridge
        regression of log dollar holdings on [1, x_a] over the held positions,
        lambda_i = argmin sum_a (h_ia - c_i - lambda'x_a)^2 + alpha |lambda|^2.
@@ -156,6 +158,7 @@ MODELS = {
     "rs_l_0": (BASE_K, LARGE_K),
     "rs_l_min": tuple(sorted({BASE_K, LARGE_K, *HIGH_DIMS})),
     "rs_l": (BASE_K, LARGE_K),
+    "word2vec": (BASE_K, LARGE_K),
 }
 LABELS = {
     "placebo": "Placebo",
@@ -166,13 +169,19 @@ LABELS = {
     "rs_l_0": "RS-L-0",
     "rs_l_min": "RS-L-Min",
     "rs_l": "RS-L",
+    "word2vec": "Word2Vec",
     "popularity": "Popularity (diagnostic)",
     "rs_l_min_all_investors": "RS-L-Min, all-investor embeddings (diagnostic)",
 }
-# The module that estimates RS-L (branch juan/rs-l-embeddings). The benchmark
-# calls its estimate_quarter on training holdings only; until the module exists,
-# RS-L is reported as not estimated.
-RS_L_MODULE = "embeddings.make_rs_l_embeddings"
+# Models estimated by a module of their own, on the training holdings only:
+# the benchmark calls module.estimate_quarter(train, quarter, K, **kwargs), which
+# returns ({"asset": table, ...}, metadata). Until a module exists, its model is
+# left out of the results (no rows) and the run warns. RS-L is on the branch
+# juan/rs-l-embeddings; Word2Vec has no module yet.
+ESTIMATORS = {
+    "rs_l": {"module": "embeddings.make_rs_l_embeddings", "kwargs": {"min_degree": 1}},
+    "word2vec": {"module": "embeddings.make_word2vec_embeddings", "kwargs": {}},
+}
 # The leakage diagnostic: the saved RS-L-Min embeddings, estimated on every
 # investor (test investors and their masked positions included).
 LEAKY_MODEL, LEAKY_K = "rs_l_min", BASE_K
@@ -380,35 +389,40 @@ def rs_asset_embeddings(sample, variant, firms, n_dimensions):
     return assets, matrix.mean(axis=0)
 
 
-def rs_l_estimator():
-    """(module, note): the RS-L module (branch juan/rs-l-embeddings), or None.
+def estimator(model):
+    """(module, note): the estimator module of an outside model, or None.
 
     None, with the reason in note, if the module is not on this branch, fails to
-    import (e.g. a missing dependency) or has no estimate_quarter. RS-L is then
-    reported as not estimated, and the other models still run.
+    import (e.g. a missing dependency) or has no estimate_quarter. The model is
+    then left out of the results with a warning, and the other models still run.
     """
+    name = ESTIMATORS[model]["module"]
     try:
-        found = importlib.util.find_spec(RS_L_MODULE) is not None
+        found = importlib.util.find_spec(name) is not None
     except ModuleNotFoundError:
         found = False
     if not found:
-        return None, f"{RS_L_MODULE} is not installed"
+        return None, f"{name} is not installed"
     try:
-        module = importlib.import_module(RS_L_MODULE)
+        module = importlib.import_module(name)
     except ImportError as error:
-        return None, f"{RS_L_MODULE} failed to import: {error}"
+        return None, f"{name} failed to import: {error}"
     if not hasattr(module, "estimate_quarter"):
-        return None, f"{RS_L_MODULE} has no estimate_quarter"
-    return module, f"{RS_L_MODULE} (train-only estimate)"
+        return None, f"{name} has no estimate_quarter"
+    return module, f"{name} (train-only estimate)"
 
 
-def rs_l_asset_embeddings(module, sample, firms, quarter, n_dimensions):
-    """RS-L asset embeddings estimated on the sample investors (one fit per K)."""
-    tables, _ = module.estimate_quarter(sample, quarter, n_dimensions, min_degree=1)
+def estimated_asset_embeddings(model, module, sample, firms, quarter, n_dimensions):
+    """Asset embeddings of an outside model, fitted on the sample investors.
+
+    One fit per K: neither RS-L nor Word2Vec is nested in K.
+    """
+    kwargs = ESTIMATORS[model]["kwargs"]
+    tables, _ = module.estimate_quarter(sample, quarter, n_dimensions, **kwargs)
     return load_embeddings(tables["asset"], firms, n_dimensions)
 
 
-def asset_embeddings(model, dims, train, firms, quarter, chars, placebo, rs_l=None):
+def asset_embeddings(model, dims, train, firms, quarter, chars, placebo, module=None):
     """Asset embeddings of a model by dimension, without the test investors.
 
     Returns ({K: x}, delta, full): x standardized; delta the asset fixed effect
@@ -429,8 +443,11 @@ def asset_embeddings(model, dims, train, firms, quarter, chars, placebo, rs_l=No
             # Its matrix is demeaned by firm over the holders and 0 elsewhere,
             # so the column means are 0 and the diagnostic would add nothing.
             delta = None
-    elif model == "rs_l":
-        x = {k: rs_l_asset_embeddings(rs_l, train, firms, quarter, k) for k in dims}
+    elif model in ESTIMATORS:
+        x = {
+            k: estimated_asset_embeddings(model, module, train, firms, quarter, k)
+            for k in dims
+        }
     else:
         raise ValueError(f"Unknown model {model!r}")
     return {k: standardize(v) for k, v in x.items()}, delta, full
@@ -711,20 +728,18 @@ def evaluate(holdings, firm_quarterly, placebo, models=MODELS, leaky=None, log=p
 
     chars = load_characteristics(firm_quarterly, firms)
     placebo_x = load_embeddings(placebo, firms, max(MODELS["placebo"]))
-    rs_l, rs_l_note = rs_l_estimator() if "rs_l" in models else (None, None)
+    found = {m: estimator(m) for m in ESTIMATORS if m in models}
 
     rows, cv_tables, scores, audit, log_ps = [], [], [], {}, {}
     for model, dims in models.items():
-        if model == "rs_l" and rs_l is None:
-            rows += [
-                {"model": model, "n_dimensions": k, "status": "not_estimated"}
-                for k in dims
-            ]
-            log(f"  {LABELS[model]}: not estimated ({rs_l_note})")
+        module, note = found.get(model, (None, None))
+        if model in ESTIMATORS and module is None:
+            # No rows: Figure 12 then leaves the model out. run_checks warns.
+            log(f"  {LABELS[model]}: skipped ({note})")
             continue
         start = time.perf_counter()
         x, delta, full = asset_embeddings(
-            model, dims, train, firms, quarter, chars, placebo_x, rs_l
+            model, dims, train, firms, quarter, chars, placebo_x, module
         )
         if full is not None:
             audit[model] = embedding_table("permco", firms, full, quarter_date)
@@ -785,8 +800,9 @@ def evaluate(holdings, firm_quarterly, placebo, models=MODELS, leaky=None, log=p
         ),
         "embeddings": audit,
     }
-    checks = run_checks(results, train, firms, test, cases, cv_ids)
-    checks["rs_l"] = rs_l_note
+    skipped = {m: note for m, (module, note) in found.items() if module is None}
+    checks = run_checks(results, train, firms, test, cases, cv_ids, skipped)
+    checks["estimators"] = {m: note for m, (_, note) in found.items()}
     return tables, checks
 
 
@@ -800,7 +816,7 @@ def check_disjoint(train, cases, cv_ids):
 
 
 def _embedding_sample(model):
-    if model in RS_VARIANTS or model == "rs_l":
+    if model in RS_VARIANTS or model in ESTIMATORS:
         return "train"
     if model == "rs_l_min_all_investors":
         return "all_investors"
@@ -832,8 +848,11 @@ def cases_sha256(cases, context):
     return digest.hexdigest()
 
 
-def run_checks(results, train, firms, test, cases, cv_ids):
-    """Checks recorded in the metadata. Failures warn; run() raises after saving."""
+def run_checks(results, train, firms, test, cases, cv_ids, skipped=None):
+    """Checks recorded in the metadata. Failures warn; run() raises after saving.
+
+    skipped maps each model left out of the results to the reason, for a warning.
+    """
     scored = results[results["status"].eq("estimated")].set_index(
         ["model", "n_dimensions"]
     )
@@ -865,6 +884,10 @@ def run_checks(results, train, firms, test, cases, cv_ids):
             checks["failures"].append(f"placebo |MP| {worst:.4f} > {PLACEBO_FAIL}")
         elif worst > PLACEBO_WARN:
             checks["warnings"].append(f"placebo |MP| {worst:.4f} > {PLACEBO_WARN}")
+    for model, reason in (skipped or {}).items():
+        checks["warnings"].append(
+            f"{LABELS[model]} not estimated, left out of the results: {reason}"
+        )
     edges = scored[scored["alpha_on_grid_edge"].astype(bool)]
     edges = [f"{m} K={k}" for m, k in edges.index if m != "placebo"]
     if edges:
@@ -962,7 +985,7 @@ def run_metadata(holdings, quarter, inputs, paths, checks, models, data_dir):
             "winsor_quantiles": list(WINSOR_QUANTILES),
             "n_bootstrap": N_BOOTSTRAP,
             "blas_threads": BLAS_THREADS,
-            "rs_l_module": RS_L_MODULE,
+            "estimators": ESTIMATORS,
         },
         "checks": checks,
         "code": {"script": "src/benchmarks/managed_portfolio.py", **git_state()},
@@ -1030,7 +1053,6 @@ if __name__ == "__main__":
     print(f"Managed portfolio benchmark, {args.quarter}")
     tables, checks = run(args.quarter, models=args.models)
     results = tables["results"]
-    shown = results[results["status"].ne("not_estimated")]
     columns = [
         "label",
         "n_dimensions",
@@ -1042,7 +1064,11 @@ if __name__ == "__main__":
         "mp_tau_oracle",
     ]
     with pd.option_context("display.width", 200):
-        print(shown[[c for c in columns if c in shown]].round(4).to_string(index=False))
+        print(
+            results[[c for c in columns if c in results]]
+            .round(4)
+            .to_string(index=False)
+        )
     print(
         f"{checks['n_test_cases']:,} test cases, mean {checks['mean_candidates']:,.0f} "
         f"candidates, {time.perf_counter() - start:.0f}s"

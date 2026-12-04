@@ -49,7 +49,9 @@ position of 1,067 held-out S12 funds from their other positions.
 - `mp`: the score, 1 - sum ln p / sum ln(1 / C), 0 for a uniform guess and 1
   for a perfect one; `mp_se` its bootstrap standard error across test funds.
 - `size`: `base` (6 dimensions), `large` (10) or `high_dim` (Figure 13);
-  `status`: `estimated`, `not_estimated` (RS-L) or `diagnostic`.
+  `status`: `estimated` or `diagnostic`. A model that could not be estimated
+  (RS-L and Word2Vec, until their estimators are on this branch) has no
+  rows.
 - `alpha`: ridge penalty of the investor fold-in, chosen by cross-validation.
 - `mp_ols`, `mp_delta_colmean`, `mp_tau_oracle`, `mp_eq19_printed`: diagnostics,
   not the paper's specification.

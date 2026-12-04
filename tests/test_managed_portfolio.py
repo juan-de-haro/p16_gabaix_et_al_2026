@@ -41,6 +41,7 @@ SYNTHETIC_MODELS = {
     "rs_binary": (6, 10),
     "rs_l_min": (4, 6, 16),
     "rs_l": (6, 10),
+    "word2vec": (6, 10),
 }
 
 
@@ -48,14 +49,14 @@ def _quiet(*_):
     pass
 
 
-def _no_rs_l():
-    return None, "RS-L disabled in the tests"
+def _no_estimator(model):
+    return None, f"{model} disabled in the tests"
 
 
 @pytest.fixture(autouse=True)
-def no_rs_l(monkeypatch):
-    """The tests never run the real RS-L estimator, installed or not."""
-    monkeypatch.setattr(mp, "rs_l_estimator", _no_rs_l)
+def no_estimators(monkeypatch):
+    """The tests never run a real outside estimator (RS-L, Word2Vec)."""
+    monkeypatch.setattr(mp, "estimator", _no_estimator)
 
 
 def _market(n_investors=300, n_firms=60, n_factors=3, min_positions=25, seed=0):
@@ -379,7 +380,7 @@ def synthetic_run():
     holdings, firm_quarterly = _market(seed=7)
     placebo = _placebo(np.sort(holdings["permco"].unique()))
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(mp, "rs_l_estimator", _no_rs_l)
+        patch.setattr(mp, "estimator", _no_estimator)
         tables, checks = evaluate(
             holdings, firm_quarterly, placebo, models=SYNTHETIC_MODELS, log=_quiet
         )
@@ -390,7 +391,7 @@ def test_every_model_is_scored_on_the_same_cases(synthetic_run):
     holdings, *_, tables, checks = synthetic_run
     results = tables["results"]
     estimated = results[results["status"].eq("estimated")]
-    assert set(estimated["model"]) == set(SYNTHETIC_MODELS) - {"rs_l"}
+    assert set(estimated["model"]) == set(SYNTHETIC_MODELS) - set(mp.ESTIMATORS)
     assert (estimated["n_cases"] == checks["n_test_cases"]).all()
     assert (estimated["mp_se"] > 0).all()
     # The hash is that of the saved cases and their contexts.
@@ -427,7 +428,7 @@ def test_test_investors_must_be_outside_the_estimation_samples(synthetic_run):
 def test_differences_cover_every_pair_of_scored_results(synthetic_run):
     *_, tables, _ = synthetic_run
     results = tables["results"]
-    scored = results[results["status"].ne("not_estimated")]
+    scored = results
     n = len(scored)
     diffs = tables["differences"]
     assert len(diffs) == n * (n - 1) // 2
@@ -447,48 +448,59 @@ def test_planted_factors_beat_the_placebo(synthetic_run):
     assert mp_by[("rs_binary", 6)] > mp_by[("placebo", 6)] + 0.05
 
 
-def test_rs_l_is_not_estimated_without_its_module(synthetic_run):
+@pytest.mark.parametrize("model", ["rs_l", "word2vec"])
+def test_a_model_without_its_module_is_left_out_with_a_warning(synthetic_run, model):
     *_, tables, checks = synthetic_run
-    rs_l = tables["results"][tables["results"]["model"].eq("rs_l")]
-    assert len(rs_l) == 2
-    assert rs_l["status"].eq("not_estimated").all() and rs_l["mp"].isna().all()
-    assert checks["rs_l"] == _no_rs_l()[1]
+    assert not tables["results"]["model"].eq(model).any()
+    assert checks["estimators"][model] == _no_estimator(model)[1]
+    label = mp.LABELS[model]
+    assert any(
+        w.startswith(f"{label} not estimated") and _no_estimator(model)[1] in w
+        for w in checks["warnings"]
+    )
 
 
-def test_a_broken_rs_l_module_is_reported_not_raised(monkeypatch):
-    monkeypatch.undo()  # the real rs_l_estimator, with a module that fails to load
+@pytest.mark.parametrize("model", ["rs_l", "word2vec"])
+def test_a_broken_module_is_reported_not_raised(monkeypatch, model):
+    monkeypatch.undo()  # the real estimator, with a module that fails to load
     monkeypatch.setattr(mp.importlib.util, "find_spec", lambda name: object())
 
     def broken(name):
         raise ModuleNotFoundError("No module named 'numba'")
 
     monkeypatch.setattr(mp.importlib, "import_module", broken)
-    module, note = mp.rs_l_estimator()
+    module, note = mp.estimator(model)
     assert module is None and "numba" in note
+    assert mp.ESTIMATORS[model]["module"] in note
 
 
-def test_rs_l_is_estimated_on_training_investors_only(synthetic_run, monkeypatch):
+@pytest.mark.parametrize(
+    "model, kwargs", [("rs_l", {"min_degree": 1}), ("word2vec", {})]
+)
+def test_outside_models_are_estimated_on_training_investors_only(
+    synthetic_run, monkeypatch, model, kwargs
+):
     holdings, firm_quarterly, placebo, tables, _ = synthetic_run
     test_ids = set(tables["split"].query("split == 'test'")["investor_id"])
     firms = np.sort(holdings["permco"].unique())
     calls = []
 
-    def estimate_quarter(sample, quarter, n_dimensions, min_degree):
-        calls.append((set(sample["investor_id"]), n_dimensions, min_degree))
+    def estimate_quarter(sample, quarter, n_dimensions, **given):
+        calls.append((set(sample["investor_id"]), n_dimensions, given))
         assets, _ = rs_asset_embeddings(sample, "rs_binary", firms, n_dimensions)
         return {"asset": mp.embedding_table("permco", firms, assets, QUARTER)}, {}
 
     fake = SimpleNamespace(estimate_quarter=estimate_quarter)
-    monkeypatch.setattr(mp, "rs_l_estimator", lambda: (fake, "fake RS-L"))
+    monkeypatch.setattr(mp, "estimator", lambda m: (fake, f"fake {m}"))
     new_tables, checks = evaluate(
-        holdings, firm_quarterly, placebo, {"rs_l": (3, 6)}, log=_quiet
+        holdings, firm_quarterly, placebo, {model: (3, 6)}, log=_quiet
     )
-    assert [(k, d) for _, k, d in calls] == [(3, 1), (6, 1)]
+    assert [(k, g) for _, k, g in calls] == [(3, kwargs), (6, kwargs)]
     assert all(ids and not (ids & test_ids) for ids, _, _ in calls)
-    rows = new_tables["results"].query("model == 'rs_l'")
+    rows = new_tables["results"].query("model == @model")
     assert rows["status"].eq("estimated").all() and rows["mp"].notna().all()
     assert rows["embedding_sample"].eq("train").all()
-    assert checks["rs_l"] == "fake RS-L"
+    assert checks["estimators"] == {model: f"fake {model}"}
 
 
 def test_alpha_is_the_cross_validation_minimum(synthetic_run):
@@ -512,7 +524,7 @@ def test_nested_dimensions_are_the_first_columns(synthetic_run):
 
 
 CANARY_MODELS = {
-    **{m: dims for m, dims in SYNTHETIC_MODELS.items() if m != "rs_l"},
+    **{m: dims for m, dims in SYNTHETIC_MODELS.items() if m not in mp.ESTIMATORS},
     "rs_ranks": (6,),
     "rs_l_0": (6,),
 }
