@@ -400,10 +400,8 @@ def task_preprocess():
         DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp.parquet",
         DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp_full.parquet",
     ]
-    # task_s12 builds only the last quarter of the sample for now (issue #15).
-    # Earlier quarters are preprocessed only if their clean files already exist,
-    # so a fresh checkout does not fail on files no task can build yet.
-    last = str(end.to_period("Q"))
+    # Every quarter of the sample: task_s12_quarter builds the clean S12 tables
+    # of each one, so the quarters do not depend on which files already exist.
     for period in pd.period_range(start, end, freq="Q"):
         if period.start_time < start or period.end_time.normalize() > end:
             continue
@@ -413,8 +411,6 @@ def task_preprocess():
             clean / f"{name}_s12.parquet"
             for name in ("holdings", "investors", "firm_names")
         ]
-        if q != last and not all(path.exists() for path in inputs):
-            continue
         yield {
             "name": q,
             "doc": f"Apply the common sample filters to {q}",
