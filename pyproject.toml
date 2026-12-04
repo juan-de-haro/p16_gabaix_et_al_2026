@@ -44,6 +44,8 @@ dependencies = [
     "chartbook",
     "wrds==3.2.0",
     "jaydebeapi",
+    "openai>=3.63.0",
+    "cohere>=7.3.2",
 ]
 
 [tool.pytest.ini_options]

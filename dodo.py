@@ -36,6 +36,8 @@ DOIT_CONFIG = {
         "rs_embeddings",
         "placebo_embeddings",
         "figure3",
+        "text_embeddings",
+        "table2",
         # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
         # firm_characteristics, relative_valuation) is left out while the team
         # works with S12 only. Run it by name.
@@ -500,6 +502,83 @@ def task_figure3():
         "targets": [
             Path(OUTPUT_DIR) / f"{OUT_NAME}.{ext}" for ext in ("png", "pdf", "csv")
         ],
+        "clean": True,
+    }
+
+
+def task_text_embeddings():
+    """Download the OpenAI and Cohere embeddings of the firm names, 2022Q4.
+
+    One subtask per provider, each with its own script, so they can run in
+    parallel: `uv run doit -n 2 -P thread text_embeddings`. Reads
+    _data/preprocessed/firm_names/YYYYQn.parquet and writes
+    _data/embeddings/{openai,cohere}/{asset,metadata}/YYYYQn.*.
+
+    Only PAPER_CROSS_SECTION_QUARTER (settings.py): the text embeddings are
+    current snapshots, and the paper uses them in 2022Q4 only (Section 5.2).
+    A subtask fails with a clear message if that quarter is not in the sample
+    period, or if its key (OPENAI_API_KEY, COHERE_API_KEY) is not in .env.
+    """
+    from doit.exceptions import TaskFailed
+
+    from embeddings.text_embeddings import METADATA, TABLES
+    from holdings_pipeline.pull_s12 import sample_dates
+    from settings import PAPER_CROSS_SECTION_QUARTER
+
+    shared = "src/embeddings/text_embeddings.py"
+    quarter = PAPER_CROSS_SECTION_QUARTER
+    names = Path(DATA_DIR) / "preprocessed" / "firm_names" / f"{quarter}.parquet"
+    start, end = sample_dates()
+    period = pd.Period(quarter, freq="Q")
+    if period.start_time < start or period.end_time.normalize() > end:
+        problem = (
+            f"PAPER_CROSS_SECTION_QUARTER = {quarter} is not in the sample period "
+            f"({start:%Y-%m-%d} to {end:%Y-%m-%d}). Extend START_DATE and END_DATE "
+            "in settings.py so that the sample includes it."
+        )
+    else:
+        problem = None
+    providers = (
+        ("openai", "src/embeddings/make_openai_embeddings.py"),
+        ("cohere", "src/embeddings/make_cohere_embeddings.py"),
+    )
+    for model, script in providers:
+        out = Path(DATA_DIR) / "embeddings" / model
+        task = {
+            "name": f"{model}:{quarter}",
+            "doc": f"Download {model} embeddings of the firm names for {quarter}",
+            "actions": [[sys.executable, script, "--quarter", quarter]],
+            "file_dep": [names, script, shared],
+            "targets": [out / table / f"{quarter}.parquet" for table in TABLES]
+            + [out / METADATA / f"{quarter}.json"],
+            "clean": [],
+        }
+        if problem:
+            # Fail when run, not when dodo.py loads, so other tasks still work.
+            task["actions"] = [lambda problem=problem: TaskFailed(problem)]
+            task["file_dep"] = []
+        yield task
+
+
+def task_table2():
+    """Table 2: the ten closest firms to Apple, Citigroup and Walmart (OpenAI).
+
+    Reads the OpenAI embeddings written by task_text_embeddings and writes
+    _output/table2_openai_nearest_firms.{csv,tex}.
+    """
+    from settings import PAPER_CROSS_SECTION_QUARTER
+
+    script = "src/embeddings/make_table2.py"
+    quarter = PAPER_CROSS_SECTION_QUARTER
+    stem = Path(OUTPUT_DIR) / "table2_openai_nearest_firms"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            Path(DATA_DIR) / "embeddings" / "openai" / "asset" / f"{quarter}.parquet",
+            Path(DATA_DIR) / "preprocessed" / "firm_names" / f"{quarter}.parquet",
+            script,
+        ],
+        "targets": [Path(f"{stem}.csv"), Path(f"{stem}.tex")],
         "clean": True,
     }
 
