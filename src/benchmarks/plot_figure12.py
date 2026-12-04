@@ -192,15 +192,14 @@ def plot(table, quarter, n_cases):
         label.set_color(TEXT_PRIMARY)
 
     handles = [
-        plt.Rectangle((0, 0), 1, 1, color=COLORS["single"]),
         plt.Rectangle((0, 0), 1, 1, color=COLORS["base"]),
         plt.Rectangle((0, 0), 1, 1, color=COLORS["large"]),
         plt.Line2D([], [], color=TEXT_PRIMARY, linewidth=1.6),
     ]
+    # Placebo, Beta and Chars are named by their x labels: no legend entry.
     ax.legend(
         handles,
         [
-            "One specification",
             f"Base ({BASE_K} dimensions)",
             f"Large ({LARGE_K})",
             "Paper (approx.)",
