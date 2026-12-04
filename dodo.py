@@ -890,6 +890,43 @@ def task_build_chartbook_site():
     }
 
 
+def task_s34_coverage_report():
+    """Data validation table and figure for S34: filter counts and coverage."""
+    out = OUTPUT_DIR / "s34_coverage"
+    s34_dir = DATA_DIR / "clean" / "s34"
+    pilot = s34_dir / str(pd.Period(_pipeline_quarter_end(), freq="Q"))
+    # The report runs preprocess.py on every S34 quarter on disk, so all of them
+    # are inputs: the pipeline quarter, which s34_clean builds, plus any other
+    # quarter already on disk (e.g. a full-history build).
+    s34_files = sorted(
+        {
+            pilot / "holdings_s34.parquet",
+            pilot / "investors_s34.parquet",
+            *s34_dir.glob("*/holdings_s34.parquet"),
+            *s34_dir.glob("*/investors_s34.parquet"),
+        }
+    )
+    return {
+        "actions": [[sys.executable, "src/holdings_pipeline/report_s34_coverage.py"]],
+        "file_dep": [
+            "src/holdings_pipeline/report_s34_coverage.py",
+            "src/holdings_pipeline/preprocess.py",
+            s34_dir / "filter_log_s34.parquet",
+            DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp.parquet",
+            *s34_files,
+        ],
+        "targets": [
+            out / "step_counts.parquet",
+            out / "filter_steps.tex",
+            out / "filter_steps.md",
+            out / "coverage_over_time.png",
+            out / "coverage_over_time.pdf",
+            out / "coverage_over_time.md",
+        ],
+        "clean": True,
+    }
+
+
 def task_run_pytest():
     """Run pytest and save results to OUTPUT_DIR"""
     src_py_files = list(Path("./src").rglob("*.py"))
