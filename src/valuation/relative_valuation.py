@@ -120,7 +120,13 @@ def prepare_inputs(
 
 
 def evaluate(
-    firms, quarter="2022Q4", embeddings=None, seed=32800, allow_partial_embeddings=False
+    firms,
+    quarter="2022Q4",
+    embeddings=None,
+    seed=32800,
+    allow_partial_embeddings=False,
+    placebo_embeddings=None,
+    placebo_dimensions=4,
 ):
     """Return fixed split, predictions, model scores, and reproducibility metadata."""
     frame, emb_cols, clip_bounds, coverage = prepare_inputs(
@@ -139,11 +145,36 @@ def evaluate(
         raise ValueError("Training sample is too small for 10-fold CV")
     frame["split"] = "train"
     frame.loc[test, "split"] = "test"
-    rng = np.random.default_rng(seed)
-    placebo_cols = [f"placebo_{i}" for i in range(4)]
-    frame[placebo_cols] = rng.standard_normal((len(frame), len(placebo_cols)))
+    if placebo_dimensions < 1:
+        raise ValueError("placebo_dimensions must be positive")
+    placebo_cols = [f"placebo_{i}" for i in range(placebo_dimensions)]
+    if placebo_embeddings is None:
+        rng = np.random.default_rng(seed)
+        frame[placebo_cols] = rng.standard_normal((len(frame), len(placebo_cols)))
+    else:
+        cols = [f"emb_{i}" for i in range(placebo_dimensions)]
+        if set(KEY + cols) - set(placebo_embeddings):
+            raise ValueError(
+                "External placebo requires quarter, permco, and "
+                "the requested embedding dimensions"
+            )
+        external = placebo_embeddings[KEY + cols].copy()
+        external["quarter"] = pd.to_datetime(external.quarter, errors="raise")
+        if external[KEY].isna().any().any() or external.duplicated(KEY).any():
+            raise ValueError("External placebo keys must be unique and non-null")
+        external["permco"] = pd.to_numeric(external.permco, errors="raise").astype(
+            "int64"
+        )
+        external = external.rename(columns=dict(zip(cols, placebo_cols)))
+        frame = frame.merge(
+            external, on=KEY, how="left", validate="one_to_one", sort=False
+        )
+        if not np.isfinite(frame[placebo_cols].to_numpy(dtype=float)).all():
+            raise ValueError(
+                "External placebo must cover all comparison firms with finite values"
+            )
     models = {
-        "placebo_4": placebo_cols,
+        f"placebo_{placebo_dimensions}": placebo_cols,
         "beta": ["beta_60m"],
         "characteristics_4": CHARS,
     }
@@ -194,6 +225,9 @@ def evaluate(
         "embedding_coverage": coverage,
         "alpha_grid": ALPHAS.tolist(),
         "embedding_columns": emb_cols,
+        "placebo_source": "external"
+        if placebo_embeddings is not None
+        else "internal_seeded",
         "stage1_log_be_slope": float(stage1.coef_[0]),
         "stage1_intercept": float(stage1.intercept_),
         "winsorization": clip_bounds,
