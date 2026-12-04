@@ -31,12 +31,11 @@ DOIT_CONFIG = {
         "s12_preflight",
         "s12",
         "config",
-        "s34_pull",
-        "s34_clean",
         "jkp",
-        "holdings_provisional",
-        "firm_characteristics",
-        "relative_valuation",
+        "preprocess",
+        # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
+        # firm_characteristics, relative_valuation) is left out while the team
+        # works with S12 only. Run it by name.
         "summary_stats",
         "example_plot",
         "run_notebooks",
@@ -702,12 +701,11 @@ def task_run_pytest():
     return {
         "actions": [run_pytest],
         "targets": [test_output],
+        # Not s34_clean: the S34 pilot is out of the default run, and the S34
+        # tests skip themselves when there are no saved S34 outputs.
         "file_dep": src_py_files
-        + [
-            DATA_DIR / "clean" / "s34" / "filter_log_s34.parquet",
-            DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet",
-        ],
-        "task_dep": ["s34_clean", "jkp:clean"],
+        + [DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet"],
+        "task_dep": ["jkp:clean"],
         "clean": True,
         "verbosity": 2,
     }
