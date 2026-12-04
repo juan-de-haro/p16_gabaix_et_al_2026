@@ -170,9 +170,9 @@ Kept separate so `firm_quarterly` stays small.
 ### Implemented S12 contribution
 
 `src/holdings_pipeline/clean_s12.py` produces an S12-only contribution to this design. Run
-`uv run doit s12`; the sample period (`START_DATE`, `END_DATE`) is set in
-`src/settings.py`, and the last quarter of that period is processed. To process another fully covered
-quarter, run `uv run python src/holdings_pipeline/clean_s12.py --quarter YYYYQn`.
+`uv run doit s12` for all 96 quarters in the fixed 2002Q1–2025Q4 sample.
+Use `uv run doit s12_quarter:2022Q4` for one quarter. The [S12 runbook](s12_history/README.md)
+describes the selected rows, mapping sources, cache checks and validation outputs.
 
 For each fund, it selects the latest `rdate` within the processing quarter and
 the earliest eligible `fdate` containing that report. Appendix D.1.1 keeps
@@ -199,7 +199,7 @@ US-exchange-listed ordinary shares on NYSE/AMEX/NASDAQ at both the report date
 and quarter end, including eligible foreign-incorporated shares (legacy share
 code 12); this aligns with the provisional S34 matching policy.
 The monthly price and split inputs use CRSP CIZ (`crspm.msf_v2`); historical name
-intervals currently use `crspm.msenames`, which covers the 2022 development sample.
+intervals use `crspm.msenames` for 2002–2024 and `crsp.stocknames_v2` in 2025.
 Recheck historical-name coverage before extending beyond the legacy period.
 
 S12 share quantities are on the **FDATE split basis**, not necessarily the RDATE
