@@ -3,6 +3,8 @@
 uv run pytest tests/test_plot_style.py
 """
 
+import matplotlib
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
@@ -26,6 +28,16 @@ def test_line_figures_take_the_papers_colours():
     # Within a figure, no two lines share a colour.
     for figure in colors.values():
         assert len(set(figure.values())) == len(figure)
+
+
+def test_new_figure_applies_the_shared_rcparams():
+    matplotlib.rcParams.update({"font.size": 20, "axes.grid": False})
+    fig, ax = style.new_figure("lines")
+    for key, value in style.RC_PARAMS.items():
+        assert matplotlib.rcParams[key] == value, key
+    assert fig.dpi == style.DPI
+    assert tuple(fig.get_size_inches()) == style.FIGSIZE["lines"]
+    plt.close(fig)
 
 
 def test_missing_note():

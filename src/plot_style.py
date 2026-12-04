@@ -18,6 +18,9 @@ Conventions:
   model's colour (paper_line), with hollow markers where the paper has few points.
 - Text, axes and grid take the neutral inks; a series colour never colours text.
 
+Every figure starts from new_figure(), which calls apply_style() to set the
+shared matplotlib rcParams (RC_PARAMS): fonts, inks, grid, spines and DPI.
+
 Each figure script keeps its own paper values (PAPER) and data; this module
 only draws.
 """
@@ -130,9 +133,55 @@ def missing_note(labels):
 # ---------------------------------------------------------------- figure
 
 
+# The matplotlib settings every figure starts from (apply_style). The helpers
+# below still style each axes explicitly, so a figure looks the same whatever
+# the rcParams were before; these make the defaults agree with them.
+RC_PARAMS = {
+    "figure.dpi": DPI,
+    "savefig.dpi": DPI,
+    "figure.facecolor": "white",
+    "savefig.facecolor": "white",
+    "font.size": LABEL_SIZE,
+    "text.color": TEXT_PRIMARY,
+    "axes.titlesize": SUBTITLE_SIZE,
+    "axes.titlecolor": TEXT_SECONDARY,
+    "axes.labelsize": LABEL_SIZE,
+    "axes.labelcolor": TEXT_SECONDARY,
+    "axes.edgecolor": TEXT_SECONDARY,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.spines.left": False,
+    "axes.grid": True,
+    "axes.grid.axis": "y",
+    "axes.axisbelow": True,
+    "grid.color": GRID,
+    "grid.linewidth": 0.8,
+    "xtick.labelsize": TICK_SIZE,
+    "ytick.labelsize": TICK_SIZE,
+    "xtick.color": TEXT_SECONDARY,
+    "ytick.color": TEXT_SECONDARY,
+    "xtick.major.size": 0,
+    "ytick.major.size": 0,
+    "legend.fontsize": LEGEND_SIZE,
+    "legend.frameon": False,
+    "legend.labelcolor": TEXT_PRIMARY,
+    "lines.linewidth": LINE_WIDTH,
+    "lines.solid_capstyle": "round",
+}
+
+
+def apply_style():
+    """Set the shared matplotlib rcParams (RC_PARAMS). new_figure calls it, so
+    every figure script gets it; call it directly before drawing a figure
+    without new_figure."""
+    matplotlib.rcParams.update(RC_PARAMS)
+
+
 def new_figure(kind="bars", nrows=1, ncols=1, **kwargs):
-    """A figure of the given kind (a key of FIGSIZE) and its axes."""
-    return plt.subplots(nrows, ncols, figsize=FIGSIZE[kind], dpi=DPI, **kwargs)
+    """A figure of the given kind (a key of FIGSIZE) and its axes, after
+    apply_style()."""
+    apply_style()
+    return plt.subplots(nrows, ncols, figsize=FIGSIZE[kind], **kwargs)
 
 
 def style_axes(ax, xgrid=False, baseline=False):

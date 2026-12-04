@@ -146,9 +146,12 @@ placebo embeddings, run `uv run doit relative_valuation`. Subtask
 four-characteristic and RS models of one quarter on one common set of firms, at
 4 (base), 10 (large) and 128 embedding dimensions, alone and with the four
 characteristics; `relative_valuation:summary` averages the quarters (eq. 15).
+`relative_valuation:text` scores the Cohere and OpenAI text embeddings in 2022Q4
+only, with the RS models on the same split (Figure 7): OpenAI reduced to K
+dimensions by truncation and Cohere by UMAP, as in Appendix D.2 of the paper.
 Tables are saved in `_data/benchmarks/relative_valuation/<table>/<quarter>.parquet`
-and `summary/`, and `uv run doit figures` draws Figures 5 and 6 in
-`_output/figures/`. The [2022 handoff](design/relative_valuation_2022_handoff.md)
+(`text_2022Q4.parquet` for Figure 7) and `summary/`, and `uv run doit figures`
+draws Figures 5, 6 and 7 in `_output/figures/`. The [2022 handoff](design/relative_valuation_2022_handoff.md)
 describes the inputs, outputs and limits.
 
 ### Managed portfolio benchmark (Figures 12 and 13)
@@ -166,6 +169,34 @@ and the figures in `_output/figures/figure12_managed_portfolio/` and
 PS-BERT are not replicated yet. The [layer 4 notes](design/04_models_and_benchmarks.md#managed-portfolio-benchmark)
 describe the method, the choices where the paper is silent, and the comparison
 with the paper.
+
+### Paper figures and their style
+
+`uv run doit figures` draws every replicated figure of the paper (3, 4, 5, 6,
+7, 9, 10, 11, 12 and 13), one subtask per figure, each in its own folder
+`_output/figures/<name>/` (the names are in `PAPER_FIGURES` in
+`src/settings.py`) as `<name>.png`, `<name>.pdf` and `<name>.csv`, the plotted
+values. Each `plot_figure*.py` script in `src/embeddings/` and `src/benchmarks/`
+keeps its own data and the paper's values (`PAPER`), read from the coordinates
+of the bars and lines in the PDF of the paper, and draws them next to ours: a
+dark mark on each bar, or a dashed line of the model's colour.
+
+The look is shared: every script draws with `src/plot_style.py`.
+
+- `new_figure(kind)` makes the figure (`"bars"`, `"wide_bars"`, `"lines"` or
+  `"panels"`) after `apply_style()`, which sets the shared matplotlib
+  `rcParams` (`RC_PARAMS`: fonts, inks, grid, spines, DPI).
+- The colours are the paper's: `BAR_COLORS` (blue for Placebo, Beta and Chars,
+  red for base, green for large) and `LINE_COLORS`, the colours of each line
+  figure in the paper, so a model can change colour between figures as it does
+  there.
+- `draw_bars` draws the grouped bars (single bars and base/large pairs, ±1.96 SE
+  whiskers, the paper's marks), `our_line` and `paper_line` the lines,
+  `bar_legend`, `line_legend`, `titles` and `figure_titles` the legends and
+  titles, `missing_note` names the models left out, and `save_figure` writes the
+  three files.
+
+Change a colour, size or font there, not in a figure script.
 
 ## Setup
 
@@ -195,8 +226,12 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
 ## Directory structure
 
 - `src/holdings_pipeline/`: data pulls, cleaning, and holdings integration.
-- `src/benchmarks/`: the benchmarks and their figures (`plot_figure5.py`, `plot_figure6.py`);
-  `relative_valuation/` holds the relative valuation benchmark.
+- `src/embeddings/`: the RS, placebo and text embeddings, Table 2, and Figures 3
+  and 4 (`plot_figure3.py`, `plot_figure4.py`).
+- `src/benchmarks/`: the benchmarks and their figures (`plot_figure5.py` to
+  `plot_figure13.py`); `relative_valuation/` holds the relative valuation benchmark.
+- `src/plot_style.py`: the shared style of every figure (see
+  [Paper figures and their style](#paper-figures-and-their-style)).
 - `src/` examples, kept as starting points: `01_example_notebook_interactive.ipynb.py`
   (a ChartBook notebook), and `example_plot.py`, `example_table.py` and
   `pandas_to_latex_demo.py`, which write the figure and tables that the example
