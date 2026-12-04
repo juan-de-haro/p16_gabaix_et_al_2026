@@ -34,6 +34,7 @@ DOIT_CONFIG = {
         "jkp",
         "preprocess",
         "rs_embeddings",
+        "placebo_embeddings",
         "figure3",
         # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
         # firm_characteristics, relative_valuation) is left out while the team
