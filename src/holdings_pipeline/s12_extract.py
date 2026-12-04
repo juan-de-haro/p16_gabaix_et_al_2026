@@ -2,28 +2,27 @@
 
 import argparse
 import json
-import sqlite3
 import sys
 import time
-from contextlib import closing, contextmanager
-from datetime import date
 from pathlib import Path
 
 import pandas as pd
 import polars as pl
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from holdings_pipeline.pull_crsp import MAPPINGS, mapping_for_year
 from holdings_pipeline.pull_s12 import (
     MAX_REPORT_AGE_DAYS,
-    connect_wrds,
+    cache_lock,
     export_query,
     file_hash,
+    wrds_session,
+    write_json,
 )
 from settings import config
 
 RAW = Path(config("DATA_DIR")) / "raw"
 COVERAGE = RAW / "s12/source_coverage.json"
-CONNECTION_DIRECTORY = RAW / "s12/.connections"
 
 SELECTED = """
 WITH chosen AS MATERIALIZED (
@@ -82,61 +81,6 @@ FROM totals t LEFT JOIN firm_totals f USING (q)
 """
 )
 HEADERS = "SELECT * FROM tfn.s12type1 WHERE rdate BETWEEN %(start)s AND %(end)s"
-MONTHLY = """SELECT permno, permco, mthcaldt, mthprc, mthprcdt, shrout,
-       mthcumfacshr, mthret, cusip, issuernm, securitytype, securitysubtype,
-       sharetype, usincflg, issuertype, primaryexch, tradingstatusflg, conditionaltype
-FROM crspm.msf_v2 WHERE mthcaldt BETWEEN %(start)s AND %(end)s"""
-
-MAPPINGS = {
-    "msenames": ("crspm.msenames", "ncusip", "nameendt", "comnam, shrcd, exchcd"),
-    "stocknames_v2": (
-        "crsp.stocknames_v2",
-        "cusip",
-        "nameenddt",
-        "sharetype, securitytype, securitysubtype, issuertype, primaryexch",
-    ),
-}
-
-
-@contextmanager
-def wrds_session():
-    """Limit simultaneous S12 connections across doit workers sharing a data root."""
-    locks = CONNECTION_DIRECTORY
-    locks.mkdir(parents=True, exist_ok=True)
-    while True:
-        for slot in range(3):
-            with closing(sqlite3.connect(locks / f"{slot}.sqlite", timeout=0)) as lock:
-                try:
-                    lock.execute("BEGIN EXCLUSIVE")
-                except sqlite3.OperationalError as exc:
-                    if exc.sqlite_errorcode not in (
-                        sqlite3.SQLITE_BUSY,
-                        sqlite3.SQLITE_LOCKED,
-                    ):
-                        raise
-                    continue
-                with closing(connect_wrds()) as connection:
-                    yield connection
-                return
-        time.sleep(0.5)
-
-
-@contextmanager
-def cache_lock(directory):
-    """Lock one cache across writers, including recovery after interruption."""
-    directory.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(directory / ".s12_lock.sqlite", timeout=1800)) as lock:
-        lock.execute("BEGIN EXCLUSIVE")
-        yield
-
-
-def write_json(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists() and json.loads(path.read_text()) == value:
-        return
-    tmp = path.with_suffix(".json.part")
-    tmp.write_text(json.dumps(value, indent=2), encoding="utf-8")
-    tmp.replace(path)
 
 
 def source_coverage():
@@ -156,10 +100,6 @@ def source_coverage():
             bounds[table] = [a.isoformat(), b.isoformat()]
     with cache_lock(COVERAGE.parent):
         write_json(COVERAGE, bounds)
-
-
-def mapping_for_year(year):
-    return "stocknames_v2" if year >= 2025 else "msenames"
 
 
 def missing_sources(q, bounds, mapping=None):
@@ -331,119 +271,6 @@ def _fetch_year(year, mapping, names, params, directory):
     )
 
 
-def names_path(mapping):
-    # S34 uses different fields at raw/crsp/stocknames_v2.parquet.
-    return RAW / "s12/crsp_names" / f"{mapping}.parquet"
-
-
-def pull_crsp(first=None, end=None, mapping=None):
-    with cache_lock(RAW / "crsp"):
-        _pull_shared(first, end, mapping)
-
-
-def _pull_shared(first, end, mapping):
-    first = first or config("START_DATE").date()
-    end = end or config("END_DATE").date()
-    with wrds_session() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT min(fdate),max(fdate) FROM tfn.s12type1 "
-                "WHERE rdate BETWEEN %s AND %s",
-                (first, end),
-            )
-            a, b = cur.fetchone()
-        params = dict(start=min(a, first).isoformat(), end=max(end, b).isoformat())
-        dest = RAW / "crsp"
-        bounds = json.loads(COVERAGE.read_text())
-        mappings = {mapping_for_year(y) for y in range(first.year, end.year + 1)}
-        if mapping is not None:
-            mappings = {mapping}
-        for name in sorted(mappings):
-            table, cusip, end_date, attributes = MAPPINGS[name]
-            sql = (
-                f"SELECT permno, permco, {cusip} AS ncusip, namedt, "
-                f"{end_date} AS nameendt, {attributes} FROM {table}"
-            )
-            path = names_path(name)
-            expected = min(end, date.fromisoformat(bounds[table][1]))
-            refresh = (
-                path.exists()
-                and pl.scan_parquet(path)
-                .select(pl.col("nameendt").max())
-                .collect()
-                .item()
-                < expected
-            )
-            export_query(conn, sql, {}, path, force=refresh)
-        # Keep past monthly partitions when the sample end moves forward.
-        for year in range(
-            date.fromisoformat(params["start"]).year,
-            date.fromisoformat(params["end"]).year + 1,
-        ):
-            p = dict(start=f"{year}-01-01", end=f"{year}-12-31")
-            path = dest / "msf_v2" / f"{year}.parquet"
-            through = min(
-                date(year, 12, 31), date.fromisoformat(bounds["crspm.msf_v2"][1])
-            )
-            refresh = False
-            if path.exists():
-                last = (
-                    pl.scan_parquet(path)
-                    .select(pl.col("mthcaldt").max())
-                    .collect()
-                    .item()
-                )
-                refresh = not last or (last.year, last.month) < (
-                    through.year,
-                    through.month,
-                )
-            export_query(conn, MONTHLY, p, path, force=refresh)
-
-        files = sorted((dest / "msf_v2").glob("*.parquet"))
-        write_json(
-            dest / "cache.json",
-            {
-                "source_bounds": bounds,
-                "names": sorted(m for m in MAPPINGS if names_path(m).is_file()),
-                "months": {f.name: f.stat().st_size for f in files},
-            },
-        )
-
-
-def shared_files_present():
-    dest = RAW / "crsp"
-    manifest = dest / "cache.json"
-    if not manifest.exists():
-        return False
-    if not COVERAGE.exists():
-        return False
-    try:
-        info = json.loads(manifest.read_text())
-        bounds = json.loads(COVERAGE.read_text())
-        if info["source_bounds"] != bounds:
-            return False
-        years = range(config("START_DATE").year, config("END_DATE").year + 1)
-        mappings = {mapping_for_year(y) for y in years}
-        if not mappings <= set(info["names"]):
-            return False
-        months = info["months"]
-        if any(f"{y}.parquet" not in months for y in years):
-            return False
-        files = [dest / "msf_v2" / name for name in months] + [
-            names_path(m) for m in mappings
-        ]
-        for path in files:
-            meta = json.loads(path.with_suffix(".json").read_text())
-            if (
-                path.stat().st_size != meta["bytes"]
-                or file_hash(path) != meta["sha256"]
-            ):
-                return False
-        return True
-    except (OSError, KeyError, ValueError, TypeError, IndexError):
-        return False
-
-
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--year", type=int, required=True)
@@ -451,4 +278,3 @@ if __name__ == "__main__":
     args = parser.parse_args()
     source_coverage()
     pull_year(args.year, args.mapping)
-    pull_crsp(date(args.year, 1, 1), date(args.year, 12, 31), args.mapping)

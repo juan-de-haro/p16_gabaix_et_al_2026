@@ -101,12 +101,8 @@ def quarter_result(quarter, holdings_path, report_path):
 
 def summarize():
     """Reconcile every quarter and its documented mapping source."""
-    from holdings_pipeline.s12_extract import (
-        COVERAGE,
-        MAPPINGS,
-        mapping_for_year,
-        missing_sources,
-    )
+    from holdings_pipeline.pull_crsp import MAPPINGS, mapping_for_year
+    from holdings_pipeline.s12_extract import COVERAGE, missing_sources
 
     bounds = json.loads(COVERAGE.read_text())
     data = Path(config("DATA_DIR")) / "clean/s12"
