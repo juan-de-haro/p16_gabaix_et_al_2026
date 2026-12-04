@@ -52,9 +52,8 @@ PAPER = {
     "os_bert": dict(zip(HIGH_DIMS, (0.0050, 0.0156, 0.0261, 0.0309, 0.0374, 0.0477))),
 }
 COLORS = {
-    "rs_l_min": style.LINE_COLORS["rs_l_min"],
-    "os_bert": style.LINE_COLORS["transformer"],
-    "chars": style.LINE_COLORS["chars"],
+    **style.LINE_COLORS["figure11"],
+    "chars": style.REFERENCE_INK,
 }
 
 

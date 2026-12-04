@@ -9,8 +9,10 @@ Conventions:
   blue for the single bars (Placebo, Beta, Chars), red for the base or
   embeddings-only bar, green for the large or embeddings-plus-characteristics
   bar (BAR_COLORS).
-- Lines take one colour per model, the same in every figure (LINE_COLORS),
-  from the paper's palette (matplotlib's tab10).
+- Lines take the colours of the same figure in the paper (LINE_COLORS, by
+  figure), read from the PDF: the paper colours each figure on its own, so
+  a model can change colour between figures (RS-L-Min is green in Figure 3
+  and blue in Figures 11 and 13), as it does in the paper.
 - The paper's values are drawn in every figure, in the paper ink: a short dark
   mark across each bar (paper_marks), or, for a line, a thin dashed line of the
   model's colour (paper_line), with hollow markers where the paper has few points.
@@ -47,23 +49,33 @@ BAR_COLORS = {
     "plus_chars": GREEN,
 }
 
-# One colour per model or method, the same in every line figure. The four RS
-# variants keep the paper's colours of Figure 3 (tab10 blue, red, orange,
-# green); the other series take the remaining tab10 colours, so no two
-# series share a colour anywhere. The holdings-based embeddings of Figure 4
-# are RS-Ranks, so they take its colour.
+# matplotlib's tab10, the palette of the paper's line figures. The colours of
+# each line figure, read from the paths of its lines in the PDF of the paper.
+TAB_BLUE = "#1f77b4"
+TAB_ORANGE = "#ff7f0e"
+TAB_GREEN = "#2ca02c"
+TAB_RED = "#d62728"
+TAB_PURPLE = "#9467bd"
 LINE_COLORS = {
-    "rs_binary": "#1f77b4",
-    "rs_ranks": "#d62728",
-    "rs_l_0": "#ff7f0e",
-    "rs_l_min": "#2ca02c",
-    "placebo": "#9467bd",
-    "jkp": "#8c564b",
-    "cohere": "#17becf",
-    "openai": "#e377c2",
-    "transformer": "#bcbd22",
-    "chars": TEXT_SECONDARY,
+    # Binary blue, Zero-filled orange, Min-filled green, Ranks red.
+    "figure03": {
+        "rs_binary": TAB_BLUE,
+        "rs_l_0": TAB_ORANGE,
+        "rs_l_min": TAB_GREEN,
+        "rs_ranks": TAB_RED,
+    },
+    "figure04": {
+        "cohere": TAB_BLUE,
+        "openai": TAB_ORANGE,
+        "holdings": TAB_GREEN,
+        "jkp": TAB_RED,
+        "placebo": TAB_PURPLE,
+    },
+    "figure11": {"rs_l_min": TAB_BLUE, "os_bert": TAB_ORANGE},
+    "figure13": {"rs_l_min": TAB_BLUE, "ps_bert": TAB_ORANGE},
 }
+# Lines the paper does not draw, such as the Chars hurdle of Figure 11.
+REFERENCE_INK = TEXT_SECONDARY
 
 # ---------------------------------------------------------------- sizes
 

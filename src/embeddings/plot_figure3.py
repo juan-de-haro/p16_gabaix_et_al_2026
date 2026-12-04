@@ -48,7 +48,8 @@ LABELS = {
     "rs_l_0": "RS-L-0",
     "rs_l_min": "RS-L-Min",
 }
-COLORS = {model: style.LINE_COLORS[model] for model in LABELS}
+# The colours of the paper's Figure 3.
+COLORS = style.LINE_COLORS["figure03"]
 
 # The paper's Figure 3 (2005Q1-2022Q4): the vertices (dimension, share of the
 # variance explained) of its lines in the PDF of the paper (the figure is

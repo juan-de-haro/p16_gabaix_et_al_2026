@@ -44,8 +44,7 @@ MODEL = "rs_l_min"
 PAPER = dict(zip(HIGH_DIMS, (0.1331, 0.1504, 0.1583, 0.1638, 0.1654, 0.1585)))
 PAPER_PS_BERT = dict(zip(HIGH_DIMS, (0.3497, 0.4449, 0.4998, 0.5331, 0.5826, 0.6153)))
 COLORS = {
-    "rs_l_min": style.LINE_COLORS["rs_l_min"],
-    "ps_bert": style.LINE_COLORS["transformer"],
+    **style.LINE_COLORS["figure13"],
 }
 
 

@@ -9,12 +9,23 @@ import pandas as pd
 import plot_style as style
 
 
-def test_every_bar_role_and_line_series_has_its_own_colour():
+def test_bar_roles_have_the_papers_three_colours():
     assert style.BAR_COLORS["base"] == style.BAR_COLORS["embeddings"]
     assert style.BAR_COLORS["large"] == style.BAR_COLORS["plus_chars"]
     assert len({style.BAR_COLORS[k] for k in ("single", "base", "large")}) == 3
-    colors = list(style.LINE_COLORS.values())
-    assert len(set(colors)) == len(colors)
+
+
+def test_line_figures_take_the_papers_colours():
+    colors = style.LINE_COLORS
+    # As in the paper: RS-L-Min is green in Figure 3, blue in 11 and 13.
+    assert colors["figure03"]["rs_l_min"] == style.TAB_GREEN
+    assert colors["figure11"]["rs_l_min"] == style.TAB_BLUE
+    assert colors["figure13"]["rs_l_min"] == style.TAB_BLUE
+    assert colors["figure04"]["cohere"] == style.TAB_BLUE
+    assert colors["figure04"]["openai"] == style.TAB_ORANGE
+    # Within a figure, no two lines share a colour.
+    for figure in colors.values():
+        assert len(set(figure.values())) == len(figure)
 
 
 def test_missing_note():

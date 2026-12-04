@@ -97,15 +97,9 @@ PANEL_TITLES = {
     "cohere": "C. Cohere text embeddings",
     "openai": "D. OpenAI text embeddings",
 }
-# One colour per method, the same in every figure (plot_style.LINE_COLORS); the
-# holdings-based embeddings are RS-Ranks, so they take its colour.
-COLORS = {
-    "holdings": style.LINE_COLORS[HOLDINGS_MODEL],
-    "jkp": style.LINE_COLORS["jkp"],
-    "cohere": style.LINE_COLORS["cohere"],
-    "openai": style.LINE_COLORS["openai"],
-    "placebo": style.LINE_COLORS["placebo"],
-}
+# The colours of the paper's Figure 4. The placebo line is solid, as in the
+# paper: dashed lines are the paper's values.
+COLORS = style.LINE_COLORS["figure04"]
 
 # The paper's Figure 4 (2022Q4): the share of the variance explained at
 # K = PAPER_DIMENSIONS, by panel (target) and method, read from the vertices of
