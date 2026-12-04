@@ -559,8 +559,14 @@ def task_return_comovement():
             "doc": f"Return comovement benchmark, returns {q}",
             "actions": [[sys.executable, script, "--quarter", q]],
             "task_dep": ["firm_monthly"],
-            "file_dep": [inputs["firm_monthly"], inputs["firm_quarterly"]]
+            "file_dep": [
+                inputs["firm_monthly"],
+                inputs["firm_quarterly"],
+                inputs["holdings"],
+            ]
             + embeddings
+            + [p.parent.parent / "metadata" / (p.stem + ".json") for p in embeddings]
+            + ([inputs["investors"]] if inputs["investors"].exists() else [])
             + [script],
             "targets": [output_path(table, q) for table in TABLES]
             + [OUT_DIR / METADATA / f"{q}.json"],

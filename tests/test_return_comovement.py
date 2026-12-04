@@ -349,10 +349,70 @@ def _write_inputs(data_dir, quarter, data):
     fq = data_dir / "preprocessed" / "firm_quarterly" / f"{s}.parquet"
     fq.parent.mkdir(parents=True, exist_ok=True)
     data["firm_quarterly"].to_parquet(fq, index=False)
+    holdings = data_dir / "preprocessed" / "holdings" / f"{s}.parquet"
+    holdings.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        {"investor_id": ["s12_1"], "permco": [data["firm_quarterly"].permco.iloc[0]]}
+    ).to_parquet(holdings, index=False)
+    investors = data_dir / "clean" / "s12" / s / "investors_s12.parquet"
+    investors.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        {
+            "investor_id": ["s12_1"],
+            "fdate": [pd.Period(s, freq="Q").end_time.normalize()],
+        }
+    ).to_parquet(investors, index=False)
     for (model, k), table in data["embeddings"].items():
         path = rc.embedding_path(model, k, s, data_dir)
         path.parent.mkdir(parents=True, exist_ok=True)
         table.to_parquet(path, index=False)
+        meta = path.parent.parent / "metadata" / f"{s}.json"
+        meta.parent.mkdir(parents=True, exist_ok=True)
+        meta.write_text(
+            json.dumps(
+                {
+                    "input": {"file_sha256": rc.file_sha256(holdings)},
+                    "outputs": {"asset": {"sha256": rc.file_sha256(path)}},
+                }
+            )
+        )
+
+
+def test_stale_embedding_rejected(tmp_path):
+    quarter = "2022Q4"
+    firms = _firms()
+    _write_inputs(
+        tmp_path,
+        quarter,
+        {
+            "firm_quarterly": _firm_quarterly("2022Q3", firms),
+            "embeddings": _embeddings(quarter, firms),
+        },
+    )
+    inputs = rc.input_paths(quarter, tmp_path, SYNTHETIC_MODELS)
+    used = {key: p for key, p in inputs["embeddings"].items() if p.exists()}
+    rc.validate_embedding_provenance(inputs, used)
+    inputs["holdings"].write_bytes(b"changed")
+    with pytest.raises(ValueError, match="stale holdings"):
+        rc.validate_embedding_provenance(inputs, used)
+
+
+def test_vintage_diagnostic_counts_late_and_missing(tmp_path):
+    h = tmp_path / "holdings.parquet"
+    i = tmp_path / "investors.parquet"
+    pd.DataFrame({"investor_id": ["a", "b", "c"]}).to_parquet(h)
+    pd.DataFrame(
+        {
+            "investor_id": ["a", "b"],
+            "fdate": pd.to_datetime(["2022-09-30", "2023-06-30"]),
+        }
+    ).to_parquet(i)
+    result = rc.vintage_diagnostic("2022Q4", h, i)
+    assert (
+        result["after_embedding_quarter"],
+        result["after_return_quarter"],
+        result["missing_fdate"],
+    ) == (1, 1, 1)
 
 
 def _write_firm_monthly(data_dir, frames):

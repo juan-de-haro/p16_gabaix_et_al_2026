@@ -2,6 +2,25 @@
 
 > **Status:** The relative valuation benchmark is implemented (`uv run doit relative_valuation`). The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`), and so are the text-based embeddings of the firm names (`uv run doit -n 2 -P thread text_embeddings`). The placebo embeddings are implemented (`uv run doit placebo_embeddings`), and so are the return comovement benchmark with Figures 9, 10 and 11 (`uv run doit return_comovement`) and the managed portfolio benchmark with Figures 12 and 13 (`uv run doit managed_portfolio`), except for RS-L and Word2Vec, which the return comovement benchmark scores once their embeddings are saved. The other layer 4 interfaces remain to be designed.
 
+Return comovement is a retrospective association, not a point-in-time trading
+backtest. The runner verifies embedding metadata against current holdings and
+asset files, and records retained S12 investor FDATE coverage and late vintages.
+FDATE is not a verified public release date. A point-in-time sensitivity requires
+rebuilding preprocessing and embeddings using a justified as-of information
+set; filtering after fitting full-sample embeddings would not remove leakage.
+
+The return benchmark uses a deterministic 80/20 split of sorted firm IDs;
+sharing the identical split with relative valuation is optional, not assumed
+to be a paper requirement. It selects one ridge penalty per model and quarter
+using the mean cross-validated score over the three months; this is an
+interpretation of the paper's quarterly wording. Its primary score uses the
+variance ratio of equation (17), while SSE R² is a separate diagnostic, as in
+the relative valuation benchmark. Only return quarters with both t and t-1
+inside the configured sample are included: a 2022-only run covers Q2–Q4,
+not the paper's full historical interval. Figure period labels show the
+actual included window.
+
+
 **Goal:** estimate the models and run the benchmarks on the layer 3 preprocessed tables. This layer is analysis, not cleaning. It reads only layer 3 tables (and model outputs); the one exception is `firm_monthly`, read from layer 2 because the comovement benchmark needs every CRSP firm. The preprocessed tables are already the input of every model and benchmark, so there is no separate folder of application inputs (no `_data/app/`). The steps used by only some models or benchmarks run in memory, inside their own script: centered log holdings for the RS-L models, winsorizing firm characteristics, and train/test splits (see [03_preprocessing.md](03_preprocessing.md#what-this-layer-does-not-do)).
 
 **Where this layer writes:**
