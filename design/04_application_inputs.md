@@ -1,8 +1,8 @@
-# Layer 3: Application Inputs (placeholder)
+# Layer 4: Application Inputs (placeholder)
 
-> **Status:** The provisional relative valuation pilot is implemented; the other layer 3 interfaces remain to be designed.
+> **Status:** The provisional relative valuation pilot is implemented; the other layer 4 interfaces remain to be designed.
 
-**Goal:** reshape the layer 2 tables into the exact input each model or benchmark needs. This layer is analysis, not cleaning. It reads only layer 2 tables (and model outputs).
+**Goal:** reshape the layer 3 preprocessed tables into the exact input each model or benchmark needs. This layer is analysis, not cleaning. It reads only layer 3 tables (and model outputs); the one exception is `firm_monthly`, read from layer 2 because the comovement benchmark needs every CRSP firm. It is also where the steps used by only some models or benchmarks run: centered log holdings for the RS-L models, winsorizing firm characteristics, and train/test splits (see [03_preprocessing.md](03_preprocessing.md#what-this-layer-does-not-do)).
 
 ## Shared inputs
 

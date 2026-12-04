@@ -1,12 +1,12 @@
 # Layer 2: Data Processing (clean tables)
 
-**Goal:** turn raw data into tidy tables that share the same keys and the same firm universe. All the filters from Appendix D happen here, and nowhere else.
+**Goal:** turn raw data into tidy tables, one set per source, that share the same keys. This layer cleans each source (linking, dates, splits, aggregation to firms). It does **not** apply the paper's common sample filters (firm universe, 75% concentration rule, 20 × 20 screen): those run in [layer 3, preprocessing](03_preprocessing.md), which reads the tables of this layer.
 
 ## Rules
 
 1. **Reads only layer 1** (through the `load_*()` functions).
 2. **Tidy tables.** Each table has one clear grain (what one row is) and a unique key.
-3. **One firm universe per quarter.** `holdings`, `firm_quarterly`, and `firm_names` contain exactly the same `permco` values in each quarter.
+3. **No common firm universe here.** Each table keeps every firm and investor its own cleaning allows. Layer 3 restricts all tables to one universe per quarter.
 4. **Every filter is logged.** Each step writes its row counts to `filter_log`.
 
 ## Overview of tables
@@ -26,17 +26,18 @@
 
 ## Processing steps
 
-Steps run in this order. Order matters, because the 20×20 filter must run on the final firm universe.
-
 | # | Step | Paper reference |
 |---|---|---|
 | 1 | Keep CRSP common stocks. Aggregate PERMNO → PERMCO. | |
-| 2 | Link holdings to CRSP: CUSIP → PERMNO (name valid on the report date) → PERMCO. | |
-| 3 | Align dates to quarter ends. Adjust shares for splits. Compute dollar holdings. | |
+| 2 | Link holdings to CRSP: CUSIP → PERMNO (name valid on the report date) → PERMCO. | App. D.1.3 |
+| 3 | Align dates to quarter ends. Adjust shares for splits. Compute dollar holdings. | App. D.1.1 |
 | 4 | Combine s12 and s34 into one holdings table, avoiding double counting. | |
-| 5 | Build the firm universe: drop firms with missing characteristics, non-positive book equity, or micro/nano cap. | App. D.1.2 |
-| 6 | Iterative 20×20 filter on holdings (investors with ≥ 20 firms, firms with ≥ 20 investors) until nothing changes. | App. D.1.3 |
-| 7 | Winsorize characteristics. Compute centered log holdings. | App. D.1.3 |
+| 5 | Aggregate the JKP characteristics to PERMCO (`clean_jkp.py`), keeping every firm and the raw values. | App. D.1.2 |
+
+The rest of Appendix D runs later:
+
+- **Layer 3, [preprocessing](03_preprocessing.md):** the firm universe (micro/nano caps, book equity, missing characteristics; D.1.2), the 75% concentration rule and the iterative 20 × 20 screen (D.1.3), and the recomputation of portfolio weights. These are shared by every model and benchmark.
+- **Layer 4, [application inputs](04_application_inputs.md):** winsorizing the characteristics (D.1.2) and the centered, winsorized log holdings (D.1.3). Only some benchmarks and models use them.
 
 ## Tables at a glance
 
@@ -54,7 +55,7 @@ Steps run in this order. Order matters, because the 20×20 filter must run on th
 
 ### `holdings`
 
-- **Script:** `clean_holdings.py`
+- **Script:** `clean_holdings.py` (implemented for S12 by `clean_s12.py` as `holdings_s12`)
 - **One row per:** quarter × investor × firm (positive positions only)
 - **Key:** `quarter`, `investor_id`, `permco`
 
@@ -66,8 +67,7 @@ Steps run in this order. Order matters, because the 20×20 filter must run on th
 | `shares` | Shares held, split-adjusted to the quarter end |
 | `dollar_holding` | H = value of the position at quarter-end prices |
 | `log_h` | log(H) |
-| `log_h_centered` | Winsorized log(H) minus investor and firm fixed effects |
-| `portfolio_weight` | H / total portfolio value of the investor |
+| `portfolio_weight` | H / total portfolio value of the investor (recomputed in layer 3 after the filters) |
 | `ownership_share` | H / market cap of the firm |
 
 ### `firm_monthly`
@@ -83,11 +83,11 @@ Steps run in this order. Order matters, because the 20×20 filter must run on th
 | `ret` | Monthly total return, market-cap weighted across PERMNOs |
 | `me` | Market cap (sum across PERMNOs). **Source of truth for `me`.** |
 
-This table covers **all** CRSP common stocks, not only the quarterly universe. Layer 3 picks the firms it needs. For example, the comovement benchmark uses returns in quarter *t* for firms in the universe of quarter *t − 1*.
+This table covers **all** CRSP common stocks, not only the quarterly universe. It is not restricted in layer 3: the application inputs (layer 4) pick the firms they need. For example, the comovement benchmark uses returns in quarter *t* for firms in the universe of quarter *t − 1*.
 
 ### `firm_quarterly`
 
-- **Script:** `clean_firms.py`
+- **Script:** `clean_jkp.py` (implemented as `firm_quarterly_jkp`)
 - **One row per:** quarter × firm
 - **Key:** `quarter`, `permco`
 
@@ -96,28 +96,30 @@ This table covers **all** CRSP common stocks, not only the quarterly universe. L
 | `quarter`, `permco` | Key |
 | `me`, `log_me` | Market cap, taken from `firm_monthly` (last month of the quarter) |
 | `be`, `log_be` | Book equity |
-| `log_be_me` | Log book-to-market, winsorized |
-| `at_gr1` | Asset growth, winsorized |
-| `gp_at` | Profitability, winsorized |
-| `ret_12_1` | Momentum, winsorized |
-| `div_at` | Dividends to assets, winsorized |
+| `log_be_me` | Log book-to-market |
+| `at_gr1` | Asset growth |
+| `gp_at` | Profitability |
+| `ret_12_1` | Momentum |
+| `div_at` | Dividends to assets |
 | `beta_60m` | Market beta |
-| `size_grp` | JKP size group (documents the micro/nano cap filter) |
+| `size_grp` | Largest JKP size group among the firm's PERMNOs (used by the micro/nano cap filter in layer 3) |
 
 JKP data is monthly. We use the value from the last month of each quarter.
 
+The table keeps **every** JKP firm, including micro and nano caps, firms with non-positive or missing book equity, and firms with missing characteristics. Values are **not winsorized**. Layer 3 applies the firm universe filters; layer 4 winsorizes.
+
 ### `firm_quarterly_jkp_full`
 
-- **Script:** `clean_firms.py`
+- **Script:** `clean_jkp.py`
 - **One row per:** quarter × firm
 - **Key:** `quarter`, `permco`
-- **Columns:** `quarter`, `permco`, and all JKP characteristics.
+- **Columns:** `quarter`, `permco`, and the 153 main JKP characteristics, not winsorized.
 
-Kept separate so `firm_quarterly` stays small.
+Same firms as `firm_quarterly`. Kept separate so `firm_quarterly` stays small.
 
 ### `investors`
 
-- **Script:** `clean_holdings.py`
+- **Script:** `clean_holdings.py` (implemented for S12 by `clean_s12.py` as `investors_s12`)
 - **One row per:** quarter × investor
 - **Key:** `quarter`, `investor_id`
 
@@ -133,7 +135,7 @@ Kept separate so `firm_quarterly` stays small.
 
 ### `firm_names`
 
-- **Script:** `clean_firms.py`
+- **Script:** `clean_firms.py` (implemented for S12 by `clean_s12.py` as `firm_names_s12`)
 - **One row per:** quarter × firm
 - **Key:** `quarter`, `permco`
 
@@ -161,8 +163,8 @@ Kept separate so `firm_quarterly` stays small.
 - Each table's key is unique.
 - Portfolio weights sum to 1 for each investor and quarter.
 - Ownership shares sum to at most 1 for each firm and quarter.
-- `holdings`, `firm_quarterly`, and `firm_names` have the same `permco` set in each quarter.
-- Every `investor_id` in `holdings` exists in `investors`.
+- Every `investor_id` in `holdings` exists in `investors`, and every `permco` in `holdings` exists in `firm_names`.
+- The common universe (same `permco` set in every table of a quarter) is checked in [layer 3](03_preprocessing.md#guarantees-tested).
 - Row counts in `filter_log` never increase from one step to the next.
 
 ## Open decisions
@@ -216,10 +218,11 @@ filter log. AUM and portfolio weights describe the matched US common-equity
 subset, not the fund's total NAV. Diagnostics, rejected rows, and an HTML quality
 report are saved under `_output/s12/YYYYQn/`.
 
-As agreed for the S12 handoff, S12/S34 overlap handling, the JKP-based common
-universe, concentration filters, the final iterative 20x20 filter, winsorization,
-and two-way demeaning remain in the combined pipeline. Recompute portfolio
-weights after those filters. Ownership above 100% is explicitly flagged and
+As agreed for the S12 handoff, S12/S34 overlap handling remains in the combined
+pipeline. The JKP-based common universe, the concentration filter, the final
+iterative 20x20 filter and the recomputation of portfolio weights run in
+[layer 3](03_preprocessing.md); winsorization and two-way demeaning run in
+layer 4. Ownership above 100% is explicitly flagged and
 retained for review, rather than being silently clipped or declared valid.
 
 The initial **2022Q4 pilot** produced 1,735,513 fund-firm positions, 17,799
@@ -272,4 +275,4 @@ one-off source query and its results; recurring diagnostics are regenerated by
 
 - **Double counting between s12 and s34:** the rule for combining the two sources (step 4).
 - **Delisting returns:** confirm that CRSP's new format already includes them in `mthret`.
-- **One universe vs. several:** the relative valuation benchmark uses 4 characteristics, while comovement and portfolio prediction use 6. This design reads Appendix D.1.2 as one universe for everything. Write this choice in the README.
+- **One universe vs. several:** the relative valuation benchmark uses 4 characteristics, while comovement and portfolio prediction use 6. This design reads Appendix D.1.2 as one universe for everything: [layer 3](03_preprocessing.md) requires all eight characteristics to be non-missing. Write this choice in the README.

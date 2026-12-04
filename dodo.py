@@ -31,12 +31,11 @@ DOIT_CONFIG = {
         "s12_preflight",
         "s12",
         "config",
-        "s34_pull",
-        "s34_clean",
         "jkp",
-        "holdings_provisional",
-        "firm_characteristics",
-        "relative_valuation",
+        "preprocess",
+        # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
+        # firm_characteristics, relative_valuation) is left out while the team
+        # works with S12 only. Run it by name.
         "summary_stats",
         "example_plot",
         "run_notebooks",
@@ -333,10 +332,14 @@ def task_s34_clean():
 
 
 def task_jkp():
-    """Pull JKP characteristics and build the firm tables for the same quarter."""
+    """Pull JKP characteristics for the whole sample and build the firm tables."""
     from doit.tools import config_changed
 
-    q = _pipeline_quarter_end()
+    from holdings_pipeline.pull_s12 import sample_dates
+
+    # The whole sample (START_DATE to END_DATE), not only its last quarter:
+    # preprocessing needs the firm characteristics of every quarter.
+    start, end = (str(d.date()) for d in sample_dates())
     raw = [
         DATA_DIR / "raw" / "jkp" / "jkp_raw.parquet",
         DATA_DIR / "raw" / "jkp" / "jkp_full_raw.parquet",
@@ -348,8 +351,8 @@ def task_jkp():
             [
                 sys.executable,
                 "src/holdings_pipeline/pull_jkp.py",
-                f"--JKP_START={q}",
-                f"--JKP_END={q}",
+                f"--JKP_START={start}",
+                f"--JKP_END={end}",
             ]
         ],
         "file_dep": [
@@ -358,7 +361,7 @@ def task_jkp():
             MANUAL_DATA_DIR / "jkp_153_characteristics.csv",
         ],
         "targets": raw,
-        "uptodate": [config_changed({"quarter": q})],
+        "uptodate": [config_changed({"start": start, "end": end})],
         "clean": [],
     }
     yield {
@@ -379,6 +382,46 @@ def task_jkp():
         ],
         "clean": [],
     }
+
+
+def task_preprocess():
+    """Apply the common sample filters to the clean tables, one quarter at a time.
+
+    Reads the clean S12 tables of each quarter and the JKP firm tables, and
+    writes the aligned tables of design/03_preprocessing.md to
+    _data/preprocessed/<table>/YYYYQn.parquet.
+    """
+    from holdings_pipeline.preprocess import TABLES
+    from holdings_pipeline.pull_s12 import sample_dates
+
+    start, end = sample_dates()
+    jkp = [
+        DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp.parquet",
+        DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp_full.parquet",
+    ]
+    # Every quarter of the sample: task_s12_quarter builds the clean S12 tables
+    # of each one, so the quarters do not depend on which files already exist.
+    for period in pd.period_range(start, end, freq="Q"):
+        if period.start_time < start or period.end_time.normalize() > end:
+            continue
+        q = str(period)
+        clean = DATA_DIR / "clean" / "s12" / q
+        inputs = [
+            clean / f"{name}_s12.parquet"
+            for name in ("holdings", "investors", "firm_names")
+        ]
+        yield {
+            "name": q,
+            "doc": f"Apply the common sample filters to {q}",
+            "actions": [
+                [sys.executable, "src/holdings_pipeline/preprocess.py", "--quarter", q]
+            ],
+            "file_dep": inputs + jkp + ["src/holdings_pipeline/preprocess.py"],
+            "targets": [
+                DATA_DIR / "preprocessed" / table / f"{q}.parquet" for table in TABLES
+            ],
+            "clean": [],
+        }
 
 
 def task_holdings_provisional():
@@ -658,12 +701,11 @@ def task_run_pytest():
     return {
         "actions": [run_pytest],
         "targets": [test_output],
+        # Not s34_clean: the S34 pilot is out of the default run, and the S34
+        # tests skip themselves when there are no saved S34 outputs.
         "file_dep": src_py_files
-        + [
-            DATA_DIR / "clean" / "s34" / "filter_log_s34.parquet",
-            DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet",
-        ],
-        "task_dep": ["s34_clean", "jkp:clean"],
+        + [DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet"],
+        "task_dep": ["jkp:clean"],
         "clean": True,
         "verbosity": 2,
     }

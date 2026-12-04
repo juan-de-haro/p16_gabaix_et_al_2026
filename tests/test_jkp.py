@@ -2,7 +2,8 @@
 
 Unit tests use a small synthetic JKP panel that covers the aggregation rules:
 one gvkey with two share classes (Berkshire A/B), several gvkeys in one PERMCO
-(Liberty Media tracking stocks), and the universe filters. Output tests check
+(Liberty Media tracking stocks), and firms that the preprocessed layer will
+drop later (kept here on purpose). Output tests check
 the saved firm tables in DATA_DIR and are skipped when they do not exist yet.
 
     uv run pytest tests/test_jkp.py
@@ -52,12 +53,12 @@ def jkp():
         _row(4, 543, "C1", "small", 20.0, 10.0),
         _row(5, 543, "C1", "micro", 10.0, 10.0),
         _row(6, 543, "C2", "small", 30.0, 15.0),
-        # Only micro/nano: dropped
+        # Only micro/nano: kept here, dropped in preprocessed
         _row(7, 700, "D", "micro", 5.0, 5.0),
         _row(8, 700, "D", "nano", 1.0, 5.0),
-        # Negative book equity: dropped
+        # Negative book equity: kept here, dropped in preprocessed
         _row(9, 800, "E", "large", 50.0, -1.0),
-        # Missing beta: dropped
+        # Missing beta: kept here, dropped in preprocessed
         _row(10, 900, "F", "large", 50.0, 10.0, beta_60m=np.nan),
     ]
     return pd.DataFrame(rows)
@@ -68,11 +69,21 @@ def built(jkp):
     return build_firm_quarterly(jkp)
 
 
-def test_universe(built):
+def test_keeps_every_firm(built):
     fq, _ = built
-    assert set(fq["permco"]) == {7, 540, 543}
+    assert set(fq["permco"]) == {7, 540, 543, 700, 800, 900}
     assert not fq.duplicated(["quarter", "permco"]).any()
-    assert fq["size_grp"].isin(["small", "large", "mega"]).all()
+    size = fq.set_index("permco")["size_grp"]
+    assert size[700] == "micro"  # largest group among its PERMNOs
+    assert size[543] == "small"
+
+
+def test_no_filter_inputs_are_altered(built):
+    fq, _ = built
+    fq = fq.set_index("permco")
+    assert fq.loc[800, "be"] == -1.0
+    assert np.isnan(fq.loc[800, "log_be"]) and np.isnan(fq.loc[800, "log_be_me"])
+    assert np.isnan(fq.loc[900, "beta_60m"])
 
 
 def test_aggregation(built):
@@ -84,22 +95,17 @@ def test_aggregation(built):
     assert fq.loc[543, "me"] == 60.0
     assert fq.loc[540, "beta_60m"] == pytest.approx((300 * 1 + 100 * 3) / 400)
     assert fq.loc[540, "size_grp"] == "mega"
-    # log_be_me is winsorized at 1%/99%, so only the middle firm is unclipped
-    assert fq.loc[543, "log_be_me"] == pytest.approx(np.log(25 / 60))
-    raw = np.log(fq["be"] / fq["me"])
-    assert fq["log_be_me"].between(raw.min(), raw.max()).all()
+    # Not winsorized: log_be_me is exactly log(be / me) for every firm with be > 0
+    pos = fq[fq["be"] > 0]
+    assert np.allclose(pos["log_be_me"], np.log(pos["be"] / pos["me"]))
     assert np.allclose(fq["log_me"], np.log(fq["me"]))
 
 
 def test_filter_log(built):
     _, log = built
     assert list(log.columns) == ["quarter", "step", "n_obs", "n_investors", "n_firms"]
-    n = log.set_index("step")["n_firms"]
-    assert n["5a_aggregate_permco"] == 6
-    assert n["5b_drop_micro_nano"] == 5
-    assert n["5c_drop_nonpositive_be"] == 4
-    assert n["5d_drop_missing_chars"] == 3
-    assert n.is_monotonic_decreasing
+    assert list(log["step"]) == ["5a_aggregate_permco"]
+    assert log["n_firms"].iloc[0] == 6
 
 
 def test_jkp_full(jkp, built):
@@ -118,16 +124,19 @@ def test_jkp_full(jkp, built):
 DATA_DIR = Path(config("DATA_DIR"))
 FQ_PATH = DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp.parquet"
 FULL_PATH = DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp_full.parquet"
-REQ = ["me", "be", "log_be_me", "at_gr1", "gp_at", "ret_12_1", "div_at", "beta_60m"]
 
 
 @pytest.mark.skipif(not FQ_PATH.exists(), reason="No saved firm_quarterly_jkp yet")
 def test_saved_firm_quarterly():
     fq = pd.read_parquet(FQ_PATH)
     assert not fq.duplicated(["quarter", "permco"]).any()
-    assert fq[REQ].notna().all().all()
-    assert (fq["me"] > 0).all() and (fq["be"] > 0).all()
-    assert fq["size_grp"].isin(["small", "large", "mega"]).all()
+    assert (
+        fq["size_grp"].dropna().isin(["nano", "micro", "small", "large", "mega"]).all()
+    )
+    # Unfiltered: micro/nano firms and missing characteristics are still present
+    assert fq["size_grp"].isin(["nano", "micro"]).any()
+    assert fq["beta_60m"].isna().any()
+    assert fq.loc[~(fq["be"] > 0), "log_be"].isna().all()
     assert pd.api.types.is_datetime64_any_dtype(fq["quarter"])
     assert fq["quarter"].dt.is_quarter_end.all()
 
