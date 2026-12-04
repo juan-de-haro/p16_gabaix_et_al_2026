@@ -1,6 +1,6 @@
 # Layer 4: Models and Benchmarks
 
-> **Status:** The provisional relative valuation pilot is implemented. The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`), and so are the text-based embeddings of the firm names (`uv run doit -n 2 -P thread text_embeddings`). The placebo embeddings are implemented (`uv run doit placebo_embeddings`), and so is the managed portfolio benchmark with Figures 12 and 13 (`uv run doit managed_portfolio`), except for RS-L and Word2Vec. The other layer 4 interfaces remain to be designed.
+> **Status:** The relative valuation benchmark is implemented (`uv run doit relative_valuation`). The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`), and so are the text-based embeddings of the firm names (`uv run doit -n 2 -P thread text_embeddings`). The placebo embeddings are implemented (`uv run doit placebo_embeddings`), and so are the return comovement benchmark with Figures 9, 10 and 11 (`uv run doit return_comovement`) and the managed portfolio benchmark with Figures 12 and 13 (`uv run doit managed_portfolio`), except for RS-L and Word2Vec, which the return comovement benchmark scores once their embeddings are saved. The other layer 4 interfaces remain to be designed.
 
 **Goal:** estimate the models and run the benchmarks on the layer 3 preprocessed tables. This layer is analysis, not cleaning. It reads only layer 3 tables (and model outputs); the one exception is `firm_monthly`, read from layer 2 because the comovement benchmark needs every CRSP firm. The preprocessed tables are already the input of every model and benchmark, so there is no separate folder of application inputs (no `_data/app/`). The steps used by only some models or benchmarks run in memory, inside their own script: centered log holdings for the RS-L models, winsorizing firm characteristics, and train/test splits (see [03_preprocessing.md](03_preprocessing.md#what-this-layer-does-not-do)).
 
@@ -186,19 +186,99 @@ Random vectors that carry no information (Section 5.2, Table 1: "random N(0, 1) 
 
 The metadata records `firms_sha256` (hash of the sorted permcos) and `n_firms` as input, and `n_dimensions`, `distribution`, `root_seed`, `spawn_key` and `bit_generator` as parameters. With the same firms and the numpy version of `uv.lock`, two runs write the same file.
 
-### Relation to the relative valuation pilot
+### Relation to the relative valuation benchmark
 
-`src/valuation/relative_valuation.py` still draws its own four-dimensional placebo (`placebo_4`) inside the pilot, also with seed 32800 but not from this stream. When the benchmarks read `_data/embeddings/`, they should use this placebo instead, so every benchmark scores the same draws.
+The relative valuation benchmark reads this placebo, at the same number of dimensions as the RS models it compares. `evaluate()` in `src/benchmarks/relative_valuation/relative_valuation.py` draws its own placebo (seed 32800, but not from this stream) only when it is called without one.
 
 ## Benchmark inputs
 
-Each benchmark keeps its data in `_data/benchmarks/{benchmark}/`: the split, the cases it scores, and the results (scores of each model). Its figure goes in `_output/figures/` (Figures 5–7 for relative valuation, 9 for return comovement, 12–13 for the managed portfolio benchmark). The relative valuation pilot still writes to `_output/relative_valuation/{quarter}/`; it should move to `_data/benchmarks/relative_valuation/`.
+Each benchmark keeps its data in `_data/benchmarks/{benchmark}/`: the split, the cases it scores, and the results (scores of each model). Its figure goes in `_output/figures/` (Figures 5–7 for relative valuation, 9–11 for return comovement, 12–13 for the managed portfolio benchmark). Relative valuation writes one file per quarter in `_data/benchmarks/relative_valuation/{split,predictions,results,metadata}/` and the mean over quarters in `summary/`; Figures 5 and 6 are drawn from `summary/results.parquet`.
 
 | Benchmark | Built from | Input |
 |---|---|---|
-| Relative valuation (RV) | `firm_quarterly`, optional `asset_embeddings`, shared firm split | See the Q4 team handoff below |
-| Return comovement (RC) | `firm_monthly`, `asset_embeddings`, `splits` | TBD |
+| Relative valuation (RV) | `firm_quarterly`, `asset_embeddings`, shared firm split | See the [2022 handoff](relative_valuation_2022_handoff.md) |
+| Return comovement (RC) | `firm_monthly` (layer 2), `firm_quarterly` and the saved `asset_embeddings` of quarter t − 1 | See [Return comovement benchmark](#return-comovement-benchmark) |
 | Managed portfolio (MP) | `holdings`, `firm_quarterly`, placebo `asset_embeddings`; re-estimates the RS embeddings on its training investors | See [Managed portfolio benchmark](#managed-portfolio-benchmark) |
+
+## Return comovement benchmark
+
+Do firms that are close in embedding space move together? The return comovement (RC) benchmark of Section 4.2 (eqs. 16–17) explains the cross section of monthly returns in quarter t by the asset embeddings of quarter t − 1. Figure 9 reports it over 2005Q1–2022Q4 (Section 7.2), Figure 10 with the characteristics added, Figure 11 at high dimensions.
+
+- **Scripts:** `src/holdings_pipeline/clean_firm_monthly.py` (layer 2: `firm_monthly`), `src/benchmarks/return_comovement.py`; figures `src/benchmarks/plot_figure9.py`, `plot_figure10.py` and `plot_figure11.py`
+- **Run:** `uv run doit firm_monthly return_comovement figures:figure09_return_comovement figures:figure10_return_comovement_emb_plus_chars figures:figure11_return_comovement_high_dim`. One subtask per return quarter (`return_comovement:2022Q4`, about 5 seconds each) and `return_comovement:summary`, which pools them. By hand: `uv run python src/benchmarks/return_comovement.py --quarter 2022Q4`, then `--summary`, then the plot scripts.
+- **Tests:** `uv run pytest tests/test_firm_monthly.py tests/test_return_comovement.py tests/test_plot_figure9_11.py`
+- **Quarters:** every return quarter t with t − 1 and t in the sample (2022Q2–2022Q4 for the 2022 sample: 9 months). The summary has two windows: `paper`, the return quarters of the paper's sample, `PAPER_SAMPLE_QUARTERS` in `settings.py` (t − 1 and t in 2005Q1–2022Q4), which Figure 9 draws; and `sample`, every quarter scored. They are equal while the sample is inside 2005–2022.
+- **Reads:** `_data/clean/crsp/firm_monthly.parquet` (the months of t), `_data/preprocessed/firm_quarterly/` (t − 1: the universe and the characteristics), and the saved asset embeddings of t − 1 in `_data/embeddings/`: `placebo`, the four RS variants, and, when they exist, `rs_l_k{K}` and `word2vec_k{K}` (one estimate per K)
+- **Scope:** Placebo, Beta, Chars, RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min, at K = 6 and 10; RS-L-Min also at 4, 8, 16, 32, 64, 128 (Figure 11); every large model plus the six characteristics (Figure 10). RS-L and Word2Vec are left out (with a warning) until their embeddings are saved. OS-BERT (Figure 11) is not replicated.
+
+### `firm_monthly`
+
+One row per month × firm (`permco`): `ret`, `me` (millions of USD), `n_securities`, `n_return_securities`. Built from the raw CRSP v2 monthly files of the sample years (`task_crsp`). Securities: the common stocks of `clean_s12.py` (`common_stock_mask`), the ones the holdings are linked to. A firm's return is the mean of its securities' `mthret`, weighted by their market cap at the end of the previous month (the current month's for a security's first month or after a gap). CRSP v2 `mthret` already includes the delisting return. Its `me` equals JKP's `me` for every firm of the 2022Q4 universe.
+
+### Steps
+
+1. **Universe:** the firms of the preprocessed tables of t − 1. Their returns in each month of t come from `firm_monthly`; a firm without a return in a month (it delisted, or left the exchanges) drops out of that month only. 2022: 2,064–2,080 firms, of which 2,048–2,078 have a return in a given month.
+2. **Split** the firms once, for every model: `train_test_split` of the sorted `permco`, 20% test, seed 32800. 2022Q4: 1,664 training and 416 test firms.
+3. **Asset embeddings x_a** of t − 1: the saved embeddings (first K columns for the nested PCA models and the placebo), `beta_60m` for Beta, the six characteristics of Table 1 for Chars (`beta_60m`, `log_me`, −`log_be_me`, `at_gr1`, `gp_at`, `ret_12_1`; the last four winsorized at 1/99%). Every column is standardized across the universe.
+4. **Eq. (16)**, month by month: a ridge regression of `ret` on [1, x_a] over the training firms, intercept δ_m not penalized.
+5. **Ridge penalty:** one per model, K and quarter ("In each quarter, we … estimate the ridge penalty by ten-fold cross validation within the training sample"): the value of `logspace(-2, 6, 17)` with the highest cross-validated R², the mean over the quarter's months of eq. (17) on the out-of-fold residuals. Folds are of training firms (seeded by quarter), the same in the three months.
+6. **Eq. (17):** R²_m = 1 − Var(r − β̂'x − δ̂) / Var(r) over the test firms with a return in month m. RC averages R²_m over the months (eq. 17 averages over all M months of the sample).
+7. **Standard errors:** 1,000 bootstrap resamples of the test firms per quarter, the same draws for every model, so the SE of a difference between two models is that of the paired differences (`summary/differences`). The summary also gives `rc_se_months`, the SD of the monthly R² over √M.
+
+### Choices where the paper is silent
+
+- **No leakage from the embeddings.** The saved embeddings are estimated on every firm, the test firms included. They use holdings of t − 1 only, never returns, so they carry no information about the test returns. The run checks that test and training firms are disjoint, and the tests check that changing the test returns moves neither the penalty nor the training fit.
+- **One penalty per quarter**, shared by the three months, as the paper's "in each quarter". Choosing it by the mean cross-validated R², rather than the pooled squared error, weights the months as eq. (17) does.
+- **Var, not sums of squares.** Eq. (17) divides variances, so an error in δ_m does not count. `rc_sse` (1 − Σe² / Σ(r − r̄)²) is in the results as a diagnostic. Under Var, a fully shrunk placebo scores exactly 0; the paper's −0.004 is closer to our `rc_sse` for the placebo (−0.002), which may be how the authors computed it.
+- **Returns are not winsorized**, and firms are weighted equally, as eq. (17) states.
+- **The paper's window:** its embeddings start in 2005Q1 (Appendix D.1.3), so its first return quarter is 2005Q2. We read "2005.Q1 to 2022.Q4" as t − 1 and t both inside it.
+
+### Outputs
+
+In `_data/benchmarks/return_comovement/`, one file per return quarter t:
+
+| Table | One row per | Columns |
+|---|---|---|
+| `split` | firm | `quarter`, `embedding_quarter`, `permco`, `split` (`train`, `test`) |
+| `alpha_cv` | model × spec × K × alpha | `cv_r2`, the cross-validated eq. (17) |
+| `monthly` | model × spec × K × month | `r2` (eq. 17), `r2_sse`, `alpha`, `intercept`, firm counts |
+| `predictions` | model × spec × K × test firm-month | `ret`, `fitted` |
+| `bootstrap` | model × spec × K × month × draw | `r2` of the resample |
+| `results` | model × spec × K | `rc`, `rc_se`, `alpha`, `size` (`base`, `large`, `high_dim`, `plus_chars`), `spec` (`embeddings`, `plus_chars`), the diagnostics `rc_sse`, `rc_ols`, and `sample_sha256` |
+| `metadata` (json) | run | input hashes, parameters, checks, git state, versions, output hashes |
+
+and in `summary/`: `results` (model × spec × K × window: `rc`, `rc_se`, `rc_se_months`, `n_months`, the window's quarters), `differences` (pairs: `rc_diff`, `rc_diff_se`, `z`) and `metadata.json`. A result not scored in every quarter of a window is left out of it, with a warning, so every row averages the same months. `summary/results` is declared in `chartbook.toml` (`return_comovement_results`).
+
+The run raises after saving if the placebo's RC exceeds 0.01 (it warns above 0.005), and before scoring if a month has fewer than 20 training or test firms with a return. It warns for a model left out and for a penalty on the edge of its grid (except the placebo's, expected at the top).
+
+Figure: `_output/figures/figure09_return_comovement/`, `.png`, `.pdf` and `.csv` (with the paper's values, measured from the pixels of its figure: 0.01 = 71 pixels, within about 0.0005). Placebo, Beta and Chars are single bars in a third colour, as in the paper (Placebo at 6 dimensions). The whiskers are 95% bootstrap intervals of each RC; for a comparison, use the paired SEs of `summary/differences`.
+
+Figure 10: `_output/figures/figure10_return_comovement_emb_plus_chars/`. For each large model, its RC alone (the large bar of Figure 9) and with the six characteristics in the same regression (`spec` = `plus_chars`). Placebo (at 10 dimensions), Beta and Chars are single bars, as in the paper. The placebo plus the characteristics is in the CSV but not drawn, also as in the paper.
+
+Figure 11: `_output/figures/figure11_return_comovement_high_dim/`. RS-L-Min at K = 4 to 128 with its 95% band, and Chars as a dotted line. OS-BERT, the paper's second line, is not replicated; the paper's RS-L-Min and OS-BERT lines are drawn thin for reference.
+
+The paper's values of both figures are measured from the pixels of the rendered figures (Figure 10: 0.01 = 63 pixels; Figure 11: the markers, 0.01 = 75 pixels; within about 0.001), and Figure 10's embeddings-only bars agree with Figure 9's large bars.
+
+### Check against the paper (2022Q2–2022Q4)
+
+| Model | Ours, base / large | Paper, base / large (2005–2022, approx.) |
+|---|---|---|
+| Placebo | −0.000 / 0.000 | −0.004 |
+| Beta | 0.032 | 0.020 |
+| Chars | 0.079 | 0.053 |
+| RS-Binary | 0.032 / 0.055 | 0.017 / 0.030 |
+| RS-Ranks | 0.023 / 0.050 | 0.015 / 0.029 |
+| RS-L-0 | 0.020 / 0.033 | 0.010 / 0.018 |
+| RS-L-Min | 0.038 / 0.056 | 0.020 / 0.035 |
+
+Bootstrap SEs: 0.004–0.007 for the RS models, 0.011 for Chars; the paired SE of a difference between two RS models is 0.002–0.005 at the same K (up to 0.006 between a base and a large model). Across the 9 months the R² varies much more (`rc_se_months` 0.007–0.019): with three quarters, these are point estimates of a noisy average.
+
+The levels are 1.5–2 times the paper's, plausibly because 2022, a year of large factor moves, has more cross-sectional comovement than the 2005–2022 average. The orderings are the paper's:
+
+- **Placebo** is 0 and **Beta** is about 0.03; **Chars** is above every base and large RS model (by 0.022 over RS-L-Min large, paired SE 0.011).
+- **Base and large RS order:** RS-L-Min > RS-Binary > RS-Ranks > RS-L-0 in both, as in the paper; RS-L-Min is the best large model (by 0.002 over RS-Binary, SE 0.004, so not distinguishable here).
+- **Embeddings plus characteristics (Figure 10):** every RS model plus Chars beats Chars alone (RS-L-Min + Chars by 0.024, SE 0.004), and the placebo plus Chars does not (−0.004, SE 0.003). Ours, the combined models score 0.090–0.103 against Chars' 0.079; the paper's, 0.056–0.063 against 0.053.
+- **High dimensions (Figure 11):** RS-L-Min rises from 0.028 (K = 4) to 0.116 (K = 64) and 0.118 (K = 128), above Chars from K = 32 (K = 16: 0.075 against 0.079; the gap is significant from K = 64, +0.037, SE 0.011) (paper: 0.015 to a peak of 0.072 at K = 64, 0.065 at 128).
 
 ## Managed portfolio benchmark
 
@@ -308,8 +388,9 @@ Until a module exists, its model has no rows in `results`, the run warns, and Fi
 
 Then the two implementations will be consolidated into this one. Saved embeddings in `_data/embeddings/` must not be used for these models: they are estimated on every fund, the test funds and their masked positions included, so the score would be biased upward.
 
-## Initial relative valuation pilot
+## Initial relative valuation pilot (removed)
 
-The method, run steps, input/output contract, embedding interface, Q4 results,
-and unresolved S12/S34 overlap are consolidated in the
-[Q4 team handoff](q4_firm_matching_valuation_handoff.md).
+The first, single-quarter pilot (2022Q4, provisional S12/S34 sample) was
+removed; `uv run doit relative_valuation` replaces it. Its method, input/output
+contract, embedding interface, Q4 results, and the unresolved S12/S34 overlap
+are in the [Q4 team handoff](q4_firm_matching_valuation_handoff.md).

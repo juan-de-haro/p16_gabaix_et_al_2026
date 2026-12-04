@@ -2,6 +2,13 @@
 
 **Status:** Pilot, pending team review and final sample construction.
 
+> **Superseded.** The relative valuation pilot this handoff describes was
+> removed. Its scoring code is now
+> `src/benchmarks/relative_valuation/relative_valuation.py`, run on every sample
+> quarter by `uv run doit relative_valuation`; see the
+> [2022 handoff](relative_valuation_2022_handoff.md). The commands and paths
+> below are as they were when this handoff was written.
+
 **Scope:** S12/S34 identifier matching, the firm-quarter characteristic table,
 and the initial relative valuation benchmark.
 
