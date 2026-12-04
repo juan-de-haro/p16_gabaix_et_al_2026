@@ -194,6 +194,14 @@ def _reject_override(var_name, cli_vars):
 # config() variable, so neither .env nor the command line can change it.
 PAPER_CROSS_SECTION_QUARTER = "2022Q4"
 
+# The paper's quarterly sample period, 2005Q1 to 2022Q4: the period of every
+# result the paper averages over quarters, such as the return comovement
+# benchmark of Figures 9-11 ("The quarterly sample period is 2005.Q1 to
+# 2022.Q4"). Those figures average over the quarters of this period that are in
+# the sample, so they stay comparable with the paper when START_DATE and
+# END_DATE move. A plain constant, like PAPER_CROSS_SECTION_QUARTER.
+PAPER_SAMPLE_QUARTERS = ("2005Q1", "2022Q4")
+
 # The figures and tables of the paper that we replicate. Each one has its own
 # folder, OUTPUT_DIR/figures/<name>/ or OUTPUT_DIR/tables/<name>/, created by
 # create_directories() (`doit config`). The script of each one writes its files

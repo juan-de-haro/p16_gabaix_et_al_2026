@@ -1,6 +1,6 @@
 # Layer 4: Models and Benchmarks
 
-> **Status:** The provisional relative valuation pilot is implemented. The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`), and so are the text-based embeddings of the firm names (`uv run doit -n 2 -P thread text_embeddings`). The placebo embeddings are implemented (`uv run doit placebo_embeddings`), and so is the managed portfolio benchmark with Figures 12 and 13 (`uv run doit managed_portfolio`), except for RS-L and Word2Vec. The other layer 4 interfaces remain to be designed.
+> **Status:** The relative valuation benchmark is implemented (`uv run doit relative_valuation`). The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`), and so are the text-based embeddings of the firm names (`uv run doit -n 2 -P thread text_embeddings`). The placebo embeddings are implemented (`uv run doit placebo_embeddings`), and so is the managed portfolio benchmark with Figures 12 and 13 (`uv run doit managed_portfolio`), except for RS-L and Word2Vec. The other layer 4 interfaces remain to be designed.
 
 **Goal:** estimate the models and run the benchmarks on the layer 3 preprocessed tables. This layer is analysis, not cleaning. It reads only layer 3 tables (and model outputs); the one exception is `firm_monthly`, read from layer 2 because the comovement benchmark needs every CRSP firm. The preprocessed tables are already the input of every model and benchmark, so there is no separate folder of application inputs (no `_data/app/`). The steps used by only some models or benchmarks run in memory, inside their own script: centered log holdings for the RS-L models, winsorizing firm characteristics, and train/test splits (see [03_preprocessing.md](03_preprocessing.md#what-this-layer-does-not-do)).
 
@@ -186,17 +186,17 @@ Random vectors that carry no information (Section 5.2, Table 1: "random N(0, 1) 
 
 The metadata records `firms_sha256` (hash of the sorted permcos) and `n_firms` as input, and `n_dimensions`, `distribution`, `root_seed`, `spawn_key` and `bit_generator` as parameters. With the same firms and the numpy version of `uv.lock`, two runs write the same file.
 
-### Relation to the relative valuation pilot
+### Relation to the relative valuation benchmark
 
-`src/valuation/relative_valuation.py` still draws its own four-dimensional placebo (`placebo_4`) inside the pilot, also with seed 32800 but not from this stream. When the benchmarks read `_data/embeddings/`, they should use this placebo instead, so every benchmark scores the same draws.
+The relative valuation benchmark reads this placebo, at the same number of dimensions as the RS models it compares. `evaluate()` in `src/benchmarks/relative_valuation/relative_valuation.py` draws its own placebo (seed 32800, but not from this stream) only when it is called without one.
 
 ## Benchmark inputs
 
-Each benchmark keeps its data in `_data/benchmarks/{benchmark}/`: the split, the cases it scores, and the results (scores of each model). Its figure goes in `_output/figures/` (Figures 5–7 for relative valuation, 9 for return comovement, 12–13 for the managed portfolio benchmark). The relative valuation pilot still writes to `_output/relative_valuation/{quarter}/`; it should move to `_data/benchmarks/relative_valuation/`.
+Each benchmark keeps its data in `_data/benchmarks/{benchmark}/`: the split, the cases it scores, and the results (scores of each model). Its figure goes in `_output/figures/` (Figures 5–7 for relative valuation, 9 for return comovement, 12–13 for the managed portfolio benchmark). Relative valuation writes one file per quarter in `_data/benchmarks/relative_valuation/{split,predictions,results,metadata}/` and the mean over quarters in `summary/`; Figures 5 and 6 are drawn from `summary/results.parquet`.
 
 | Benchmark | Built from | Input |
 |---|---|---|
-| Relative valuation (RV) | `firm_quarterly`, optional `asset_embeddings`, shared firm split | See the Q4 team handoff below |
+| Relative valuation (RV) | `firm_quarterly`, `asset_embeddings`, shared firm split | See the [2022 handoff](relative_valuation_2022_handoff.md) |
 | Return comovement (RC) | `firm_monthly`, `asset_embeddings`, `splits` | TBD |
 | Managed portfolio (MP) | `holdings`, `firm_quarterly`, placebo `asset_embeddings`; re-estimates the RS embeddings on its training investors | See [Managed portfolio benchmark](#managed-portfolio-benchmark) |
 
@@ -308,8 +308,9 @@ Until a module exists, its model has no rows in `results`, the run warns, and Fi
 
 Then the two implementations will be consolidated into this one. Saved embeddings in `_data/embeddings/` must not be used for these models: they are estimated on every fund, the test funds and their masked positions included, so the score would be biased upward.
 
-## Initial relative valuation pilot
+## Initial relative valuation pilot (removed)
 
-The method, run steps, input/output contract, embedding interface, Q4 results,
-and unresolved S12/S34 overlap are consolidated in the
-[Q4 team handoff](q4_firm_matching_valuation_handoff.md).
+The first, single-quarter pilot (2022Q4, provisional S12/S34 sample) was
+removed; `uv run doit relative_valuation` replaces it. Its method, input/output
+contract, embedding interface, Q4 results, and the unresolved S12/S34 overlap
+are in the [Q4 team handoff](q4_firm_matching_valuation_handoff.md).
