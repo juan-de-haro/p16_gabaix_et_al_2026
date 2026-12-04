@@ -37,6 +37,7 @@ DOIT_CONFIG = {
         "rs_embeddings",
         "placebo_embeddings",
         "relative_valuation",
+        "managed_portfolio",
         "figures",
         "text_embeddings",
         "tables",
@@ -565,6 +566,21 @@ def task_figures():
         if module is not plot_figure5:
             # Figure 6 imports the style and loader of Figure 5.
             file_dep.append("src/benchmarks/plot_figure5.py")
+    # Figures 12 and 13: the managed portfolio benchmark, from the results
+    # table of task_managed_portfolio (PAPER_CROSS_SECTION_QUARTER only).
+    from benchmarks import plot_figure12, plot_figure13
+    from benchmarks.managed_portfolio import output_path
+
+    results = output_path("results", q)
+    for module, doc in (
+        (plot_figure12, "Figure 12: managed portfolio benchmark, base and large"),
+        (plot_figure13, "Figure 13: managed portfolio benchmark, high dimensions"),
+    ):
+        script = f"src/benchmarks/{module.__name__.split('.')[-1]}.py"
+        file_dep = [results, script]
+        if module is plot_figure13:
+            # Figure 13 imports the style and loader of Figure 12.
+            file_dep.append("src/benchmarks/plot_figure12.py")
         yield {
             "name": module.OUT_NAME,
             "doc": doc,
@@ -630,6 +646,64 @@ def task_text_embeddings():
             task["actions"] = [lambda problem=problem: TaskFailed(problem)]
             task["file_dep"] = []
         yield task
+
+
+def task_managed_portfolio():
+    """Run the managed portfolio benchmark (Figures 12 and 13), 2022Q4.
+
+    Only PAPER_CROSS_SECTION_QUARTER (settings.py): the paper reports the
+    benchmark for 2022Q4 only. Reads the preprocessed holdings and firm
+    characteristics and the placebo embeddings; re-estimates the RS embeddings
+    on the training investors itself. Writes
+    _data/benchmarks/managed_portfolio/<table>/YYYYQn.* (see
+    src/benchmarks/managed_portfolio.py). Fails with a clear message if the
+    quarter is not in the sample period.
+    """
+    from doit.exceptions import TaskFailed
+
+    from benchmarks.managed_portfolio import (
+        METADATA,
+        OUT_DIR,
+        RS_VARIANTS,
+        TABLES,
+        audit_path,
+        input_paths,
+        output_path,
+    )
+    from holdings_pipeline.pull_s12 import sample_dates
+    from settings import PAPER_CROSS_SECTION_QUARTER
+
+    script = "src/benchmarks/managed_portfolio.py"
+    quarter = PAPER_CROSS_SECTION_QUARTER
+    inputs = input_paths(quarter, DATA_DIR)
+    # Its functions are imported: build_matrix and pca_embeddings estimate the
+    # RS embeddings. RS-L joins once its module is on this branch.
+    code = [script, "src/embeddings/make_rs_embeddings.py"]
+    rs_l = Path("src/embeddings/make_rs_l_embeddings.py")
+    if rs_l.exists():
+        code.append(rs_l)
+    start, end = sample_dates()
+    period = pd.Period(quarter, freq="Q")
+    task = {
+        "name": quarter,
+        "doc": f"Managed portfolio benchmark for {quarter}",
+        "actions": [[sys.executable, script, "--quarter", quarter]],
+        "file_dep": list(inputs.values()) + code,
+        "targets": [output_path(table, quarter) for table in TABLES]
+        + [audit_path(model, quarter) for model in RS_VARIANTS]
+        + [OUT_DIR / METADATA / f"{quarter}.json"],
+        "clean": [],
+    }
+    if period.start_time < start or period.end_time.normalize() > end:
+        problem = (
+            f"PAPER_CROSS_SECTION_QUARTER = {quarter} is not in the sample period "
+            f"({start:%Y-%m-%d} to {end:%Y-%m-%d}). Extend START_DATE and END_DATE "
+            "in settings.py so that the sample includes it."
+        )
+        # Fail when run, not when dodo.py loads, so other tasks still work.
+        task["actions"] = [lambda problem=problem: TaskFailed(problem)]
+        task["file_dep"] = []
+    yield task
 
 
 def task_tables():

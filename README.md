@@ -151,6 +151,22 @@ and `summary/`, and `uv run doit figures` draws Figures 5 and 6 in
 `_output/figures/`. The [2022 handoff](design/relative_valuation_2022_handoff.md)
 describes the inputs, outputs and limits.
 
+### Managed portfolio benchmark (Figures 12 and 13)
+
+`uv run doit managed_portfolio figures:figure12_managed_portfolio
+figures:figure13_managed_portfolio_high_dim` hides the second largest position
+of 1,067 held-out funds in 2022Q4 and scores how well each model predicts it:
+placebo, market beta, six characteristics, and the four PCA recommender systems
+re-estimated on the training funds (RS-L-Min also at 4 to 128 dimensions for
+Figure 13). It needs the preprocessed 2022Q4 tables and the placebo embeddings,
+and takes about a minute. Results, with the paired standard error of every difference between two models,
+are in `_data/benchmarks/managed_portfolio/`
+and the figures in `_output/figures/figure12_managed_portfolio/` and
+`_output/figures/figure13_managed_portfolio_high_dim/`. RS-L, Word2Vec and
+PS-BERT are not replicated yet. The [layer 4 notes](design/04_models_and_benchmarks.md#managed-portfolio-benchmark)
+describe the method, the choices where the paper is silent, and the comparison
+with the paper.
+
 ## Setup
 
 This project uses [uv](https://docs.astral.sh/uv/) for dependency management.
