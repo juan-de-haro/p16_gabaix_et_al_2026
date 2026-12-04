@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from valuation.relative_valuation import evaluate, prepare_inputs
+from benchmarks.relative_valuation.relative_valuation import evaluate, prepare_inputs
 
 
 def sample_firms(n=60):

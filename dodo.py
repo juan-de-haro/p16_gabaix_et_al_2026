@@ -36,14 +36,16 @@ DOIT_CONFIG = {
         "preprocess",
         "rs_embeddings",
         "placebo_embeddings",
+        "relative_valuation",
         "firm_monthly",
         "return_comovement",
+        "managed_portfolio",
         "figures",
         "text_embeddings",
         "tables",
         # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
-        # firm_characteristics, relative_valuation) is left out while the team
-        # works with S12 only. Run it by name.
+        # firm_characteristics) is left out while the team works with S12
+        # only. Run it by name.
         "summary_stats",
         "example_plot",
         "run_notebooks",
@@ -649,11 +651,40 @@ def task_figures():
         "clean": True,
     }
 
+    # Figures 5 and 6: the relative valuation benchmark, from the summary table
+    # of task_relative_valuation (the quarters of the paper's sample period
+    # that are in the sample).
+    from benchmarks import plot_figure5, plot_figure6
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        summary_path as rv_summary_path,
+    )
+
+    for module, doc in (
+        (plot_figure5, "Figure 5: relative valuation benchmark, base and large"),
+        (plot_figure6, "Figure 6: relative valuation, embeddings plus chars"),
+    ):
+        script = f"src/benchmarks/{module.__name__.split('.')[-1]}.py"
+        file_dep = [rv_summary_path("results"), script]
+        if module is not plot_figure5:
+            # Figure 6 imports the style and loader of Figure 5.
+            file_dep.append("src/benchmarks/plot_figure5.py")
+        yield {
+            "name": module.OUT_NAME,
+            "doc": doc,
+            "actions": [[sys.executable, script]],
+            "file_dep": file_dep,
+            "targets": [
+                module.FIGURE_DIR / f"{module.OUT_NAME}.{ext}"
+                for ext in ("png", "pdf", "csv")
+            ],
+            "clean": True,
+        }
+
     # Figures 9-11: the return comovement benchmark, from the summary table of
     # task_return_comovement (the return quarters of the paper's sample period
     # that are in the sample).
     from benchmarks import plot_figure9, plot_figure10, plot_figure11
-    from benchmarks.return_comovement import summary_path
+    from benchmarks.return_comovement import summary_path as rc_summary_path
 
     for module, doc in (
         (plot_figure9, "Figure 9: return comovement benchmark, base and large"),
@@ -661,10 +692,37 @@ def task_figures():
         (plot_figure11, "Figure 11: return comovement, high dimensions"),
     ):
         script = f"src/benchmarks/{module.__name__.split('.')[-1]}.py"
-        file_dep = [summary_path("results"), script]
+        file_dep = [rc_summary_path("results"), script]
         if module is not plot_figure9:
             # Figures 10 and 11 import the style and loader of Figure 9.
             file_dep.append("src/benchmarks/plot_figure9.py")
+        yield {
+            "name": module.OUT_NAME,
+            "doc": doc,
+            "actions": [[sys.executable, script]],
+            "file_dep": file_dep,
+            "targets": [
+                module.FIGURE_DIR / f"{module.OUT_NAME}.{ext}"
+                for ext in ("png", "pdf", "csv")
+            ],
+            "clean": True,
+        }
+
+    # Figures 12 and 13: the managed portfolio benchmark, from the results
+    # table of task_managed_portfolio (PAPER_CROSS_SECTION_QUARTER only).
+    from benchmarks import plot_figure12, plot_figure13
+    from benchmarks.managed_portfolio import output_path
+
+    results = output_path("results", q)
+    for module, doc in (
+        (plot_figure12, "Figure 12: managed portfolio benchmark, base and large"),
+        (plot_figure13, "Figure 13: managed portfolio benchmark, high dimensions"),
+    ):
+        script = f"src/benchmarks/{module.__name__.split('.')[-1]}.py"
+        file_dep = [results, script]
+        if module is plot_figure13:
+            # Figure 13 imports the style and loader of Figure 12.
+            file_dep.append("src/benchmarks/plot_figure12.py")
         yield {
             "name": module.OUT_NAME,
             "doc": doc,
@@ -730,6 +788,64 @@ def task_text_embeddings():
             task["actions"] = [lambda problem=problem: TaskFailed(problem)]
             task["file_dep"] = []
         yield task
+
+
+def task_managed_portfolio():
+    """Run the managed portfolio benchmark (Figures 12 and 13), 2022Q4.
+
+    Only PAPER_CROSS_SECTION_QUARTER (settings.py): the paper reports the
+    benchmark for 2022Q4 only. Reads the preprocessed holdings and firm
+    characteristics and the placebo embeddings; re-estimates the RS embeddings
+    on the training investors itself. Writes
+    _data/benchmarks/managed_portfolio/<table>/YYYYQn.* (see
+    src/benchmarks/managed_portfolio.py). Fails with a clear message if the
+    quarter is not in the sample period.
+    """
+    from doit.exceptions import TaskFailed
+
+    from benchmarks.managed_portfolio import (
+        METADATA,
+        OUT_DIR,
+        RS_VARIANTS,
+        TABLES,
+        audit_path,
+        input_paths,
+        output_path,
+    )
+    from holdings_pipeline.pull_s12 import sample_dates
+    from settings import PAPER_CROSS_SECTION_QUARTER
+
+    script = "src/benchmarks/managed_portfolio.py"
+    quarter = PAPER_CROSS_SECTION_QUARTER
+    inputs = input_paths(quarter, DATA_DIR)
+    # Its functions are imported: build_matrix and pca_embeddings estimate the
+    # RS embeddings. RS-L joins once its module is on this branch.
+    code = [script, "src/embeddings/make_rs_embeddings.py"]
+    rs_l = Path("src/embeddings/make_rs_l_embeddings.py")
+    if rs_l.exists():
+        code.append(rs_l)
+    start, end = sample_dates()
+    period = pd.Period(quarter, freq="Q")
+    task = {
+        "name": quarter,
+        "doc": f"Managed portfolio benchmark for {quarter}",
+        "actions": [[sys.executable, script, "--quarter", quarter]],
+        "file_dep": list(inputs.values()) + code,
+        "targets": [output_path(table, quarter) for table in TABLES]
+        + [audit_path(model, quarter) for model in RS_VARIANTS]
+        + [OUT_DIR / METADATA / f"{quarter}.json"],
+        "clean": [],
+    }
+    if period.start_time < start or period.end_time.normalize() > end:
+        problem = (
+            f"PAPER_CROSS_SECTION_QUARTER = {quarter} is not in the sample period "
+            f"({start:%Y-%m-%d} to {end:%Y-%m-%d}). Extend START_DATE and END_DATE "
+            "in settings.py so that the sample includes it."
+        )
+        # Fail when run, not when dodo.py loads, so other tasks still work.
+        task["actions"] = [lambda problem=problem: TaskFailed(problem)]
+        task["file_dep"] = []
+    yield task
 
 
 def task_tables():
@@ -832,35 +948,68 @@ def task_firm_characteristics():
 
 
 def task_relative_valuation():
-    """Run provisional single-quarter relative valuation reference models."""
-    from doit.tools import config_changed
+    """Run the relative valuation benchmark (Figures 5 and 6), one quarter each.
 
-    quarter = str(pd.Period(_pipeline_quarter_end(), freq="Q"))
-    report = OUTPUT_DIR / "relative_valuation" / quarter
-    return {
-        "actions": [
-            [
-                sys.executable,
-                "src/valuation/relative_valuation.py",
-                "--quarter",
-                quarter,
-            ]
-        ],
-        "file_dep": [
-            DATA_DIR
-            / "clean"
-            / "firm_characteristics"
-            / quarter
-            / "firm_quarterly_provisional.parquet",
-            "src/valuation/relative_valuation.py",
-        ],
-        "task_dep": ["firm_characteristics"],
-        "targets": [
-            report / "model_metrics.csv",
-            report / "firm_predictions.parquet",
-            report / "run_metadata.json",
-        ],
-        "uptodate": [config_changed({"quarter": quarter, "seed": 32800})],
+    Subtask relative_valuation:<q> explains the valuation residual of quarter q
+    (firm_quarterly) by the asset embeddings of q, for every quarter of the
+    sample; relative_valuation:summary pools them. Writes
+    _data/benchmarks/relative_valuation/<table>/<q>.* and summary/* (see
+    src/benchmarks/relative_valuation/run_relative_valuation.py).
+    """
+    from doit.exceptions import TaskFailed
+
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        METADATA,
+        OUT_DIR,
+        SUMMARY_TABLES,
+        TABLES,
+        input_paths,
+        output_path,
+        sample_quarters,
+        summary_path,
+    )
+
+    folder = "src/benchmarks/relative_valuation"
+    script = f"{folder}/run_relative_valuation.py"
+    # The scoring modules it runs, and make_rs_embeddings.py, whose
+    # file_sha256 and git_state it imports.
+    code = [
+        script,
+        f"{folder}/compare_embeddings.py",
+        f"{folder}/relative_valuation.py",
+        "src/embeddings/make_rs_embeddings.py",
+    ]
+    quarters = sample_quarters()
+    for q in quarters:
+        inputs = input_paths(q, DATA_DIR)
+        yield {
+            "name": q,
+            "doc": f"Relative valuation benchmark, {q}",
+            "actions": [[sys.executable, script, "--quarter", q]],
+            "file_dep": [inputs["firm_quarterly"], inputs["holdings"]]
+            + list(inputs["embeddings"].values())
+            + list(inputs["embedding_metadata"].values())
+            + code,
+            "targets": [output_path(table, q) for table in TABLES]
+            + [OUT_DIR / METADATA / f"{q}.json"],
+            "clean": [],
+        }
+    if quarters:
+        summary = [[sys.executable, script, "--summary", "--quarters", *quarters]]
+    else:
+        # Fail when run, not when dodo.py loads, so other tasks still work.
+        problem = (
+            "The sample has no quarter: the relative valuation benchmark needs "
+            "a whole quarter inside START_DATE to END_DATE in settings.py."
+        )
+        summary = [lambda problem=problem: TaskFailed(problem)]
+    yield {
+        "name": "summary",
+        "doc": "Relative valuation benchmark, pooled over the quarters (Figure 5)",
+        "actions": summary,
+        "file_dep": [output_path("results", q) for q in quarters] + [script],
+        "targets": [summary_path(table) for table in SUMMARY_TABLES]
+        + [OUT_DIR / "summary" / "metadata.json"],
         "clean": [],
     }
 
