@@ -21,7 +21,9 @@ intercept, and reports the pooled R^2:
     Panel D  the OpenAI vectors
 
 The text embeddings exist only for PAPER_CROSS_SECTION_QUARTER (2022Q4), so the
-figure is that one cross section.
+figure is that one cross section, as in the paper. The dashed lines are the
+paper's values, read from the vertices of its lines in the PDF (the paper
+evaluates K = 1, 2, 4, ..., 128). The style is that of src/plot_style.py.
 
 Factors are nested in K, so one QR decomposition of [1, X_1..X_128] gives every
 K at once: the R^2 at K is the share of the demeaned target's sum of squares
@@ -37,7 +39,8 @@ Writes, in FIGURE_DIR = OUTPUT_DIR/figures/figure04_variance_explained_chars_tex
 
     figure04_variance_explained_chars_text.png   the figure
     figure04_variance_explained_chars_text.pdf   the figure, vector
-    figure04_variance_explained_chars_text.csv   the plotted values (long)
+    figure04_variance_explained_chars_text.csv   the plotted values (long), with
+                                                 the paper's where it has one
 
 Usage, from the project root:
 
@@ -51,14 +54,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_limits
 
+import plot_style as style
 from embeddings.make_rs_embeddings import build_matrix
 from settings import PAPER_CROSS_SECTION_QUARTER, config
 
@@ -97,20 +97,57 @@ PANEL_TITLES = {
     "cohere": "C. Cohere text embeddings",
     "openai": "D. OpenAI text embeddings",
 }
-# The colors of Figure 4 of the paper, read from its PDF (matplotlib's tab10).
-# Blue and purple, and orange and green, are hard to tell apart with
-# red-green color blindness, so the placebo is also dashed.
+# One colour per method, the same in every figure (plot_style.LINE_COLORS); the
+# holdings-based embeddings are RS-Ranks, so they take its colour.
 COLORS = {
-    "holdings": "#2ca02c",
-    "jkp": "#d62728",
-    "cohere": "#1f77b4",
-    "openai": "#ff7f0e",
-    "placebo": "#9467bd",
+    "holdings": style.LINE_COLORS[HOLDINGS_MODEL],
+    "jkp": style.LINE_COLORS["jkp"],
+    "cohere": style.LINE_COLORS["cohere"],
+    "openai": style.LINE_COLORS["openai"],
+    "placebo": style.LINE_COLORS["placebo"],
 }
-LINESTYLES = {"placebo": (0, (4, 2))}
-TEXT_PRIMARY = "#191919"
-TEXT_SECONDARY = "#666666"
-GRID = "#e6e6e6"
+
+# The paper's Figure 4 (2022Q4): the share of the variance explained at
+# K = PAPER_DIMENSIONS, by panel (target) and method, read from the vertices of
+# its lines in the PDF of the paper (the figure is vector graphics), calibrated
+# on the gridlines: within 0.001.
+PAPER_DIMENSIONS = (1, 2, 4, 8, 16, 32, 64, 128)
+# fmt: off
+PAPER = {
+    ("holdings", "holdings"): (0.327, 0.368, 0.446, 0.503, 0.558, 0.613, 0.677, 0.755),
+    ("holdings", "jkp"):      (0.039, 0.046, 0.080, 0.113, 0.185, 0.218, 0.268, 0.329),
+    ("holdings", "cohere"):   (0.003, 0.013, 0.058, 0.100, 0.123, 0.152, 0.173, 0.209),
+    ("holdings", "openai"):   (0.005, 0.013, 0.019, 0.048, 0.123, 0.168, 0.203, 0.250),
+    ("holdings", "placebo"):  (0.000, 0.001, 0.002, 0.004, 0.008, 0.016, 0.033, 0.068),
+    ("jkp", "holdings"):      (0.027, 0.052, 0.067, 0.124, 0.180, 0.240, 0.305, 0.362),
+    ("jkp", "jkp"):           (0.142, 0.241, 0.353, 0.515, 0.655, 0.797, 0.932, 0.997),
+    ("jkp", "cohere"):        (0.043, 0.084, 0.097, 0.110, 0.122, 0.141, 0.165, 0.206),
+    ("jkp", "openai"):        (0.055, 0.098, 0.115, 0.140, 0.166, 0.197, 0.231, 0.276),
+    ("jkp", "placebo"):       (0.001, 0.001, 0.002, 0.004, 0.008, 0.016, 0.031, 0.065),
+    ("cohere", "holdings"):   (0.006, 0.007, 0.010, 0.020, 0.034, 0.053, 0.078, 0.118),
+    ("cohere", "jkp"):        (0.008, 0.019, 0.025, 0.037, 0.050, 0.065, 0.089, 0.127),
+    ("cohere", "cohere"):     (0.033, 0.059, 0.094, 0.148, 0.229, 0.342, 0.498, 0.697),
+    ("cohere", "openai"):     (0.027, 0.048, 0.070, 0.104, 0.153, 0.220, 0.292, 0.368),
+    ("cohere", "placebo"):    (0.001, 0.001, 0.002, 0.004, 0.009, 0.018, 0.035, 0.070),
+    ("openai", "holdings"):   (0.006, 0.008, 0.012, 0.025, 0.044, 0.070, 0.101, 0.145),
+    ("openai", "jkp"):        (0.014, 0.027, 0.037, 0.054, 0.070, 0.089, 0.118, 0.159),
+    ("openai", "cohere"):     (0.032, 0.057, 0.081, 0.119, 0.172, 0.235, 0.299, 0.368),
+    ("openai", "openai"):     (0.039, 0.070, 0.110, 0.171, 0.253, 0.367, 0.510, 0.661),
+    ("openai", "placebo"):    (0.001, 0.001, 0.002, 0.004, 0.009, 0.017, 0.034, 0.069),
+}
+# fmt: on
+PAPER_PERIOD = "2022Q4"
+
+
+def with_paper(results):
+    """The long results with the paper's R^2 (`paper_r2`) where it has one."""
+    rows = [
+        (target, method, k, value)
+        for (target, method), values in PAPER.items()
+        for k, value in zip(PAPER_DIMENSIONS, values)
+    ]
+    paper = pd.DataFrame(rows, columns=["target", "method", "dimension", "paper_r2"])
+    return results.merge(paper, on=["target", "method", "dimension"], how="left")
 
 
 # ---------------------------------------------------------------- data
@@ -284,84 +321,63 @@ def variance_explained(
 
 
 def plot(results, quarter, counts):
-    fig, axes = plt.subplots(
-        2, 2, figsize=(9.5, 7.2), dpi=200, sharex=True, sharey=True
-    )
+    fig, axes = style.new_figure("panels", 2, 2, sharex=True, sharey=True)
     last = results["dimension"].max()
     for ax, target in zip(axes.flat, TARGETS):
         panel = results[results["target"] == target]
         for method in METHODS:
             line = panel[panel["method"] == method]
-            ax.plot(
-                line["dimension"],
-                100 * line["r2"],
-                color=COLORS[method],
-                linestyle=LINESTYLES.get(method, "-"),
-                linewidth=1.6,
-                label=LABELS[method],
-                solid_capstyle="round",
+            k = np.array([d for d in PAPER_DIMENSIONS if d <= last])
+            paper = np.array(PAPER[(target, method)])[: len(k)]
+            style.paper_line(ax, k, 100 * paper, COLORS[method])
+            style.our_line(
+                ax, line["dimension"], 100 * line["r2"], COLORS[method], markers=False
             )
-        ax.set_title(PANEL_TITLES[target], loc="left", fontsize=9.5, color=TEXT_PRIMARY)
+        style.panel_title(ax, PANEL_TITLES[target])
         ax.set_xlim(0, last)
         ax.set_ylim(0, 100)
         ax.set_xticks([1, 16, 32, 48, 64, 80, 96, 112, 128])
-        ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0f}%")
-        ax.grid(axis="y", color=GRID, linewidth=0.8)
-        ax.set_axisbelow(True)
-        for side in ("top", "right", "left"):
-            ax.spines[side].set_visible(False)
-        ax.spines["bottom"].set_color(TEXT_SECONDARY)
-        ax.tick_params(colors=TEXT_SECONDARY, labelsize=8, length=0)
+        style.percent_axis(ax)
+        style.style_axes(ax, baseline=True)
     for ax in axes[1]:
-        ax.set_xlabel("Dimension of the embeddings", color=TEXT_SECONDARY, fontsize=9)
+        style.axis_labels(ax, xlabel="Dimension of the embeddings")
     for ax in axes[:, 0]:
-        ax.set_ylabel("Variance explained", color=TEXT_SECONDARY, fontsize=9)
+        style.axis_labels(ax, ylabel="Variance explained")
 
-    handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(
-        handles,
-        labels,
+    # Two rows: the methods, then the keys of our lines and the paper's.
+    options = dict(
         loc="upper left",
-        bbox_to_anchor=(0.06, 0.935),
-        ncol=len(METHODS),
         frameon=False,
-        fontsize=8,
-        labelcolor=TEXT_PRIMARY,
+        fontsize=style.LEGEND_SIZE,
+        labelcolor=style.TEXT_PRIMARY,
         handlelength=1.8,
         columnspacing=1.4,
     )
-    fig.suptitle(
-        "Variation explained by holdings, characteristics and text embeddings",
-        x=0.06,
-        y=0.985,
-        ha="left",
-        fontsize=11,
-        color=TEXT_PRIMARY,
+    left = style.MARGINS["panels"]["left"] - 0.01
+    fig.legend(
+        [style.series_handle(COLORS[m]) for m in METHODS],
+        [LABELS[m] for m in METHODS],
+        bbox_to_anchor=(left, 0.925),
+        ncol=len(METHODS),
+        **options,
     )
-    fig.text(
-        0.06,
-        0.945,
+    keys, key_labels = style.line_key_handles(PAPER_PERIOD)
+    fig.legend(keys, key_labels, bbox_to_anchor=(left, 0.897), ncol=2, **options)
+    style.figure_titles(
+        fig,
+        "Variation explained by holdings, characteristics and text embeddings",
         f"R² of each panel's data on the first K factors of each method; "
         f"{counts['investors']:,} S12 funds, {counts['firms']:,} firms, {quarter}",
-        ha="left",
-        fontsize=9,
-        color=TEXT_SECONDARY,
     )
-    fig.subplots_adjust(
-        left=0.08, right=0.98, top=0.85, bottom=0.08, hspace=0.24, wspace=0.08
-    )
+    fig.subplots_adjust(hspace=0.24, wspace=0.08)
     return fig
 
 
 def run(quarter=PAPER_CROSS_SECTION_QUARTER, output_dir=FIGURE_DIR):
     results, counts = variance_explained(quarter)
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    results.to_csv(output_dir / f"{OUT_NAME}.csv", index=False)
-    fig = plot(results, quarter, counts)
-    for ext in ("png", "pdf"):
-        fig.savefig(output_dir / f"{OUT_NAME}.{ext}")
-    plt.close(fig)
+    style.save_figure(
+        plot(results, quarter, counts), with_paper(results), output_dir, OUT_NAME
+    )
     return results
 
 

@@ -4,9 +4,9 @@ Reproduces Figure 11 of Gabaix, Koijen, Richmond and Yogo (Section 7.2) from the
 summary of return_comovement.py: the RC score of the RS-L-Min embeddings at
 K = 4, 8, 16, 32, 64 and 128, with its 95% bootstrap band, against the six
 characteristics (a dotted line, the hurdle the paper compares it with). The
-paper's second line, OS-BERT ("Transformer"), is not replicated; its values
-and the paper's RS-L-Min line, measured from the pixels of the paper's figure
-(approximate), are drawn thin for reference.
+paper's values, read from the coordinates of its markers in the PDF, are the
+dashed lines: RS-L-Min, and OS-BERT ("Transformer"), which is not replicated.
+The style is that of src/plot_style.py.
 
 Reads DATA_DIR/benchmarks/return_comovement/summary/results.parquet. Writes,
 in FIGURE_DIR = OUTPUT_DIR/figures/figure11_return_comovement_high_dim/:
@@ -24,18 +24,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+import plot_style as style
 from benchmarks.plot_figure9 import (
-    GRID,
-    TEXT_PRIMARY,
-    TEXT_SECONDARY,
+    PAPER_PERIOD,
     WINDOW,
+    Y_LABEL,
     load_results,
     period_note,
 )
@@ -47,15 +43,19 @@ OUT_NAME = "figure11_return_comovement_high_dim"
 FIGURE_DIR = OUTPUT_DIR / "figures" / OUT_NAME
 MODEL = "rs_l_min"
 
-# The paper's Figure 11 (2005Q1-2022Q4), measured from the pixels of the
-# markers (0.01 = 75 pixels at 220 dpi): within about 0.001. The text gives the
-# RS-L-Min peak, 7.2% at K = 64.
+# The paper's Figure 11 (2005Q1-2022Q4), read from the coordinates of its
+# markers in the PDF of the paper (the figure is vector graphics), calibrated
+# on the gridlines: within 0.0001. The text gives the RS-L-Min peak, 7.2% at
+# K = 64.
 PAPER = {
-    "rs_l_min": dict(zip(HIGH_DIMS, (0.0155, 0.0295, 0.0465, 0.0645, 0.072, 0.0655))),
-    "os_bert": dict(zip(HIGH_DIMS, (0.005, 0.0155, 0.026, 0.031, 0.0375, 0.048))),
+    "rs_l_min": dict(zip(HIGH_DIMS, (0.0155, 0.0295, 0.0466, 0.0645, 0.0720, 0.0656))),
+    "os_bert": dict(zip(HIGH_DIMS, (0.0050, 0.0156, 0.0261, 0.0309, 0.0374, 0.0477))),
 }
-# The paper's line colours (matplotlib's default blue and orange).
-COLORS = {"rs_l_min": "#1f77b4", "os_bert": "#ff7f0e", "chars": TEXT_SECONDARY}
+COLORS = {
+    "rs_l_min": style.LINE_COLORS["rs_l_min"],
+    "os_bert": style.LINE_COLORS["transformer"],
+    "chars": style.LINE_COLORS["chars"],
+}
 
 
 def figure_table(results):
@@ -90,79 +90,59 @@ def figure_table(results):
 
 
 def plot(table):
-    fig, ax = plt.subplots(figsize=(7.2, 4.4), dpi=200)
+    fig, ax = style.new_figure("lines")
     k = table["n_dimensions"].to_numpy()
-    rc, se = table["rc"].to_numpy(), table["rc_se"].to_numpy()
-    blue = COLORS["rs_l_min"]
-    ax.fill_between(k, rc - 1.96 * se, rc + 1.96 * se, color=blue, alpha=0.15, lw=0)
-    ax.plot(k, rc, color=blue, linewidth=2, marker="o", markersize=4, label="RS-L-Min")
+    style.our_line(ax, k, table["rc"], COLORS["rs_l_min"], band=table["rc_se"])
+    style.paper_line(ax, k, table["paper_rs_l_min_approx"], COLORS["rs_l_min"])
+    style.paper_line(ax, k, table["paper_os_bert_approx"], COLORS["os_bert"])
     ax.axhline(
         table["chars_rc"].iloc[0],
         color=COLORS["chars"],
         linewidth=1,
         linestyle=":",
-        label="Chars (6 characteristics)",
-    )
-    ax.plot(
-        k,
-        table["paper_rs_l_min_approx"],
-        color=blue,
-        linewidth=1,
-        linestyle="--",
-        marker="o",
-        markersize=2.5,
-        label="RS-L-Min, paper 2005-2022 (approx.)",
-    )
-    ax.plot(
-        k,
-        table["paper_os_bert_approx"],
-        color=COLORS["os_bert"],
-        linewidth=1,
-        linestyle="--",
-        marker="o",
-        markersize=2.5,
-        label="OS-BERT, paper (not replicated)",
     )
     ax.set_xlim(0, 132)
-    top = max(np.max(rc + 1.96 * se), table["paper_rs_l_min_approx"].max())
-    ax.set_ylim(0, top * 1.1)
-    ax.set_xlabel("Dimensions", color=TEXT_SECONDARY, fontsize=9)
-    ax.set_ylabel("RC benchmark (out-of-sample R²)", color=TEXT_SECONDARY, fontsize=9)
-    ax.grid(color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    for side in ("left", "bottom"):
-        ax.spines[side].set_color(GRID)
-    ax.tick_params(colors=TEXT_SECONDARY, labelsize=8, length=0)
-    ax.legend(loc="lower right", frameon=False, fontsize=8, labelcolor=TEXT_PRIMARY)
-    fig.suptitle(
+    ax.set_xticks(list(HIGH_DIMS))
+    top = max(
+        np.max(table["rc"] + style.Z95 * table["rc_se"]),
+        table["paper_rs_l_min_approx"].max(),
+        table["paper_os_bert_approx"].max(),
+        table["chars_rc"].iloc[0],
+    )
+    ax.set_ylim(0, top * 1.12)
+    style.style_axes(ax, baseline=True)
+    style.axis_labels(ax, "Dimension of the embeddings", Y_LABEL)
+    handles = [
+        style.series_handle(COLORS["rs_l_min"]),
+        style.series_handle(COLORS["os_bert"]),
+        style.series_handle(COLORS["chars"], ":"),
+    ]
+    keys, key_labels = style.line_key_handles(PAPER_PERIOD)
+    style.legend(
+        ax,
+        handles + keys,
+        [
+            "RS-L-Min",
+            "OS-BERT (paper only, not replicated)",
+            "Chars (6 characteristics)",
+            *key_labels,
+        ],
+        loc="lower right",
+    )
+    style.titles(
+        fig,
+        ax,
         "Return comovement benchmark: RS-L-Min at high dimensions",
-        x=0.1,
-        ha="left",
-        fontsize=11,
-        color=TEXT_PRIMARY,
-    )
-    ax.set_title(
         f"S12 funds, {period_note(table)}; the band is the 95% interval.",
-        loc="left",
-        fontsize=8.5,
-        color=TEXT_SECONDARY,
+        kind="lines",
     )
-    fig.subplots_adjust(left=0.11, right=0.97, top=0.85, bottom=0.12)
     return fig
 
 
 def run(out_dir=OUT_DIR, output_dir=FIGURE_DIR, window=WINDOW):
     table = figure_table(load_results(out_dir, window))
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
     table.insert(0, "window", window)
-    table.to_csv(output_dir / f"{OUT_NAME}.csv", index=False)
-    fig = plot(table)
-    for ext in ("png", "pdf"):
-        fig.savefig(output_dir / f"{OUT_NAME}.{ext}")
-    plt.close(fig)
+    style.save_figure(plot(table), table, output_dir, OUT_NAME)
     return table
 
 

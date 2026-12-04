@@ -2,11 +2,12 @@
 
 Reproduces Figure 13 of Gabaix, Koijen, Richmond and Yogo (Section 7.3) from the
 results of managed_portfolio.py: the MP score (eq. 19) of RS-L-Min at 4, 8, 16,
-32, 64 and 128 dimensions. The paper's second line, PS-BERT, is not replicated.
-The band is +/- 1.96 bootstrap standard errors across test investors; the
-hollow markers are the paper's RS-L-Min values, read off its figure
-(approximate). The y-axis is the paper's, 0 to 0.30, widened if a score, its
-band or a paper value falls outside it.
+32, 64 and 128 dimensions. The band is +/- 1.96 bootstrap standard errors
+across test investors. The paper's values, read from the coordinates of its
+markers in the PDF, are the dashed lines: RS-L-Min, and PS-BERT, which is not
+replicated. The y-axis starts from the paper's range of Figure 12, 0 to 0.30,
+widened to fit every score, band and paper value (PS-BERT reaches 0.62). The
+style is that of src/plot_style.py.
 
 Reads DATA_DIR/benchmarks/managed_portfolio/results/YYYYQn.parquet. Writes, in
 FIGURE_DIR = OUTPUT_DIR/figures/figure13_managed_portfolio_high_dim/:
@@ -26,31 +27,26 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 
+import plot_style as style
 from benchmarks.managed_portfolio import HIGH_DIMS, LABELS, OUT_DIR
-from benchmarks.plot_figure12 import (
-    GRID,
-    TEXT_PRIMARY,
-    TEXT_SECONDARY,
-    load_results,
-    y_limits,
-)
+from benchmarks.plot_figure12 import Y_LABEL, Y_PAD, load_results, y_limits
 from settings import PAPER_CROSS_SECTION_QUARTER, config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 OUT_NAME = "figure13_managed_portfolio_high_dim"
 FIGURE_DIR = OUTPUT_DIR / "figures" / OUT_NAME
 MODEL = "rs_l_min"
-# The paper's RS-L-Min line in Figure 13 (2022Q4), read off the rendered
-# figure: approximate.
-PAPER = {4: 0.134, 8: 0.15, 16: 0.158, 32: 0.163, 64: 0.165, 128: 0.159}
-# The blue the figure had before Figure 12 took the paper's colours.
-COLOR = "#257de0"
+# The paper's Figure 13 (2022Q4), read from the coordinates of its markers in
+# the PDF of the paper (the figure is vector graphics), calibrated on the
+# gridlines: within 0.0005. PS-BERT is not replicated.
+PAPER = dict(zip(HIGH_DIMS, (0.1331, 0.1504, 0.1583, 0.1638, 0.1654, 0.1585)))
+PAPER_PS_BERT = dict(zip(HIGH_DIMS, (0.3497, 0.4449, 0.4998, 0.5331, 0.5826, 0.6153)))
+COLORS = {
+    "rs_l_min": style.LINE_COLORS["rs_l_min"],
+    "ps_bert": style.LINE_COLORS["transformer"],
+}
 
 
 def figure_table(results, dims=HIGH_DIMS):
@@ -60,67 +56,46 @@ def figure_table(results, dims=HIGH_DIMS):
         raise ValueError(f"{MODEL} results lack some of the dimensions {dims}")
     table = keep[["model", "label", "n_dimensions", "mp", "mp_se", "alpha"]].copy()
     table["paper_approx"] = table["n_dimensions"].map(PAPER)
+    table["paper_ps_bert_approx"] = table["n_dimensions"].map(PAPER_PS_BERT)
     return table.reset_index(drop=True)
 
 
 def plot(table, quarter, n_cases):
-    fig, ax = plt.subplots(figsize=(7.5, 4.4), dpi=200)
+    fig, ax = style.new_figure("lines")
     k = table["n_dimensions"].to_numpy()
-    y = table["mp"].to_numpy()
-    half = 1.96 * table["mp_se"].to_numpy()
-    ax.fill_between(k, y - half, y + half, color=COLOR, alpha=0.15, linewidth=0)
-    ax.plot(
-        k,
-        y,
-        color=COLOR,
-        linewidth=2,
-        marker="o",
-        markersize=5,
-        label=f"{LABELS[MODEL]} (ours)",
-        solid_capstyle="round",
-    )
-    ax.plot(
-        k,
-        table["paper_approx"],
-        linestyle="none",
-        marker="o",
-        markersize=6,
-        markerfacecolor="white",
-        markeredgecolor=TEXT_PRIMARY,
-        markeredgewidth=1.2,
-        label=f"{LABELS[MODEL]} (paper, approx.)",
-    )
-
+    style.our_line(ax, k, table["mp"], COLORS["rs_l_min"], band=table["mp_se"])
+    style.paper_line(ax, k, table["paper_approx"], COLORS["rs_l_min"])
+    style.paper_line(ax, k, table["paper_ps_bert_approx"], COLORS["ps_bert"])
     ax.set_xlim(0, 132)
-    low, high = y_limits(table)
-    ax.set_ylim(low, high)
-    if low < 0:
-        ax.axhline(0, color=TEXT_SECONDARY, linewidth=0.8)
     ax.set_xticks(list(HIGH_DIMS))
-    ax.set_xlabel("Dimension of the embeddings", color=TEXT_SECONDARY, fontsize=9)
-    ax.set_ylabel("MP benchmark", color=TEXT_SECONDARY, fontsize=9)
-    ax.grid(axis="y", color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
-    for side in ("top", "right", "left"):
-        ax.spines[side].set_visible(False)
-    ax.spines["bottom"].set_color(TEXT_SECONDARY)
-    ax.tick_params(colors=TEXT_SECONDARY, labelsize=8, length=0)
-    ax.legend(loc="upper right", frameon=False, fontsize=8, labelcolor=TEXT_PRIMARY)
-    fig.suptitle(
+    low, high = y_limits(table)
+    ps_bert = table["paper_ps_bert_approx"].astype(float)
+    if ps_bert.notna().any():
+        high = max(high, float(ps_bert.max()) + Y_PAD)
+    ax.set_ylim(low, high)
+    style.style_axes(ax, baseline=low >= 0)
+    if low < 0:
+        ax.axhline(0, color=style.TEXT_SECONDARY, linewidth=0.8)
+    style.axis_labels(ax, "Dimension of the embeddings", Y_LABEL)
+    handles = [
+        style.series_handle(COLORS["rs_l_min"]),
+        style.series_handle(COLORS["ps_bert"]),
+    ]
+    keys, key_labels = style.line_key_handles(quarter)
+    style.legend(
+        ax,
+        handles + keys,
+        [LABELS[MODEL], "PS-BERT (paper only, not replicated)", *key_labels],
+        loc="center right",
+    )
+    style.titles(
+        fig,
+        ax,
         "Managed portfolio benchmark at high dimensions",
-        x=0.07,
-        ha="left",
-        fontsize=11,
-        color=TEXT_PRIMARY,
+        f"S12 funds, {quarter}, {n_cases:,} test investors; the band is the 95% "
+        "interval.",
+        kind="lines",
     )
-    ax.set_title(
-        f"S12 funds, {quarter}, {n_cases:,} test investors; band is a 95% "
-        "interval. PS-BERT is not replicated.",
-        loc="left",
-        fontsize=8.5,
-        color=TEXT_SECONDARY,
-    )
-    fig.subplots_adjust(left=0.09, right=0.97, top=0.85, bottom=0.12)
     return fig
 
 
@@ -128,14 +103,8 @@ def run(quarter=PAPER_CROSS_SECTION_QUARTER, out_dir=OUT_DIR, output_dir=FIGURE_
     results = load_results(quarter, out_dir)
     table = figure_table(results)
     n_cases = int(results.loc[results["status"].eq("estimated"), "n_cases"].max())
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
     table.insert(0, "quarter", quarter)
-    table.to_csv(output_dir / f"{OUT_NAME}.csv", index=False)
-    fig = plot(table, quarter, n_cases)
-    for ext in ("png", "pdf"):
-        fig.savefig(output_dir / f"{OUT_NAME}.{ext}")
-    plt.close(fig)
+    style.save_figure(plot(table, quarter, n_cases), table, output_dir, OUT_NAME)
     return table
 
 

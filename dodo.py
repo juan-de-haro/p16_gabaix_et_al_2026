@@ -600,6 +600,9 @@ def task_figures():
     """
     from embeddings import plot_figure3
 
+    # Every figure draws with the colours and helpers of src/plot_style.py.
+    STYLE = "src/plot_style.py"
+
     # Figure 3: holdings variance explained by the RS embeddings. Averages the
     # components tables of every quarter estimated by task_rs_embeddings.
     script = "src/embeddings/plot_figure3.py"
@@ -613,7 +616,7 @@ def task_figures():
         "name": plot_figure3.OUT_NAME,
         "doc": "Figure 3: holdings variance explained by the RS embeddings",
         "actions": [[sys.executable, script]],
-        "file_dep": components + [script],
+        "file_dep": components + [script, STYLE],
         "targets": [
             plot_figure3.FIGURE_DIR / f"{plot_figure3.OUT_NAME}.{ext}"
             for ext in ("png", "pdf", "csv")
@@ -643,6 +646,7 @@ def task_figures():
                 for model in models
             ),
             script,
+            STYLE,
         ],
         "targets": [
             plot_figure4.FIGURE_DIR / f"{plot_figure4.OUT_NAME}.{ext}"
@@ -664,7 +668,7 @@ def task_figures():
         (plot_figure6, "Figure 6: relative valuation, embeddings plus chars"),
     ):
         script = f"src/benchmarks/{module.__name__.split('.')[-1]}.py"
-        file_dep = [rv_summary_path("results"), script]
+        file_dep = [rv_summary_path("results"), script, STYLE]
         if module is not plot_figure5:
             # Figure 6 imports the style and loader of Figure 5.
             file_dep.append("src/benchmarks/plot_figure5.py")
@@ -680,6 +684,33 @@ def task_figures():
             "clean": True,
         }
 
+    # Figure 7: the text-based embeddings in the relative valuation benchmark,
+    # from the text-based run of task_relative_valuation (2022Q4 only).
+    from benchmarks import plot_figure7
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        output_path as rv_output_path,
+    )
+    from benchmarks.relative_valuation.run_relative_valuation import text_stem
+
+    script = "src/benchmarks/plot_figure7.py"
+    yield {
+        "name": plot_figure7.OUT_NAME,
+        "doc": "Figure 7: relative valuation, text-based embeddings (2022Q4)",
+        "actions": [[sys.executable, script]],
+        # Figure 7 imports the bars and labels of Figure 5.
+        "file_dep": [
+            rv_output_path("results", text_stem(q)),
+            script,
+            "src/benchmarks/plot_figure5.py",
+            STYLE,
+        ],
+        "targets": [
+            plot_figure7.FIGURE_DIR / f"{plot_figure7.OUT_NAME}.{ext}"
+            for ext in ("png", "pdf", "csv")
+        ],
+        "clean": True,
+    }
+
     # Figures 9-11: the return comovement benchmark, from the summary table of
     # task_return_comovement (the return quarters of the paper's sample period
     # that are in the sample).
@@ -692,7 +723,7 @@ def task_figures():
         (plot_figure11, "Figure 11: return comovement, high dimensions"),
     ):
         script = f"src/benchmarks/{module.__name__.split('.')[-1]}.py"
-        file_dep = [rc_summary_path("results"), script]
+        file_dep = [rc_summary_path("results"), script, STYLE]
         if module is not plot_figure9:
             # Figures 10 and 11 import the style and loader of Figure 9.
             file_dep.append("src/benchmarks/plot_figure9.py")
@@ -719,7 +750,7 @@ def task_figures():
         (plot_figure13, "Figure 13: managed portfolio benchmark, high dimensions"),
     ):
         script = f"src/benchmarks/{module.__name__.split('.')[-1]}.py"
-        file_dep = [results, script]
+        file_dep = [results, script, STYLE]
         if module is plot_figure13:
             # Figure 13 imports the style and loader of Figure 12.
             file_dep.append("src/benchmarks/plot_figure12.py")
@@ -948,11 +979,12 @@ def task_firm_characteristics():
 
 
 def task_relative_valuation():
-    """Run the relative valuation benchmark (Figures 5 and 6), one quarter each.
+    """Run the relative valuation benchmark (Figures 5-7), one quarter each.
 
     Subtask relative_valuation:<q> explains the valuation residual of quarter q
     (firm_quarterly) by the asset embeddings of q, for every quarter of the
-    sample; relative_valuation:summary pools them. Writes
+    sample; relative_valuation:summary pools them; relative_valuation:text
+    scores the text-based embeddings in PAPER_CROSS_SECTION_QUARTER (Figure 7). Writes
     _data/benchmarks/relative_valuation/<table>/<q>.* and summary/* (see
     src/benchmarks/relative_valuation/run_relative_valuation.py).
     """
@@ -1003,6 +1035,41 @@ def task_relative_valuation():
             "a whole quarter inside START_DATE to END_DATE in settings.py."
         )
         summary = [lambda problem=problem: TaskFailed(problem)]
+    # The text-based embeddings of Figure 7, in PAPER_CROSS_SECTION_QUARTER
+    # only (the quarter of task_text_embeddings), with the RS variants.
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        check_text_quarter,
+        text_input_paths,
+        text_stem,
+    )
+    from settings import PAPER_CROSS_SECTION_QUARTER
+
+    q = PAPER_CROSS_SECTION_QUARTER
+    try:
+        check_text_quarter(q, quarters)
+        text_action = [sys.executable, script, "--text"]
+    except ValueError as error:
+        # Fail when run, not when dodo.py loads, so other tasks still work.
+        text_action = lambda problem=str(error): TaskFailed(problem)  # noqa: E731
+    inputs = input_paths(q, DATA_DIR)
+    yield {
+        "name": "text",
+        "doc": f"Relative valuation benchmark, text-based embeddings, {q} (Figure 7)",
+        "actions": [text_action],
+        "file_dep": [inputs["firm_quarterly"], inputs["holdings"]]
+        + list(inputs["embeddings"].values())
+        + list(inputs["embedding_metadata"].values())
+        + [
+            path
+            for files in text_input_paths(q, DATA_DIR).values()
+            for path in files.values()
+        ]
+        + code
+        + ["src/embeddings/plot_figure4.py"],
+        "targets": [output_path(table, text_stem(q)) for table in TABLES]
+        + [OUT_DIR / METADATA / f"{text_stem(q)}.json"],
+        "clean": [],
+    }
     yield {
         "name": "summary",
         "doc": "Relative valuation benchmark, pooled over the quarters (Figure 5)",
