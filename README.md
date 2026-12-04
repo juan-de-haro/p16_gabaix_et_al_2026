@@ -138,14 +138,16 @@ the initial valuation benchmark. Final sample filters and winsorization belong
 after Juan's combined sample is agreed; the S12/S34 economic overlap remains
 unresolved.
 
-### Initial relative valuation benchmark
+### Relative valuation benchmark
 
-After building the provisional company table, run `python -m doit
-relative_valuation_pilot` in the project environment. This evaluates the paper's
-placebo, market-beta and four-characteristic reference models for 2022Q4.
-Results, the shared firm split, and run metadata are saved locally under
-`_data/benchmarks/relative_valuation/pilot/2022Q4/`. The [layer 4 notes](design/04_models_and_benchmarks.md#initial-relative-valuation-pilot)
-describe the score, pilot assumptions, and optional embedding input.
+After building the preprocessed holdings and firm characteristics and the RS and
+placebo embeddings, run `uv run doit relative_valuation`. For every sample
+quarter, this scores the placebo, market-beta, four-characteristic and RS models
+on one common set of firms, with 4 and 128 embedding dimensions. Results, the
+shared firm split, and run metadata are saved under
+`_data/benchmarks/relative_valuation/comparison/<run>/`. The
+[2022 handoff](design/relative_valuation_2022_handoff.md) describes the inputs,
+outputs and limits.
 
 ## Setup
 

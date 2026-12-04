@@ -1,18 +1,12 @@
-"""2022Q4 relative valuation pilot, based on the course's 2026 paper.
+"""Relative valuation benchmark on one quarter, based on the course's 2026 paper.
 
-Run from the repository root after building the provisional company table:
-    python src/benchmarks/relative_valuation/relative_valuation.py
-    python src/benchmarks/relative_valuation/relative_valuation.py \
-        --embeddings /path/to/embeddings.parquet
+The scoring code of the benchmark. run_relative_valuation.py runs it on every
+sample quarter, through compare_embeddings.py, which gives every model the same
+firms, target, split and placebo.
 
 The optional embedding table must have quarter, permco and numeric emb_* columns.
-By default it must cover every firm. An explicit --allow-partial-embeddings
-restricts all models to the audited intersection before clipping, residualizing,
-and splitting. --firm-table selects an alternative company table.
-Results and the firm-level split/predictions are written to
-_data/benchmarks/relative_valuation/pilot/2022Q4/. The input sample is provisional:
-S12/S34 economic overlap, final joint filters and final sample winsorization are
-pending.
+By default it must cover every firm. allow_partial_embeddings=True restricts all
+models to the audited intersection before clipping, residualizing, and splitting.
 
 Paper procedure: estimate log(me) on log(be) across the whole quarter, then
 explain its residual using an 80/20 firm split and ridge with 10-fold training
@@ -22,14 +16,6 @@ quarter, so the test firms influence target construction; this is a cross-sectio
 paper-style evaluation, not a fully isolated or forward-looking forecast.
 """
 
-import argparse
-import hashlib
-import json
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LinearRegression, Ridge
@@ -37,8 +23,6 @@ from sklearn.metrics import r2_score
 from sklearn.model_selection import GridSearchCV, KFold, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
-
-from settings import config
 
 CHARS = ["beta_60m", "at_gr1", "gp_at", "div_at"]
 KEY = ["quarter", "permco"]
@@ -103,7 +87,7 @@ def prepare_inputs(
             raise ValueError(
                 "Embeddings must be finite and cover every firm in the comparison "
                 "universe; "
-                "use --allow-partial-embeddings to audit and use the common sample"
+                "pass allow_partial_embeddings=True to audit and use the common sample"
             )
         frame = frame.loc[valid].reset_index(drop=True)
         if frame.empty:
@@ -246,95 +230,3 @@ def evaluate(
         "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf",
     }
     return metrics, predictions, meta
-
-
-def run(
-    quarter="2022Q4",
-    embedding_path=None,
-    seed=32800,
-    data_dir=None,
-    output_dir=None,
-    firm_table=None,
-    allow_partial_embeddings=False,
-):
-    data_dir = Path(data_dir or config("DATA_DIR"))
-    output_dir = Path(output_dir or data_dir / "benchmarks")
-    period = str(pd.Period(quarter, freq="Q"))
-    path = (
-        Path(firm_table)
-        if firm_table
-        else data_dir
-        / "clean"
-        / "firm_characteristics"
-        / period
-        / "firm_quarterly_provisional.parquet"
-    )
-    firms = pd.read_parquet(path)
-    embeddings = pd.read_parquet(embedding_path) if embedding_path else None
-    if allow_partial_embeddings and embeddings is None:
-        raise ValueError("--allow-partial-embeddings requires --embeddings")
-    metrics, predictions, meta = evaluate(
-        firms, period, embeddings, seed, allow_partial_embeddings
-    )
-    dest = output_dir / "relative_valuation" / "pilot" / period
-    meta["firm_input_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
-    meta["firm_input"] = str(path.resolve())
-    meta["sample_source"] = (
-        "external_unverified" if firm_table else "provisional_holdings_union"
-    )
-    if firm_table:
-        meta["status"] = (
-            "external firm sample supplied; overlap and final-sample status "
-            "unverified; no temporal out-of-sample test"
-        )
-    if embedding_path:
-        embedding_path = Path(embedding_path)
-        digest = hashlib.sha256(embedding_path.read_bytes()).hexdigest()
-        meta["embedding_input"] = str(embedding_path.resolve())
-        meta["embedding_input_sha256"] = digest
-    if embedding_path or firm_table or seed != 32800:
-        identity = json.dumps(
-            {
-                "firm_sha256": meta["firm_input_sha256"],
-                "embedding_sha256": meta.get("embedding_input_sha256"),
-                "seed": seed,
-                "allow_partial_embeddings": allow_partial_embeddings,
-            },
-            sort_keys=True,
-        ).encode()
-        dest = dest / f"comparison_{hashlib.sha256(identity).hexdigest()[:12]}"
-    meta["output_directory"] = str(dest.resolve())
-    dest.mkdir(parents=True, exist_ok=True)
-    metrics.to_csv(dest / "model_metrics.csv", index=False)
-    predictions.to_parquet(dest / "firm_predictions.parquet", index=False)
-    (dest / "run_metadata.json").write_text(
-        json.dumps(meta, indent=2), encoding="utf-8"
-    )
-    return metrics
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--quarter", default="2022Q4")
-    parser.add_argument(
-        "--embeddings", help="Parquet with quarter, permco and emb_* columns"
-    )
-    parser.add_argument(
-        "--firm-table", help="Alternative quarter x permco characteristics Parquet"
-    )
-    parser.add_argument(
-        "--allow-partial-embeddings",
-        action="store_true",
-        help="Explicitly evaluate all models on the audited common firm sample",
-    )
-    parser.add_argument("--seed", type=int, default=32800)
-    args = parser.parse_args()
-    print(
-        run(
-            args.quarter,
-            args.embeddings,
-            args.seed,
-            firm_table=args.firm_table,
-            allow_partial_embeddings=args.allow_partial_embeddings,
-        ).to_string(index=False)
-    )

@@ -41,8 +41,8 @@ DOIT_CONFIG = {
         "text_embeddings",
         "tables",
         # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
-        # firm_characteristics, relative_valuation_pilot) is left out while the team
-        # works with S12 only. Run it by name.
+        # firm_characteristics) is left out while the team works with S12
+        # only. Run it by name.
         "summary_stats",
         "example_plot",
         "run_notebooks",
@@ -700,40 +700,6 @@ def task_firm_characteristics():
             OUTPUT_DIR / "firm_characteristics" / quarter / "coverage_audit.json",
         ],
         "uptodate": [config_changed({"quarter": quarter})],
-        "clean": [],
-    }
-
-
-def task_relative_valuation_pilot():
-    """Run provisional single-quarter relative valuation reference models."""
-    from doit.tools import config_changed
-
-    quarter = str(pd.Period(_pipeline_quarter_end(), freq="Q"))
-    report = DATA_DIR / "benchmarks" / "relative_valuation" / "pilot" / quarter
-    return {
-        "actions": [
-            [
-                sys.executable,
-                "src/benchmarks/relative_valuation/relative_valuation.py",
-                "--quarter",
-                quarter,
-            ]
-        ],
-        "file_dep": [
-            DATA_DIR
-            / "clean"
-            / "firm_characteristics"
-            / quarter
-            / "firm_quarterly_provisional.parquet",
-            "src/benchmarks/relative_valuation/relative_valuation.py",
-        ],
-        "task_dep": ["firm_characteristics"],
-        "targets": [
-            report / "model_metrics.csv",
-            report / "firm_predictions.parquet",
-            report / "run_metadata.json",
-        ],
-        "uptodate": [config_changed({"quarter": quarter, "seed": 32800})],
         "clean": [],
     }
 
