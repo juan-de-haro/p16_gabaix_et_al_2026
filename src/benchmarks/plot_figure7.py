@@ -6,14 +6,15 @@ Cohere and OpenAI, every one from the single cross section of
 PAPER_CROSS_SECTION_QUARTER (2022Q4), not the mean over quarters of Figure 5,
 because the text-based embeddings are current snapshots. Each embedding model
 is drawn at the base dimension (4) and the large one (10); the text vectors are
-reduced to those dimensions first (run_relative_valuation.reduce_text): OpenAI
-as in the paper, Cohere by principal components where the paper uses UMAP.
+reduced to those dimensions first, as in the paper
+(run_relative_valuation.reduce_text): OpenAI by its first K dimensions at unit
+length, Cohere by UMAP.
 Placebo, Beta and Chars are single bars, the placebo at the base dimension.
 A model with no results (RS-L and Word2Vec, until they are estimated) is left
 out, with a warning, and the subtitle names it. With one quarter there are no
 whiskers. The short dark marks are the paper's values, read from the
-coordinates of its bars in the PDF. The diagnostic OpenAI (PCA) model is in
-the run's results, not in the figure.
+coordinates of its bars in the PDF. The diagnostic models, Cohere and
+OpenAI by principal components, are in the run's results, not in the figure.
 
 Reads DATA_DIR/benchmarks/relative_valuation/results/text_2022Q4.parquet.
 Writes, in FIGURE_DIR = OUTPUT_DIR/figures/figure07_relative_valuation_text/:
@@ -160,7 +161,6 @@ def plot(table):
         subtitle(
             table,
             FIGURE_BARS,
-            extra=" Cohere reduced by PCA (the paper uses UMAP).",
             labels=LABELS,
         ),
         kind="wide_bars",

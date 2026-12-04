@@ -46,9 +46,17 @@ def test_pca_gives_k_components_ordered_by_variance():
     )
 
 
+def test_umap_gives_k_finite_dimensions_and_is_reproducible():
+    vectors = _vectors(n=120, m=20)
+    reduced = rv.reduce_text(vectors, "umap", 4)
+    assert reduced.shape == (120, 4)
+    assert np.isfinite(reduced).all()
+    np.testing.assert_allclose(rv.reduce_text(vectors, "umap", 4), reduced)
+
+
 def test_unknown_reduction_fails():
     with pytest.raises(ValueError, match="Unknown reduction"):
-        rv.reduce_text(_vectors(), "umap", 4)
+        rv.reduce_text(_vectors(), "tsne", 4)
 
 
 def test_text_models_are_asset_tables_by_k():
@@ -102,7 +110,7 @@ def test_figure7_has_the_text_models_at_base_and_large():
     }
     # The text models come last, in the paper's order; the diagnostic is out.
     assert list(dict.fromkeys(table.model))[-2:] == ["cohere", "openai"]
-    assert "openai_pca" not in set(table.model)
+    assert not {"cohere_pca", "openai_pca"} & set(table.model)
     # Every drawn bar has the paper's value; one quarter, no whiskers.
     assert table.paper_approx.notna().all()
     assert table.rv_se_quarters.isna().all()

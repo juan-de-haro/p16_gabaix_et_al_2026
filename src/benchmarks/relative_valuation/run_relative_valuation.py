@@ -55,9 +55,10 @@ their snapshot, at K = 4 and 10 with the RS variants, on the same firms, target,
 split and placebo. Their vectors (1,024 and 3,072 dimensions) are reduced to K
 first (reduce_text): OpenAI by keeping the first K dimensions and rescaling to
 unit length, which is what the paper downloads (Appendix D.2: the API's
-`dimensions` option); Cohere by its first K principal components, where the
-paper uses UMAP (Appendix D.2), not installed here. The principal components
-of OpenAI are scored too, as a diagnostic (`openai_pca`). The tables are those
+`dimensions` option); Cohere by UMAP, as in the paper (Appendix D.2), with
+the library's default parameters (the paper gives none) and a fixed seed. The
+first K principal components of each are scored too, as diagnostics
+(`cohere_pca`, `openai_pca`). The tables are those
 of a quarter, named text_YYYYQn, so the other quarters and the summary never
 see the text models: split/text_2022Q4.parquet, ..., metadata/text_2022Q4.json.
 
@@ -120,6 +121,7 @@ LABELS = {
     "rs_l_min": "RS-L-Min",
     "cohere": "Cohere",
     "openai": "OpenAI",
+    "cohere_pca": "Cohere (PCA)",
     "openai_pca": "OpenAI (PCA)",
 }
 RESULT_KEY = ["model", "spec", "n_dimensions"]
@@ -132,10 +134,16 @@ PLACEBO_WARN = 0.02
 TEXT_MODELS = ("cohere", "openai")
 TEXT_DIMENSIONS = (BASE_K, LARGE_K)
 TEXT_REDUCTIONS = {
-    "cohere": ("cohere", "pca"),
+    "cohere": ("cohere", "umap"),
     "openai": ("openai", "truncate"),
+    "cohere_pca": ("cohere", "pca"),
     "openai_pca": ("openai", "pca"),
 }
+# UMAP of the Cohere vectors: the defaults of umap-learn (15 neighbours,
+# min_dist 0.1, Euclidean metric, which ranks the unit-length Cohere vectors as
+# cosine similarity does), and a fixed seed, so the embedding is reproducible
+# (umap-learn then runs on one thread).
+UMAP_PARAMS = {"n_neighbors": 15, "min_dist": 0.1, "metric": "euclidean"}
 
 
 # ---------------------------------------------------------------- quarters
@@ -518,6 +526,9 @@ def reduce_text(vectors, method, k):
     truncate: the first k dimensions, rescaled to unit length. OpenAI's
         text-embedding-3 vectors are ordered so that this equals the vector
         the API returns at k dimensions (Appendix D.2 of the paper).
+    umap: a k-dimensional UMAP embedding of the firms (UMAP_PARAMS, seed
+        SEED), how the paper reduces the Cohere vectors (Appendix D.2). A new
+        fit for each k: the dimensions at k = 4 are not the first 4 at k = 10.
     pca: the first k principal components across the firms, ordered by
         variance (embeddings.plot_figure4.principal_components, as Figure 4).
         Not standardized: the ridge standardizes every model.
@@ -529,11 +540,22 @@ def reduce_text(vectors, method, k):
         if (norms <= 0).any():
             raise ValueError("A text vector is zero in its first dimensions")
         return part / norms
+    if method == "umap":
+        import umap
+
+        reducer = umap.UMAP(n_components=k, random_state=SEED, **UMAP_PARAMS)
+        return reducer.fit_transform(vectors).astype(float)
     if method == "pca":
         from embeddings.plot_figure4 import principal_components
 
         return principal_components(vectors, k)
     raise ValueError(f"Unknown reduction: {method}")
+
+
+def _umap_version():
+    from importlib.metadata import version
+
+    return version("umap-learn")
 
 
 def text_models(quarter, permcos, vectors, dimensions=TEXT_DIMENSIONS):
@@ -600,9 +622,12 @@ def run_text(
     }
     meta["parameters"]["text_reduction_note"] = (
         "truncate: first K dimensions rescaled to unit length (the paper "
-        "downloads OpenAI at K dimensions); pca: first K principal components "
-        "across the firms (the paper reduces Cohere by UMAP)"
+        "downloads OpenAI at K dimensions); umap: UMAP to K dimensions (the "
+        "paper reduces Cohere by UMAP); pca: first K principal components "
+        "across the firms (diagnostic)"
     )
+    meta["parameters"]["umap"] = {**UMAP_PARAMS, "random_state": SEED}
+    meta["versions"]["umap-learn"] = _umap_version()
     meta_path = Path(out_dir) / METADATA / f"{stem}.json"
     meta_path.parent.mkdir(parents=True, exist_ok=True)
     meta_path.write_text(json.dumps(meta, indent=2, default=_json_default) + "\n")

@@ -46,6 +46,7 @@ dependencies = [
     "jaydebeapi",
     "openai>=3.63.0",
     "cohere>=7.3.2",
+    "umap-learn==0.5.7",
 ]
 
 [tool.pytest.ini_options]
