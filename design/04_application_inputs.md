@@ -1,6 +1,6 @@
 # Layer 4: Application Inputs
 
-> **Status:** The provisional relative valuation pilot is implemented. The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`). The other layer 4 interfaces remain to be designed.
+> **Status:** The provisional relative valuation pilot is implemented. The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`), and so are the text-based embeddings of the firm names (`uv run doit -n 2 -P thread text_embeddings`). The other layer 4 interfaces remain to be designed.
 
 **Goal:** reshape the layer 3 preprocessed tables into the exact input each model or benchmark needs. This layer is analysis, not cleaning. It reads only layer 3 tables (and model outputs); the one exception is `firm_monthly`, read from layer 2 because the comovement benchmark needs every CRSP firm. It is also where the steps used by only some models or benchmarks run: centered log holdings for the RS-L models, winsorizing firm characteristics, and train/test splits (see [03_preprocessing.md](03_preprocessing.md#what-this-layer-does-not-do)).
 
@@ -18,7 +18,7 @@
 | Recommender system, RS-L | `holdings` | TBD (regularized, ten-fold cross-validation) |
 | Word2Vec, PS-BERT | `holdings` | TBD |
 | OS-BERT | `holdings` | TBD |
-| Text embeddings (OpenAI, Cohere) | `firm_names` | TBD |
+| Text embeddings (OpenAI, Cohere) | `firm_names` | CRSP company name of each firm, 2022Q4 only; see [Text-based embeddings](#text-based-embeddings) |
 
 ## Model outputs (common format)
 
@@ -52,7 +52,7 @@ Each run writes a JSON file recording what it used and what it wrote, so anyone 
 
 To compare your run with a colleague's: equal `content_sha256` means the same input data; equal output hashes (with the versions pinned in `uv.lock`) mean the same embeddings. The saved-output tests fail if the preprocessed holdings changed after the embeddings were estimated.
 
-`{model}` is one of `rs_binary`, `rs_ranks`, `rs_l_0`, `rs_l_min` (implemented first), later `rs_l`, `word2vec`, `ps_bert`, `os_bert`.
+`{model}` is one of `rs_binary`, `rs_ranks`, `rs_l_0`, `rs_l_min` (implemented first), `openai`, `cohere` (text-based, asset table only), later `rs_l`, `word2vec`, `ps_bert`, `os_bert`.
 
 ## Recommender system embeddings
 
@@ -128,6 +128,35 @@ Share of the variance of the holdings explained (`cumulative_explained_variance`
 ### Open points
 
 - **Investor fixed effect in RS-Ranks.** The paper sets δ_i = 0 explicitly only for RS-Binary. For RS-Ranks it says only "PCA". We use plain PCA (columns centered only) for both. If Figure 3 does not match the paper for RS-Ranks, try also removing row means.
+
+## Text-based embeddings
+
+Embeddings of the firm names from OpenAI and Cohere (Section 5.2 and Appendix D.2). They are the "Cohere" and "OpenAI" methods of Figures 4 and 7.
+
+- **Scripts:** `src/embeddings/make_openai_embeddings.py` and `src/embeddings/make_cohere_embeddings.py`, one per provider so they run in parallel. Shared code is in `src/embeddings/text_embeddings.py`.
+- **Run:** `uv run doit -n 2 -P thread text_embeddings` (subtasks `text_embeddings:openai:2022Q4` and `text_embeddings:cohere:2022Q4`), or each script alone. They need `OPENAI_API_KEY` and `COHERE_API_KEY` in `.env`; without its key, a subtask fails with a one-line message saying so.
+- **Tests:** `uv run pytest tests/test_text_embeddings.py` (fake clients, no API calls)
+- **Reads:** `_data/preprocessed/firm_names/YYYYQn.parquet` only
+- **Writes:** `_data/embeddings/{openai,cohere}/asset/YYYYQn.parquet` and `metadata/YYYYQn.json`. There is no investor or components table: a text model embeds firms only, and is not a PCA.
+- **Quarter:** only `PAPER_CROSS_SECTION_QUARTER` in `settings.py` (2022Q4), the paper's single cross section, also used by Figures 4, 7 and 12 and Table 2. It is a constant apart from the sample period, so it stays 2022Q4 when `END_DATE` is extended, and the results compare with the paper. The text embeddings are current snapshots, and using them in earlier quarters would be a look-ahead bias (Section 5.2). If the sample period does not include the quarter, the doit subtasks fail and say why.
+
+| | OpenAI | Cohere |
+|---|---|---|
+| Model | `text-embedding-3-large` | `embed-english-v3.0`, `input_type="clustering"` |
+| Dimensions | 3,072 (full) | 1,024 |
+| Text | `name` of `firm_names`: CRSP `issuernm` of the firm's largest share class at the quarter end, as is (upper case) | same |
+| Per request | ≤ 2,048 inputs, ≤ 8,192 tokens per input, ≤ 300,000 tokens; batches of 512 | ≤ 96 texts, ≤ 512 tokens per text; batches of 96, `truncate="NONE"` |
+| Per minute | Free tier (the lowest): 100 requests, 40,000 tokens | 2,000 inputs (trial and production); trial keys also 1,000 calls per month |
+| One run of 2,094 names | 5 requests, about a minute | 22 calls, about a minute and a half |
+
+Limits checked on 2026-12-03 in the API references and rate limit pages linked in each script. The scripts stay at 80% of each per-minute limit with a sliding one-minute window, whatever the tier of the key. For OpenAI, the tokens of a request are bounded by the UTF-8 bytes of its texts (each byte-level BPE token is at least one byte). On a 429, both SDKs retry up to 5 times, following `Retry-After`.
+
+- The vectors are saved as the API returns them, not normalized again; the metadata records the range of their L2 norms. The paper uses cosine similarity.
+- **The APIs are called once.** A run is skipped while the saved output has the same names (`content_sha256`), the same parameters and unchanged files; `--refresh` forces a new download. This avoids paying twice and keeps the results fixed if a provider changes its model.
+- The 4 and 10 dimensional versions of Figure 7 need no other download: for OpenAI, asking for fewer `dimensions` is the same as keeping the first ones and normalizing again. The paper reduces Cohere with UMAP.
+- **Run metadata:** as for the RS embeddings, plus `api` (requests or calls, tokens, time, time waited for the rate limits) and `checks` (L2 norms). `input` hashes `permco` and `name`.
+- **Table 2:** `uv run doit table2` (`src/embeddings/make_table2.py`) writes the ten closest firms to Apple, Citigroup and Walmart by the cosine similarity of the OpenAI embeddings to `_output/table2_openai_nearest_firms.{csv,tex}`; `--model cohere` gives the same table for Cohere. On 2026-12-03 it matched the paper: Citigroup and Walmart 10 of 10 in the same order; Apple 9 of 10, because BlackBerry (4th, not in the paper's table) pushes Appfolio to 11th. BlackBerry is probably not in the paper's FactSet sample.
+- **Differences from the paper:** the paper downloaded the embeddings in March 2024. The same model name does not guarantee the same vectors today. `embed-english-v3.0` may be retired in 2027 (third-party trackers list 2027-02-15; Cohere's docs gave no date on 2026-12-03).
 
 ## Benchmark inputs
 
