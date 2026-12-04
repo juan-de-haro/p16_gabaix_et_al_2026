@@ -144,7 +144,7 @@ After building the provisional company table, run `python -m doit
 relative_valuation` in the project environment. This evaluates the paper's
 placebo, market-beta and four-characteristic reference models for 2022Q4.
 Results, the shared firm split, and run metadata are saved locally under
-`_output/relative_valuation/2022Q4/`. The [application input notes](design/04_application_inputs.md#initial-relative-valuation-pilot)
+`_output/relative_valuation/2022Q4/`. The [layer 4 notes](design/04_application_inputs.md#initial-relative-valuation-pilot)
 describe the score, pilot assumptions, and optional embedding input.
 
 ## Setup
