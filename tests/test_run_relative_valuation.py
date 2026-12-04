@@ -4,7 +4,7 @@ import json
 import pandas as pd
 import pytest
 
-from valuation.run_team_rv import MODELS, load_inputs
+from benchmarks.relative_valuation.run_relative_valuation import MODELS, load_inputs
 
 
 def test_stale_model_inputs_are_rejected(tmp_path):

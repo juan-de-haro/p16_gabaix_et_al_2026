@@ -188,11 +188,11 @@ The metadata records `firms_sha256` (hash of the sorted permcos) and `n_firms` a
 
 ### Relation to the relative valuation pilot
 
-`src/valuation/relative_valuation.py` still draws its own four-dimensional placebo (`placebo_4`) inside the pilot, also with seed 32800 but not from this stream. When the benchmarks read `_data/embeddings/`, they should use this placebo instead, so every benchmark scores the same draws.
+`src/benchmarks/relative_valuation/relative_valuation.py` still draws its own four-dimensional placebo (`placebo_4`) inside the pilot, also with seed 32800 but not from this stream. When the benchmarks read `_data/embeddings/`, they should use this placebo instead, so every benchmark scores the same draws.
 
 ## Benchmark inputs
 
-Each benchmark keeps its data in `_data/benchmarks/{benchmark}/`: the split, the cases it scores, and the results (scores of each model). Its figure goes in `_output/figures/` (Figures 5–7 for relative valuation, 9 for return comovement, 12–13 for the managed portfolio benchmark). The relative valuation pilot still writes to `_output/relative_valuation/{quarter}/`; it should move to `_data/benchmarks/relative_valuation/`.
+Each benchmark keeps its data in `_data/benchmarks/{benchmark}/`: the split, the cases it scores, and the results (scores of each model). Its figure goes in `_output/figures/` (Figures 5–7 for relative valuation, 9 for return comovement, 12–13 for the managed portfolio benchmark). Relative valuation writes its data to `_data/benchmarks/relative_valuation/`: the single-quarter pilot to `pilot/{quarter}/`, and the multi-quarter comparison of the RS models to `comparison/<run>/`.
 
 | Benchmark | Built from | Input |
 |---|---|---|

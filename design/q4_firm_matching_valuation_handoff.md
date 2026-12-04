@@ -22,9 +22,9 @@ Shuxin owns firm matching, valuation inputs, and the initial valuation benchmark
 | Matching audit | `_output/combined/2022Q4/matching_audit.json` | Source counts, matching rates, and cross-source link checks |
 | Firm characteristics | `_data/clean/firm_characteristics/2022Q4/firm_quarterly_provisional.parquet` | Eligible `quarter × permco` firms used by the Q4 benchmark |
 | Firm coverage | `_output/firm_characteristics/2022Q4/coverage_audit.json` and `firm_coverage.parquet` | Coverage and exclusion flags for all matched holdings firms |
-| RV results | `_output/relative_valuation/2022Q4/model_metrics.csv` | Placebo, beta, and four-characteristic scores |
-| RV predictions | `_output/relative_valuation/2022Q4/firm_predictions.parquet` | Keys, shared split, valuation target, and test predictions |
-| RV run metadata | `_output/relative_valuation/2022Q4/run_metadata.json` | Parameters, clipping bounds, first-stage regression, and input hash |
+| RV results | `_data/benchmarks/relative_valuation/pilot/2022Q4/model_metrics.csv` | Placebo, beta, and four-characteristic scores |
+| RV predictions | `_data/benchmarks/relative_valuation/pilot/2022Q4/firm_predictions.parquet` | Keys, shared split, valuation target, and test predictions |
+| RV run metadata | `_data/benchmarks/relative_valuation/pilot/2022Q4/run_metadata.json` | Parameters, clipping bounds, first-stage regression, and input hash |
 
 Raw and generated datasets and reports are ignored by Git. Each collaborator
 must generate them locally using their own WRDS access. The source scripts,
@@ -39,7 +39,7 @@ tests, and this handoff are intended to be shared through the repository.
 2. From the repository root, run:
 
    ```bash
-   python -m doit relative_valuation
+   python -m doit relative_valuation_pilot
    ```
 
    The task runs its required upstream steps if needed: S12 and S34 pulls and
@@ -121,7 +121,7 @@ sample. Extra firms are ignored; missing or nonfinite values cause an error so
 that models cannot silently use different samples.
 
 ```bash
-python src/valuation/relative_valuation.py --embeddings /path/to/embeddings.parquet
+python src/benchmarks/relative_valuation/relative_valuation.py --embeddings /path/to/embeddings.parquet
 ```
 
 An embedding run scores the baselines, embeddings alone, and embeddings plus the
@@ -130,7 +130,7 @@ the common intersection when coverage is incomplete, it can be selected
 explicitly:
 
 ```bash
-python src/valuation/relative_valuation.py --embeddings /path/to/embeddings.parquet \
+python src/benchmarks/relative_valuation/relative_valuation.py --embeddings /path/to/embeddings.parquet \
     --allow-partial-embeddings
 ```
 
@@ -147,7 +147,7 @@ monetary unit. The script does not independently establish that an external tabl
 has passed final-sample filters. It labels its status unverified.
 
 Alternative inputs and seeds write to a `comparison_<hash>` subdirectory under
-`_output/relative_valuation/2022Q4/`, preserving the default baseline. The hash
+`_data/benchmarks/relative_valuation/pilot/2022Q4/`, preserving the default baseline. The hash
 uses the input file hashes, seed, and intersection setting; metadata records the
 input files and output directory. No team embedding or final company sample has
 yet been supplied or evaluated.
@@ -181,5 +181,5 @@ Decisions for the team and Jeremy:
 
 Implementation details are in `src/holdings_pipeline/integrate_holdings.py`,
 `src/holdings_pipeline/build_q4_firm_characteristics.py`, and
-`src/valuation/relative_valuation.py`. See `src/holdings_pipeline/MERGE_NOTES.md`
+`src/benchmarks/relative_valuation/relative_valuation.py`. See `src/holdings_pipeline/MERGE_NOTES.md`
 for the broader integration checks.

@@ -1,4 +1,4 @@
-"""Plot Q4 valuation scores produced by valuation.compare_embeddings."""
+"""Plot Q4 valuation scores produced by compare_embeddings.py."""
 
 import argparse
 from pathlib import Path

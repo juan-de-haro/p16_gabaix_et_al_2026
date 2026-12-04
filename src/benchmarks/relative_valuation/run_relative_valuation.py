@@ -1,4 +1,4 @@
-"""Run relative valuation on the team's saved preprocessed and RS outputs.
+"""Run relative valuation on the saved preprocessed and RS outputs.
 
 Outputs are created in a new run directory. No raw data or API calls occur here.
 """
@@ -11,12 +11,12 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import pandas as pd
 
-from valuation.compare_embeddings import compare
-from valuation.plot_comparison import plot
+from benchmarks.relative_valuation.compare_embeddings import compare
+from benchmarks.relative_valuation.plot_comparison import plot
 
 MODELS = ("rs_binary", "rs_ranks", "rs_l_0", "rs_l_min")
 

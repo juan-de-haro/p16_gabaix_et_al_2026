@@ -141,10 +141,10 @@ unresolved.
 ### Initial relative valuation benchmark
 
 After building the provisional company table, run `python -m doit
-relative_valuation` in the project environment. This evaluates the paper's
+relative_valuation_pilot` in the project environment. This evaluates the paper's
 placebo, market-beta and four-characteristic reference models for 2022Q4.
 Results, the shared firm split, and run metadata are saved locally under
-`_output/relative_valuation/2022Q4/`. The [layer 4 notes](design/04_models_and_benchmarks.md#initial-relative-valuation-pilot)
+`_data/benchmarks/relative_valuation/pilot/2022Q4/`. The [layer 4 notes](design/04_models_and_benchmarks.md#initial-relative-valuation-pilot)
 describe the score, pilot assumptions, and optional embedding input.
 
 ## Setup
@@ -175,7 +175,7 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
 ## Directory structure
 
 - `src/holdings_pipeline/`: data pulls, cleaning, and holdings integration.
-- `src/valuation/`: valuation benchmarks and holdings-based models.
+- `src/benchmarks/relative_valuation/`: valuation benchmarks and holdings-based models.
 - `src/` examples, kept as starting points: `01_example_notebook_interactive.ipynb.py`
   (a ChartBook notebook), and `example_plot.py`, `example_table.py` and
   `pandas_to_latex_demo.py`, which write the figure and tables that the example

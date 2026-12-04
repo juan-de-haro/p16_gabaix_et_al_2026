@@ -36,12 +36,12 @@ DOIT_CONFIG = {
         "preprocess",
         "rs_embeddings",
         "placebo_embeddings",
-        "relative_valuation_team",
+        "relative_valuation",
         "figures",
         "text_embeddings",
         "tables",
         # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
-        # firm_characteristics, relative_valuation) is left out while the team
+        # firm_characteristics, relative_valuation_pilot) is left out while the team
         # works with S12 only. Run it by name.
         "summary_stats",
         "example_plot",
@@ -704,17 +704,17 @@ def task_firm_characteristics():
     }
 
 
-def task_relative_valuation():
+def task_relative_valuation_pilot():
     """Run provisional single-quarter relative valuation reference models."""
     from doit.tools import config_changed
 
     quarter = str(pd.Period(_pipeline_quarter_end(), freq="Q"))
-    report = OUTPUT_DIR / "relative_valuation" / quarter
+    report = DATA_DIR / "benchmarks" / "relative_valuation" / "pilot" / quarter
     return {
         "actions": [
             [
                 sys.executable,
-                "src/valuation/relative_valuation.py",
+                "src/benchmarks/relative_valuation/relative_valuation.py",
                 "--quarter",
                 quarter,
             ]
@@ -725,7 +725,7 @@ def task_relative_valuation():
             / "firm_characteristics"
             / quarter
             / "firm_quarterly_provisional.parquet",
-            "src/valuation/relative_valuation.py",
+            "src/benchmarks/relative_valuation/relative_valuation.py",
         ],
         "task_dep": ["firm_characteristics"],
         "targets": [
@@ -738,7 +738,7 @@ def task_relative_valuation():
     }
 
 
-def _team_rv_outputs_complete(root, quarters):
+def _rv_outputs_complete(root, quarters):
     """Detect deleted outputs even when the latest-run pointer still exists."""
     import json
 
@@ -785,16 +785,16 @@ def _team_rv_outputs_complete(root, quarters):
         return False
 
 
-def task_relative_valuation_team():
+def task_relative_valuation():
     """Compare RS models on the common preprocessed sample for each quarter."""
-    from valuation.run_team_rv import MODELS
+    from benchmarks.relative_valuation.run_relative_valuation import MODELS
 
-    root = OUTPUT_DIR / "relative_valuation" / "team_comparison"
+    root = DATA_DIR / "benchmarks" / "relative_valuation" / "comparison"
     dependencies = [
-        "src/valuation/run_team_rv.py",
-        "src/valuation/compare_embeddings.py",
-        "src/valuation/relative_valuation.py",
-        "src/valuation/plot_comparison.py",
+        "src/benchmarks/relative_valuation/run_relative_valuation.py",
+        "src/benchmarks/relative_valuation/compare_embeddings.py",
+        "src/benchmarks/relative_valuation/relative_valuation.py",
+        "src/benchmarks/relative_valuation/plot_comparison.py",
     ]
     for quarter in QUARTERS:
         dependencies += [
@@ -810,7 +810,7 @@ def task_relative_valuation_team():
         "actions": [
             [
                 sys.executable,
-                "src/valuation/run_team_rv.py",
+                "src/benchmarks/relative_valuation/run_relative_valuation.py",
                 "--data-dir",
                 str(DATA_DIR),
                 "--output-root",
@@ -822,7 +822,7 @@ def task_relative_valuation_team():
         "file_dep": dependencies,
         "task_dep": ["rs_embeddings", "placebo_embeddings"],
         "targets": [root / "latest.json"],
-        "uptodate": [partial(_team_rv_outputs_complete, root, QUARTERS)],
+        "uptodate": [partial(_rv_outputs_complete, root, QUARTERS)],
         "clean": [],
     }
 

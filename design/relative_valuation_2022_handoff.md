@@ -1,16 +1,16 @@
 # 2022 S12 relative valuation: integration handoff
 
 Status: exploratory within-quarter evaluation, ready for team review. Uses the
-new five-day S12 report window and team common preprocessing. RS-L, text
+new five-day S12 report window and common preprocessing. RS-L, text
 embeddings and 2005–2022 historical evaluation remain outstanding. Do not label
 these 2022 means as the paper's historical averages or a temporal forecast.
 
 ## Run and provenance
 
-After pulling the clean S12 and JKP inputs and generating the team RS and
-placebo embeddings, run `uv run doit relative_valuation_team`. It consumes all
+After pulling the clean S12 and JKP inputs and generating the RS and
+placebo embeddings, run `uv run doit relative_valuation`. It consumes all
 four quarters of the fixed sample, selecting K=4 and K=128 features, and stores
-unique runs under `_output/relative_valuation/team_comparison/<run>/`.
+unique runs under `_data/benchmarks/relative_valuation/comparison/<run>/`.
 `latest.json` points to the last successful run; prior runs are not overwritten.
 The task depends on the quarterly firm, holdings, asset and metadata files and
 rebuilds if a recorded output disappears. No external text API calls are needed

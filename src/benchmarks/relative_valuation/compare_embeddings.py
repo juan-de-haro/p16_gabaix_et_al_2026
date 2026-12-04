@@ -1,6 +1,7 @@
 """Compare named embedding models on a single audited firm universe.
 
-Example: python -m valuation.compare_embeddings --firm-table firms.parquet \
+Example: python -m benchmarks.relative_valuation.compare_embeddings \
+  --firm-table firms.parquet \
   --model rs_binary=binary.parquet --model rs_l_min=level.parquet \
   --placebo placebo.parquet --dimensions 4 --output-dir /path/to/new/run
 """
@@ -13,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from valuation.relative_valuation import KEY, evaluate
+from benchmarks.relative_valuation.relative_valuation import KEY, evaluate
 
 
 def select_dimensions(table, quarter, dimensions, name):
@@ -56,7 +57,7 @@ def compare(
     if not all(isinstance(n, str) and n.strip() for n in models):
         raise ValueError("Model names must be nonempty strings")
     # Check the entire candidate firm table before selecting any intersection.
-    from valuation.relative_valuation import prepare_inputs
+    from benchmarks.relative_valuation.relative_valuation import prepare_inputs
 
     initial, _, _, _ = prepare_inputs(firms, quarter)
     initial_ids = set(initial.permco)

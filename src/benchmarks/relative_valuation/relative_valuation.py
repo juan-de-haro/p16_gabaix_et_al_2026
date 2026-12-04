@@ -1,16 +1,18 @@
 """2022Q4 relative valuation pilot, based on the course's 2026 paper.
 
 Run from the repository root after building the provisional company table:
-    python src/valuation/relative_valuation.py
-    python src/valuation/relative_valuation.py --embeddings /path/to/embeddings.parquet
+    python src/benchmarks/relative_valuation/relative_valuation.py
+    python src/benchmarks/relative_valuation/relative_valuation.py \
+        --embeddings /path/to/embeddings.parquet
 
 The optional embedding table must have quarter, permco and numeric emb_* columns.
 By default it must cover every firm. An explicit --allow-partial-embeddings
 restricts all models to the audited intersection before clipping, residualizing,
 and splitting. --firm-table selects an alternative company table.
 Results and the firm-level split/predictions are written to
-_output/relative_valuation/2022Q4/. The input sample is provisional: S12/S34
-economic overlap, final joint filters and final sample winsorization are pending.
+_data/benchmarks/relative_valuation/pilot/2022Q4/. The input sample is provisional:
+S12/S34 economic overlap, final joint filters and final sample winsorization are
+pending.
 
 Paper procedure: estimate log(me) on log(be) across the whole quarter, then
 explain its residual using an 80/20 firm split and ridge with 10-fold training
@@ -26,7 +28,7 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import numpy as np
 import pandas as pd
@@ -256,7 +258,7 @@ def run(
     allow_partial_embeddings=False,
 ):
     data_dir = Path(data_dir or config("DATA_DIR"))
-    output_dir = Path(output_dir or config("OUTPUT_DIR"))
+    output_dir = Path(output_dir or data_dir / "benchmarks")
     period = str(pd.Period(quarter, freq="Q"))
     path = (
         Path(firm_table)
@@ -274,7 +276,7 @@ def run(
     metrics, predictions, meta = evaluate(
         firms, period, embeddings, seed, allow_partial_embeddings
     )
-    dest = output_dir / "relative_valuation" / period
+    dest = output_dir / "relative_valuation" / "pilot" / period
     meta["firm_input_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
     meta["firm_input"] = str(path.resolve())
     meta["sample_source"] = (

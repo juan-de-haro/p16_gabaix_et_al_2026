@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from valuation.compare_embeddings import compare, select_dimensions
+from benchmarks.relative_valuation.compare_embeddings import compare, select_dimensions
 
 
 def sample_firms(n=60):
