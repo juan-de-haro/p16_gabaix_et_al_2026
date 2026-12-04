@@ -37,7 +37,7 @@
 The rest of Appendix D runs later:
 
 - **Layer 3, [preprocessing](03_preprocessing.md):** the firm universe (micro/nano caps, book equity, missing characteristics; D.1.2), the 75% concentration rule and the iterative 20 × 20 screen (D.1.3), and the recomputation of portfolio weights. These are shared by every model and benchmark.
-- **Layer 4, [models and benchmarks](04_application_inputs.md):** winsorizing the characteristics (D.1.2) and the centered, winsorized log holdings (D.1.3). Only some benchmarks and models use them.
+- **Layer 4, [models and benchmarks](04_models_and_benchmarks.md):** winsorizing the characteristics (D.1.2) and the centered, winsorized log holdings (D.1.3). Only some benchmarks and models use them.
 
 ## Tables at a glance
 
