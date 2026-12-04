@@ -16,7 +16,7 @@ cross section, 2022Q4 (Section 5.2). The default quarter is
 PAPER_CROSS_SECTION_QUARTER in settings.py, which stays 2022Q4 when the sample
 period is extended, so the results compare with the paper.
 
-Outputs follow the common format of design/04_application_inputs.md:
+Outputs follow the common format of design/04_models_and_benchmarks.md:
 
     DATA_DIR/embeddings/{model}/asset/YYYYQn.parquet     quarter, permco, emb_*
     DATA_DIR/embeddings/{model}/metadata/YYYYQn.json     what the run used

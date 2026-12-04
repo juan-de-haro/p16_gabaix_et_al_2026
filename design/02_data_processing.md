@@ -37,7 +37,7 @@
 The rest of Appendix D runs later:
 
 - **Layer 3, [preprocessing](03_preprocessing.md):** the firm universe (micro/nano caps, book equity, missing characteristics; D.1.2), the 75% concentration rule and the iterative 20 × 20 screen (D.1.3), and the recomputation of portfolio weights. These are shared by every model and benchmark.
-- **Layer 4, [application inputs](04_application_inputs.md):** winsorizing the characteristics (D.1.2) and the centered, winsorized log holdings (D.1.3). Only some benchmarks and models use them.
+- **Layer 4, [models and benchmarks](04_models_and_benchmarks.md):** winsorizing the characteristics (D.1.2) and the centered, winsorized log holdings (D.1.3). Only some benchmarks and models use them.
 
 ## Tables at a glance
 
@@ -72,7 +72,7 @@ The rest of Appendix D runs later:
 
 ### `firm_monthly`
 
-- **Script:** `clean_firms.py`
+- **Script:** `clean_firm_monthly.py` (`uv run doit firm_monthly`), from the raw CRSP monthly files of the sample years; see [04_models_and_benchmarks.md](04_models_and_benchmarks.md#firm_monthly) for the securities and the return weights
 - **One row per:** month × firm
 - **Key:** `month`, `permco`
 
@@ -80,10 +80,11 @@ The rest of Appendix D runs later:
 |---|---|
 | `month` | Month-end date |
 | `permco` | Firm |
-| `ret` | Monthly total return, market-cap weighted across PERMNOs |
-| `me` | Market cap (sum across PERMNOs). **Source of truth for `me`.** |
+| `ret` | Monthly total return, weighted across PERMNOs by the previous month's market cap (delisting returns included) |
+| `me` | Market cap in millions of USD (sum across PERMNOs). **Source of truth for `me`.** |
+| `n_securities`, `n_return_securities` | PERMNOs of the firm in the month, and those with a return |
 
-This table covers **all** CRSP common stocks, not only the quarterly universe. It is not restricted in layer 3: the application inputs (layer 4) pick the firms they need. For example, the comovement benchmark uses returns in quarter *t* for firms in the universe of quarter *t − 1*.
+This table covers **all** CRSP common stocks, not only the quarterly universe. It is not restricted in layer 3: the models and benchmarks (layer 4) pick the firms they need. For example, the comovement benchmark uses returns in quarter *t* for firms in the universe of quarter *t − 1*.
 
 ### `firm_quarterly`
 

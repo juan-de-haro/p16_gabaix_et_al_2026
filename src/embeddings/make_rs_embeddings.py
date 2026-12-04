@@ -1,7 +1,7 @@
 """Estimate recommender system (RS) embeddings by PCA, one quarter and one variant.
 
 Implements the four PCA variants of Gabaix, Koijen, Richmond and Yogo, Section
-3.2 (pp. 12-13), equation (7), as specified in design/04_application_inputs.md:
+3.2 (pp. 12-13), equation (7), as specified in design/04_models_and_benchmarks.md:
 
     rs_binary  1 for a held position, 0 otherwise
     rs_ranks   percentile rank of the position within the investor, 0 otherwise

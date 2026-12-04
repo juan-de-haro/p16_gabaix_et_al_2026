@@ -1,0 +1,569 @@
+"""Relative valuation (RV) benchmark, one quarter per run (Figures 5 and 6).
+
+Implements the relative valuation benchmark of Gabaix, Koijen, Richmond and
+Yogo, Section 4.1 (eqs. 13-15) and Section 7.1. Do the asset embeddings explain
+why some firms are valued higher than others in the same quarter? The scoring
+is in relative_valuation.py (one model) and compare_embeddings.py (every model
+on the same firms, target, split and placebo); this module runs it on the
+saved tables of one quarter, saves the results, and pools the quarters.
+
+Steps for one quarter:
+
+    1. Universe: the firms of the preprocessed tables of the quarter
+       (firm_quarterly and holdings have the same firms). Every model must
+       cover all of them with finite values, or the run stops.
+    2. Eq. (13): the valuation target is the residual of log market equity on
+       log book equity, across every firm of the quarter.
+    3. Split the firms once, for every model: 80% train, 20% test (seed 32800).
+    4. Eq. (14): ridge regression of the target on the standardized
+       embeddings, penalty chosen by ten-fold cross-validation on the training
+       firms. Models: the placebo, Beta (beta_60m), the four characteristics,
+       and each RS variant at K = 4 (base), 10 (large) and 128, alone and with
+       the four characteristics (Figure 6).
+    5. Eq. (15), for the quarter: RV = 1 - Var(test error) / Var(test target).
+
+`summarize` pools the quarters: eq. (15) averages the RV of each quarter, over
+two windows: `paper`, the quarters of PAPER_SAMPLE_QUARTERS (2005Q1-2022Q4)
+that are in the sample (Figures 5 and 6), and `sample`, every quarter scored.
+
+The ridge regressions are small (about 1,700 firms), so the run keeps BLAS to
+one thread: with a thread per core, the threads compete and a quarter takes
+minutes instead of seconds.
+
+Reads, for the quarter:
+
+    DATA_DIR/preprocessed/firm_quarterly/YYYYQn.parquet  universe, me, be, chars
+    DATA_DIR/preprocessed/holdings/YYYYQn.parquet        only to check the inputs
+    DATA_DIR/embeddings/{model}/asset/YYYYQn.parquet     RS variants and placebo
+    DATA_DIR/embeddings/{model}/metadata/YYYYQn.json     their provenance
+
+and rejects an embedding whose metadata records other holdings, or another
+asset file, than the files on disk.
+
+Writes, in DATA_DIR/benchmarks/relative_valuation/:
+
+    split/YYYYQn.parquet        permco, split (train, test), valuation target
+    predictions/YYYYQn.parquet  prediction of each test firm, by model and K
+    results/YYYYQn.parquet      RV of each model and K in the quarter
+    metadata/YYYYQn.json        what the run used and wrote
+
+and, with --summary, summary/results.parquet and summary/metadata.json.
+
+Usage, from the project root (or `uv run doit relative_valuation`):
+
+    SCRIPT=src/benchmarks/relative_valuation/run_relative_valuation.py
+    uv run python $SCRIPT --quarter 2022Q4
+    uv run python $SCRIPT --summary
+"""
+
+import argparse
+import json
+import os
+import platform
+import sys
+import time
+import warnings
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+import numpy as np
+import pandas as pd
+import pyarrow
+import sklearn
+from threadpoolctl import threadpool_limits
+
+from benchmarks.relative_valuation.compare_embeddings import compare
+from benchmarks.relative_valuation.relative_valuation import ALPHAS, CHARS, KEY
+from embeddings.make_rs_embeddings import file_sha256, git_state
+from holdings_pipeline.pull_s12 import sample_dates
+from settings import PAPER_SAMPLE_QUARTERS, config
+
+DATA_DIR = Path(config("DATA_DIR"))
+OUT_DIR = DATA_DIR / "benchmarks" / "relative_valuation"
+TABLES = ("split", "predictions", "results")
+SUMMARY_TABLES = ("results",)
+METADATA = "metadata"
+
+SEED = 32800
+# Base and large models of Figures 5 and 6 (Section 7.1), and a high-dimensional
+# one (the dimension of Figure 8) as a diagnostic.
+BASE_K = 4
+LARGE_K = 10
+HIGH_K = 128
+DIMENSIONS = (BASE_K, LARGE_K, HIGH_K)
+
+RS_VARIANTS = ("rs_binary", "rs_ranks", "rs_l_0", "rs_l_min")
+EMBEDDINGS = (*RS_VARIANTS, "placebo")
+# Every model, in the order of Figure 5.
+LABELS = {
+    "placebo": "Placebo",
+    "beta": "Beta",
+    "chars": "Chars",
+    "rs_binary": "RS-Binary",
+    "rs_ranks": "RS-Ranks",
+    "rs_l_0": "RS-L-0",
+    "rs_l_min": "RS-L-Min",
+}
+RESULT_KEY = ["model", "spec", "n_dimensions"]
+# A placebo RV this far above zero means the target or the split leaks.
+PLACEBO_WARN = 0.02
+
+
+# ---------------------------------------------------------------- quarters
+
+
+def quarter_date(quarter):
+    return pd.Period(quarter, freq="Q").end_time.normalize()
+
+
+def sample_quarters():
+    """Quarters of the sample period, the ones task_preprocess builds: every
+    quarter wholly inside START_DATE to END_DATE."""
+    start, end = sample_dates()
+    return [
+        str(p)
+        for p in pd.period_range(start, end, freq="Q")
+        if p.start_time >= start and p.end_time.normalize() <= end
+    ]
+
+
+def in_paper_window(quarter):
+    """Whether the quarter is in the paper's sample (Figures 5 and 6)."""
+    first, last = (pd.Period(q, freq="Q") for q in PAPER_SAMPLE_QUARTERS)
+    return first <= pd.Period(quarter, freq="Q") <= last
+
+
+# ---------------------------------------------------------------- paths
+
+
+def input_paths(quarter, data_dir=DATA_DIR):
+    data_dir = Path(data_dir)
+    return {
+        "firm_quarterly": data_dir
+        / "preprocessed"
+        / "firm_quarterly"
+        / f"{quarter}.parquet",
+        "holdings": data_dir / "preprocessed" / "holdings" / f"{quarter}.parquet",
+        "embeddings": {
+            m: data_dir / "embeddings" / m / "asset" / f"{quarter}.parquet"
+            for m in EMBEDDINGS
+        },
+        "embedding_metadata": {
+            m: data_dir / "embeddings" / m / "metadata" / f"{quarter}.json"
+            for m in EMBEDDINGS
+        },
+    }
+
+
+def output_path(table, quarter, out_dir=OUT_DIR):
+    return Path(out_dir) / table / f"{quarter}.parquet"
+
+
+def summary_path(table, out_dir=OUT_DIR):
+    return Path(out_dir) / "summary" / f"{table}.parquet"
+
+
+def _shown(path, data_dir):
+    # Relative to data_dir without resolving symlinks, so every input keeps its
+    # table name.
+    try:
+        relative = os.path.relpath(Path(path).absolute(), Path(data_dir).absolute())
+    except ValueError:  # another drive on Windows
+        return str(Path(path).absolute())
+    return Path(relative).as_posix()
+
+
+# ---------------------------------------------------------------- inputs
+
+
+def load_inputs(quarter, data_dir=DATA_DIR):
+    """Firms, embeddings and the hashes of every input of the quarter.
+
+    Raises if holdings and firm_quarterly have other firms, or if an embedding
+    was estimated on other holdings or its asset file changed since.
+    """
+    paths = input_paths(quarter, data_dir)
+    firms = pd.read_parquet(paths["firm_quarterly"])
+    keys = pd.read_parquet(paths["holdings"], columns=["quarter", "permco"])
+    if set(keys.permco) != set(firms.permco):
+        raise ValueError(f"{quarter}: preprocessed holdings and firms differ")
+    holdings_hash = file_sha256(paths["holdings"])
+    hashes = {
+        "firm_quarterly": file_sha256(paths["firm_quarterly"]),
+        "holdings": holdings_hash,
+    }
+    vectors = {}
+    for model in EMBEDDINGS:
+        path = paths["embeddings"][model]
+        meta_path = paths["embedding_metadata"][model]
+        meta = json.loads(Path(meta_path).read_text())
+        if meta["input"]["file_sha256"] != holdings_hash:
+            raise ValueError(
+                f"{quarter} {model}: stale holdings input; rerun "
+                f"`uv run doit rs_embeddings placebo_embeddings`"
+            )
+        asset_hash = file_sha256(path)
+        if meta["outputs"]["asset"]["sha256"] != asset_hash:
+            raise ValueError(f"{quarter} {model}: asset output hash mismatch")
+        vectors[model] = pd.read_parquet(path)
+        hashes[f"{model}:asset"] = asset_hash
+        hashes[f"{model}:metadata"] = file_sha256(meta_path)
+    return firms, vectors, hashes
+
+
+# ---------------------------------------------------------------- scoring
+
+
+def _result_rows(metrics, k):
+    """The rows of compare()'s metrics as (model, spec, n_dimensions)."""
+    rows = []
+    for row in metrics.to_dict("records"):
+        name = row["model"]
+        if name.startswith("placebo_"):
+            key = ("placebo", "embeddings", k)
+        elif name == "beta":
+            key = ("beta", "embeddings", 1)
+        elif name == "characteristics_4":
+            key = ("chars", "embeddings", len(CHARS))
+        elif name == "embeddings":
+            key = (row["embedding_method"], "embeddings", k)
+        elif name == "embeddings_plus_characteristics":
+            key = (row["embedding_method"], "plus_chars", k)
+        else:
+            raise ValueError(f"Unknown model in the metrics: {name}")
+        rows.append(
+            dict(
+                zip(RESULT_KEY, key),
+                n_features=row["n_features"],
+                rv=row["paper_rv_variance_ratio"],
+                r2_sse=row["test_r2_sse"],
+                alpha=row["ridge_alpha"],
+                alpha_on_grid_edge=row["ridge_alpha"] in (ALPHAS[0], ALPHAS[-1]),
+                cv_mse=row["cv_mse"],
+                n_train=row["n_train"],
+                n_test=row["n_test"],
+                source=name,
+            )
+        )
+    return rows
+
+
+def evaluate(quarter, firms, vectors, dimensions=DIMENSIONS, log=print):
+    """Score every model at every K on one split. Returns (tables, per_k)."""
+    split, results, predictions, per_k = None, [], [], {}
+    for k in dimensions:
+        start = time.perf_counter()
+        metrics, preds, meta = compare(
+            firms,
+            {m: vectors[m] for m in RS_VARIANTS},
+            vectors["placebo"],
+            quarter,
+            k,
+            SEED,
+            repeat_baselines=False,
+        )
+        first = preds[RS_VARIANTS[0]]
+        keys = first[KEY + ["split", "valuation_residual"]]
+        if split is None:
+            split = keys
+        elif not keys.equals(split):
+            raise ValueError(f"{quarter}: the split differs between K values")
+        rows = _result_rows(metrics, k)
+        if k != dimensions[0]:
+            # Beta and the characteristics do not depend on K: keep them once.
+            rows = [r for r in rows if r["model"] not in ("beta", "chars")]
+        results.extend(rows)
+        test = first["split"].eq("test")
+        for row in rows:
+            source = preds[
+                row["model"] if row["model"] in RS_VARIANTS else RS_VARIANTS[0]
+            ]
+            predictions.append(
+                source.loc[test, KEY].assign(
+                    model=row["model"],
+                    spec=row["spec"],
+                    n_dimensions=row["n_dimensions"],
+                    prediction=source.loc[test, row["source"]].to_numpy(),
+                )
+            )
+        per_k[k] = {
+            "seconds": round(time.perf_counter() - start, 1),
+            "common_firms": meta["common_firms"],
+            "excluded_permcos": meta["excluded_permcos"],
+            "coverage": meta["coverage"],
+            "per_model": meta["per_model"],
+        }
+        log(f"  K={k}: {meta['common_firms']} firms, {per_k[k]['seconds']:.0f}s")
+    order = {m: i for i, m in enumerate(LABELS)}
+    results = (
+        pd.DataFrame(results)
+        .drop(columns="source")
+        .sort_values(
+            ["spec", "model", "n_dimensions"],
+            key=lambda c: c.map(order) if c.name == "model" else c,
+        )
+        .reset_index(drop=True)
+    )
+    results.insert(0, "quarter", quarter_date(quarter))
+    results.insert(2, "label", results["model"].map(LABELS))
+    tables = {
+        "split": split.reset_index(drop=True),
+        "predictions": pd.concat(predictions, ignore_index=True),
+        "results": results,
+    }
+    return tables, per_k
+
+
+def run_checks(results):
+    """Warnings worth reading before the results."""
+    checks = {"warnings": []}
+    placebo = results[results["model"].eq("placebo")]
+    worst = placebo["rv"].max()
+    if worst > PLACEBO_WARN:
+        checks["warnings"].append(f"placebo RV {worst:.4f} > {PLACEBO_WARN}")
+    edges = results[results["alpha_on_grid_edge"] & results["model"].ne("placebo")]
+    if not edges.empty:
+        checks["warnings"].append(
+            "alpha on the grid edge: "
+            + ", ".join(
+                f"{m} K={k}{' +chars' if s == 'plus_chars' else ''}"
+                for m, s, k in zip(edges["model"], edges["spec"], edges["n_dimensions"])
+            )
+        )
+    for message in checks["warnings"]:
+        warnings.warn(message, stacklevel=2)
+    return checks
+
+
+def _versions():
+    return {
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "pandas": pd.__version__,
+        "pyarrow": pyarrow.__version__,
+        "scikit-learn": sklearn.__version__,
+    }
+
+
+def run_metadata(quarter, hashes, per_k, paths, checks, dimensions, data_dir, seconds):
+    inputs = input_paths(quarter, data_dir)
+    shown = {
+        "firm_quarterly": inputs["firm_quarterly"],
+        "holdings": inputs["holdings"],
+        **{f"{m}:asset": p for m, p in inputs["embeddings"].items()},
+        **{f"{m}:metadata": p for m, p in inputs["embedding_metadata"].items()},
+    }
+    return {
+        "benchmark": "relative_valuation",
+        "quarter": quarter,
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "seconds": round(seconds, 1),
+        "input": {
+            name: {"path": _shown(path, data_dir), "file_sha256": hashes[name]}
+            for name, path in shown.items()
+        },
+        "parameters": {
+            "seed": SEED,
+            "test_size": 0.2,
+            "cv_folds": 10,
+            "alpha_grid": ALPHAS.tolist(),
+            "dimensions": list(dimensions),
+            "rs_variants": list(RS_VARIANTS),
+            "characteristics": list(CHARS),
+            "target": "eq. (13): residual of log me on log be, every firm",
+            "regression": "eq. (14): ridge on standardized x, penalty by ten-fold "
+            "CV on the training firms",
+            "score": "eq. (15): 1 - Var(test error) / Var(test target)",
+        },
+        "per_k": {str(k): v for k, v in per_k.items()},
+        "checks": checks,
+        "code": {
+            "script": "src/benchmarks/relative_valuation/run_relative_valuation.py",
+            **git_state(),
+        },
+        "versions": _versions(),
+        "outputs": {
+            name: {"file": _shown(path, data_dir), "sha256": file_sha256(path)}
+            for name, path in paths.items()
+        },
+    }
+
+
+def run(quarter, data_dir=DATA_DIR, out_dir=OUT_DIR, dimensions=DIMENSIONS, log=print):
+    """Score one quarter and save every table and the metadata."""
+    start = time.perf_counter()
+    with threadpool_limits(limits=1):
+        firms, vectors, hashes = load_inputs(quarter, data_dir)
+        tables, per_k = evaluate(quarter, firms, vectors, dimensions, log)
+    checks = run_checks(tables["results"])
+    paths = {}
+    for name in TABLES:
+        path = output_path(name, quarter, out_dir)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tables[name].to_parquet(path, index=False)
+        paths[name] = path
+    meta = run_metadata(
+        quarter,
+        hashes,
+        per_k,
+        paths,
+        checks,
+        dimensions,
+        data_dir,
+        time.perf_counter() - start,
+    )
+    meta_path = Path(out_dir) / METADATA / f"{quarter}.json"
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
+    meta_path.write_text(json.dumps(meta, indent=2, default=_json_default) + "\n")
+    return tables, checks
+
+
+# ---------------------------------------------------------------- summary
+
+
+def summarize_window(results, quarters):
+    """Eq. (15): the mean RV of each result over the quarters.
+
+    Only results scored in every quarter are kept (the others are returned in
+    `incomplete`), so every mean is over the same quarters.
+    """
+    quarters = sorted(quarters)
+    results = results[results["quarter"].isin([quarter_date(q) for q in quarters])]
+    coverage = results.groupby(RESULT_KEY)["quarter"].nunique()
+    complete = coverage[coverage.eq(len(quarters))].index
+    incomplete = sorted(set(coverage.index) - set(complete))
+    results = results.set_index(RESULT_KEY).loc[complete].reset_index()
+    pooled = (
+        results.groupby(RESULT_KEY)
+        .agg(
+            rv=("rv", "mean"),
+            rv_quarter_sd=("rv", "std"),
+            n_quarters=("rv", "size"),
+            r2_sse=("r2_sse", "mean"),
+            alpha_median=("alpha", "median"),
+            n_test_firms=("n_test", "mean"),
+        )
+        .reset_index()
+    )
+    pooled["rv_se_quarters"] = pooled["rv_quarter_sd"] / np.sqrt(pooled["n_quarters"])
+    order = {m: i for i, m in enumerate(LABELS)}
+    pooled = pooled.sort_values(
+        ["spec", "model", "n_dimensions"],
+        key=lambda c: c.map(order) if c.name == "model" else c,
+    ).reset_index(drop=True)
+    pooled.insert(1, "label", pooled["model"].map(LABELS))
+    pooled["first_quarter"] = quarters[0]
+    pooled["last_quarter"] = quarters[-1]
+    return pooled, incomplete
+
+
+def summarize(quarters=None, out_dir=OUT_DIR, log=print):
+    """Pool the saved quarters into the summary table (Figures 5 and 6).
+
+    Two windows: `paper`, the quarters of PAPER_SAMPLE_QUARTERS, and `sample`,
+    every quarter given (default: sample_quarters). A window with no quarter is
+    skipped. Raises if a quarter has no saved results.
+    """
+    quarters = sorted(quarters if quarters is not None else sample_quarters())
+    if not quarters:
+        raise ValueError("No quarter to summarize")
+    missing = [q for q in quarters if not output_path("results", q, out_dir).exists()]
+    if missing:
+        raise FileNotFoundError(
+            f"No relative valuation results for {', '.join(missing)} in {out_dir}: "
+            "run `uv run doit relative_valuation`"
+        )
+    results = pd.concat(
+        [pd.read_parquet(output_path("results", q, out_dir)) for q in quarters],
+        ignore_index=True,
+    )
+    windows = {
+        "paper": [q for q in quarters if in_paper_window(q)],
+        "sample": quarters,
+    }
+    pooled, notes = [], {}
+    for window, qs in windows.items():
+        if not qs:
+            notes[window] = "no scored quarter in the window"
+            continue
+        table, incomplete = summarize_window(results, qs)
+        pooled.append(table.assign(window=window))
+        if incomplete:
+            message = f"{window}: left out, not scored in every quarter: " + ", ".join(
+                f"{m} {s} K={k}" for m, s, k in incomplete
+            )
+            notes[window] = message
+            warnings.warn(message, stacklevel=2)
+        log(f"  {window}: {qs[0]} to {qs[-1]}, {len(qs)} quarters")
+    table = pd.concat(pooled, ignore_index=True)
+    path = summary_path("results", out_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    table.to_parquet(path, index=False)
+    meta = {
+        "benchmark": "relative_valuation",
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "quarters": quarters,
+        "windows": windows,
+        "paper_sample_quarters": list(PAPER_SAMPLE_QUARTERS),
+        "score": "eq. (15): mean over the quarters of the RV of each quarter",
+        "notes": notes,
+        "inputs": {
+            q: file_sha256(output_path("results", q, out_dir)) for q in quarters
+        },
+        "code": {
+            "script": "src/benchmarks/relative_valuation/run_relative_valuation.py",
+            **git_state(),
+        },
+        "versions": _versions(),
+        "outputs": {
+            "results": {"file": _shown(path, out_dir), "sha256": file_sha256(path)}
+        },
+    }
+    meta_path = Path(out_dir) / "summary" / "metadata.json"
+    meta_path.write_text(json.dumps(meta, indent=2, default=_json_default) + "\n")
+    return table
+
+
+def _json_default(value):
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.floating):
+        return float(value)
+    if isinstance(value, np.bool_):
+        return bool(value)
+    raise TypeError(f"Not JSON serializable: {type(value)}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--quarter", help="quarter to score, such as 2022Q4")
+    group.add_argument(
+        "--summary", action="store_true", help="pool the saved quarters (Figure 5)"
+    )
+    parser.add_argument(
+        "--quarters",
+        nargs="+",
+        help="with --summary: the quarters to pool (default: the sample's)",
+    )
+    args = parser.parse_args()
+    if args.quarters and not args.summary:
+        parser.error("--quarters goes with --summary")
+
+    start = time.perf_counter()
+    if args.summary:
+        print("Relative valuation benchmark, summary")
+        results = summarize(args.quarters)
+        columns = ["window", "label", "spec", "n_dimensions", "rv", "rv_se_quarters"]
+    else:
+        print(f"Relative valuation benchmark, {args.quarter}")
+        tables, checks = run(args.quarter)
+        results = tables["results"]
+        columns = ["label", "spec", "n_dimensions", "rv", "alpha", "r2_sse"]
+        for message in checks["warnings"]:
+            print(f"warning: {message}")
+    with pd.option_context("display.width", 200, "display.max_rows", 200):
+        print(results[columns].round(4).to_string(index=False))
+    print(f"{time.perf_counter() - start:.0f}s")
