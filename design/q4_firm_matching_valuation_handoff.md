@@ -209,3 +209,33 @@ Implementation details are in `src/holdings_pipeline/integrate_holdings.py`,
 `src/holdings_pipeline/build_q4_firm_characteristics.py`, and
 `src/valuation/relative_valuation.py`. See `src/holdings_pipeline/MERGE_NOTES.md`
 for the broader integration checks.
+
+## Multi-model RV interface (synthetic validation only)
+
+`valuation.compare_embeddings` compares named models using a single explicit
+quarterly firm table, external placebo and shared firm intersection. The first
+`K` numbered features (`emb_0` through `emb_(K-1)`) are selected by numeric
+index; the placebo always uses its first four dimensions. By default every
+model and placebo must cover the entire firm table with finite values. Use
+`--allow-intersection` only when an audited intersection is intended; all
+baselines, clipping, target construction and the split then use that same
+intersection. The program records per-model exclusions, input hashes, split
+and settings; it refuses to overwrite an existing output directory.
+
+Example after the team's preprocessed Q4 inputs and models are available:
+
+```bash
+PYTHONPATH=src python -m valuation.compare_embeddings \
+  --firm-table _data/preprocessed/firm_quarterly/2022Q4.parquet \
+  --model rs_binary=_data/embeddings/rs_binary/asset/2022Q4.parquet \
+  --model rs_l_min=_data/embeddings/rs_l_min/asset/2022Q4.parquet \
+  --placebo _data/embeddings/placebo/asset/2022Q4.parquet \
+  --dimensions 4 --quarter 2022Q4 --output-dir _output/rv_comparison/example
+```
+
+The command writes metrics, firm-level split and predictions for each model,
+and metadata. The common-universe interface and inputs have been validated
+with synthetic data only; final paths, samples and real outputs need to be
+checked after the upstream PRs merge and data are rebuilt. Output remains a
+cross-sectional evaluation: target construction and clipping use all firms
+in the common quarter before the train/test split; it is not a temporal test.
