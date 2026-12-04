@@ -62,7 +62,7 @@ PCA variants of the recommender system: RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min
 - **Script:** `src/embeddings/make_rs_embeddings.py`
 - **Run:** `uv run python src/embeddings/make_rs_embeddings.py --quarter 2022Q4 --model rs_l_min`. One quarter and one variant per run, about 3 seconds each. `uv run doit rs_embeddings` runs every quarter × variant as subtasks (`rs_embeddings:rs_l_min:2022Q4`, …).
 - **Tests:** `uv run pytest tests/test_rs_embeddings.py`
-- **Figure 3:** `uv run doit figure3` (`src/embeddings/plot_figure3.py`) averages the `components` tables of every estimated quarter and writes `_output/figure3_rs_variance_explained.{png,pdf,csv}`.
+- **Figure 3:** `uv run doit figures:figure03_rs_variance_explained` (or `uv run doit figures` for every figure) (`src/embeddings/plot_figure3.py`) averages the `components` tables of every estimated quarter and writes `_output/figures/figure03_rs_variance_explained/figure03_rs_variance_explained.{png,pdf,csv}`.
 - **Reads:** `_data/preprocessed/holdings/YYYYQn.parquet` only
 - **Writes:** the three tables of [Model outputs](#model-outputs-common-format)
 - **Paper reference:** Section 3.2 (pp. 12–13), equation (7); Table 1; Appendix B, step 4 (normalization); Appendix D.1.3 (centered log holdings); Section 6.1 and Figure 3 (explained variance)

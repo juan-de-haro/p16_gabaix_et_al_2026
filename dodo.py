@@ -36,7 +36,7 @@ DOIT_CONFIG = {
         "preprocess",
         "rs_embeddings",
         "placebo_embeddings",
-        "figure3",
+        "figures",
         "text_embeddings",
         "table2",
         # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
@@ -484,14 +484,16 @@ def task_placebo_embeddings():
         }
 
 
-def task_figure3():
-    """Plot Figure 3: holdings variance explained by the RS embeddings.
+def task_figures():
+    """Plot the figures of the paper, one subtask per figure.
 
-    Averages the components tables of every quarter estimated by
-    task_rs_embeddings and writes _output/figure3_rs_variance_explained.*.
+    Each subtask is named after its folder in _output/figures/ (such as
+    figures:figure03_rs_variance_explained) and writes its files there.
     """
-    from embeddings.plot_figure3 import OUT_NAME
+    from embeddings import plot_figure3
 
+    # Figure 3: holdings variance explained by the RS embeddings. Averages the
+    # components tables of every quarter estimated by task_rs_embeddings.
     script = "src/embeddings/plot_figure3.py"
     components = [
         target
@@ -499,11 +501,14 @@ def task_figure3():
         for target in task["targets"]
         if target.parent.name == "components"
     ]
-    return {
+    yield {
+        "name": plot_figure3.OUT_NAME,
+        "doc": "Figure 3: holdings variance explained by the RS embeddings",
         "actions": [[sys.executable, script]],
         "file_dep": components + [script],
         "targets": [
-            Path(OUTPUT_DIR) / f"{OUT_NAME}.{ext}" for ext in ("png", "pdf", "csv")
+            plot_figure3.FIGURE_DIR / f"{plot_figure3.OUT_NAME}.{ext}"
+            for ext in ("png", "pdf", "csv")
         ],
         "clean": True,
     }
