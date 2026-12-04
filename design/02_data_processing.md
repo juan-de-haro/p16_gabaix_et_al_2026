@@ -175,8 +175,22 @@ Kept separate so `firm_quarterly` stays small.
 quarter, run `uv run python src/holdings_pipeline/clean_s12.py --quarter YYYYQn`.
 
 For each fund, it selects the latest `rdate` within the processing quarter and
-the earliest `fdate` containing that report. Earlier-quarter reports are not
-carried forward. Identical positions are deduplicated; conflicting source keys,
+the earliest eligible `fdate` containing that report. Appendix D.1.1 keeps
+reports dated from five calendar days before quarter end through quarter end,
+inclusive. For 2022Q4, December 26 qualifies and December 25 is excluded.
+The window applies to `rdate`; a later `fdate` is permitted. The historical SQL
+pull and the Python cleaner use the same selection.
+
+The `latest_report_first_vintage` and `report_within_five_days` filter-log rows
+show counts on either side of this screen. The timing row records excluded
+position rows, lost funds and the net loss of distinct date-linked PERMCOs.
+For the SQL pull, these are WRDS counts of candidate positions before subsequent
+stock eligibility and valuation filters. Full report-header counts (including
+funds with no candidate positions) are reported separately in `validation.json`.
+The `reports_within_five_days_of_quarter_end` check tests the actual dates of
+all final holdings. The [96-quarter comparison and validation results](s12_history/five_day/README.md) identify the CRSP name source used for each quarter.
+
+Identical positions are deduplicated; conflicting source keys,
 ambiguous historical CUSIP mappings, and multiple source CUSIPs mapping to the
 same security are quarantined for inspection instead of being summed.
 

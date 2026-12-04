@@ -23,7 +23,7 @@ CHECKS = (
     "firm_coverage",
     "filter_rows_nonincreasing",
     "quarter_keys_are_quarter_end_dates",
-    "reports_in_quarter",
+    "reports_within_five_days_of_quarter_end",
     "vintage_not_before_report",
     "firm_ownership_at_most_one",
     "annual_rows_match_wrds_count",
@@ -71,11 +71,19 @@ def quarter_result(quarter, holdings_path, report_path):
     positions, funds, firms, flags = actual
     coverage = {
         "quarter": quarter,
-        "raw_rows": s["raw_quarter_rows_all_vintages"],
+        **(
+            {"selected_candidate_rows": s["selected_quarter_rows"]}
+            if "selected_quarter_rows" in s
+            else {"raw_rows": s["raw_quarter_rows_all_vintages"]}
+        ),
         "funds": funds,
         "firms": firms,
         "fund_firm_positions": positions,
-        "cusip_match_pct": round(100 * s["cusip_match_rate"], 2),
+        **(
+            {"candidate_match_pct": round(100 * s["candidate_match_rate"], 2)}
+            if "candidate_match_rate" in s
+            else {"cusip_match_pct": round(100 * s["cusip_match_rate"], 2)}
+        ),
         "checks_passed": len(checks) - len(failed),
         "checks_run": len(checks),
         "ownership_flags": flags,
