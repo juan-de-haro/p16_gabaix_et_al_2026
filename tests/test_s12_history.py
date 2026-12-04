@@ -13,7 +13,12 @@ def quarter_files(tmp_path):
     holdings = tmp_path / "holdings.parquet"
     report = tmp_path / "validation.json"
     pl.DataFrame(
-        {"investor_id": ["a", "b"], "permco": [10, 10], "ownership_flag": [True, True]}
+        {
+            "investor_id": ["a", "b"],
+            "permco": [10, 10],
+            "ownership_flag": [True, True],
+            "dollar_holding": [40.25, 80.5],
+        }
     ).write_parquet(holdings)
     checks = {name: {"passed": name != "firm_ownership_at_most_one"} for name in CHECKS}
     payload = {
@@ -40,6 +45,7 @@ def test_shared_flagged_company_counts_once(quarter_files):
     holdings, report, _ = quarter_files
     row, checks = quarter_result("2005Q2", holdings, report)
     assert (row["ownership_flags"], row["checks_passed"]) == (1, 14)
+    assert row["holdings_usd"] == 120.75
     assert checks["firm_ownership_at_most_one"] == "Flag"
 
 

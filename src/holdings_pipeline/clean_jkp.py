@@ -1,7 +1,9 @@
-"""Build firm_quarterly and firm_quarterly_jkp_full from raw JKP data.
+"""Build the JKP firm tables from raw JKP data.
 
-Implements step 5 of design/02_data_processing.md (firm universe) and the
-characteristic winsorizing in step 7, following Appendix D.1.2.
+Only aggregates JKP from PERMNO to PERMCO (step 5 of
+design/02_data_processing.md). No firms are dropped and nothing is winsorized
+here: the firm universe filters run in layer 3 (design/03_preprocessing.md) and
+the characteristic winsorizing (Appendix D.1.2) in layer 4.
 
 Aggregation from PERMNO to PERMCO:
     me              sum over PERMNOs (equals JKP me_company and CRSP mthcap)
@@ -12,20 +14,26 @@ Aggregation from PERMNO to PERMCO:
                     JKP be_me divides a tracking stock's book equity by the
                     whole company's market equity
     other ratios    market-equity weighted average over PERMNOs
-    size_grp        a firm is kept if any PERMNO is small, large, or mega;
-                    the firm's size_grp is its largest group
+    size_grp        the largest JKP size group among the firm's PERMNOs, so
+                    "keep firms with at least one small-or-larger stock" is
+                    size_grp in {small, large, mega}
+    log_be          missing when be <= 0 (so log_be_me is missing too)
 
-Universe filters, in order: drop micro/nano, drop be <= 0, drop missing
-characteristics. Then winsorize each quarter: log_be_me, at_gr1, gp_at,
-ret_12_1 at 1%/99%; div_at at 99% only; beta_60m not winsorized.
+Kept as is, for the preprocessed layer: micro/nano firms, firms with
+non-positive book equity, firms with missing characteristics, and the raw
+(unwinsorized) characteristics.
 
 Units: me and be are in millions of USD.
 
-Outputs (in DATA_DIR):
-    firm_quarterly.pkl           quarter x permco
-    firm_quarterly_jkp_full.pkl  quarter x permco, 153 characteristics,
-                                 same universe as firm_quarterly, not winsorized
-    filter_log_firms.pkl         quarter, step, n_obs, n_investors, n_firms
+Outputs (Parquet, in DATA_DIR/clean/jkp/):
+    firm_quarterly_jkp.parquet       quarter x permco, all aggregated firms
+    firm_quarterly_jkp_full.parquet  quarter x permco, 153 characteristics, same
+                                     firms as firm_quarterly_jkp
+    filter_log_jkp.parquet           quarter, step, n_obs, n_investors, n_firms
+                                     (only the PERMCO aggregation step)
+
+The names carry "_jkp" because these are the JKP source tables. The final
+firm_quarterly of design/02 is built in the preprocessed layer.
 
 Usage (after pull_jkp.py):
 
@@ -45,6 +53,10 @@ from holdings_pipeline.pull_jkp import load_chars153, load_jkp_full_raw, load_jk
 from settings import config
 
 DATA_DIR = Path(config("DATA_DIR"))
+CLEAN_DIR = DATA_DIR / "clean" / "jkp"
+FQ_PATH = CLEAN_DIR / "firm_quarterly_jkp.parquet"
+FULL_PATH = CLEAN_DIR / "firm_quarterly_jkp_full.parquet"
+LOG_PATH = CLEAN_DIR / "filter_log_jkp.parquet"
 
 CHARS = ["at_gr1", "gp_at", "div_at", "ret_12_1", "beta_60m"]
 SIZE_ORDER = {"nano": 0, "micro": 1, "small": 2, "large": 3, "mega": 4}
@@ -63,7 +75,7 @@ def _me_weighted_mean(df, keys, cols):
 
 
 def build_firm_quarterly(jkp):
-    """Aggregate JKP to PERMCO, apply universe filters, and winsorize.
+    """Aggregate JKP to PERMCO, keeping every firm and the raw characteristics.
 
     Returns (firm_quarterly, filter_log).
     """
@@ -79,14 +91,10 @@ def build_firm_quarterly(jkp):
 
     rev = {v: k for k, v in SIZE_ORDER.items()}
     r = jkp["size_grp"].map(SIZE_ORDER)
-    by = [jkp[k] for k in keys]
-    keep_size = (r >= SIZE_ORDER["small"]).groupby(by).any()
-    size_grp = r.groupby(by).max().map(rev)
+    size_grp = r.groupby([jkp[k] for k in keys]).max().map(rev)
 
     firm = (
-        pd.concat(
-            {"me": me, "be": be, "keep_size": keep_size, "size_grp": size_grp}, axis=1
-        )
+        pd.concat({"me": me, "be": be, "size_grp": size_grp}, axis=1)
         .join(wavg)
         .reset_index()
     )
@@ -95,37 +103,19 @@ def build_firm_quarterly(jkp):
     firm["log_be"] = np.log(firm["be"].where(firm["be"] > 0))
     firm["log_be_me"] = firm["log_be"] - firm["log_me"]
 
-    req = ["me", "be", "log_be_me"] + CHARS
-    steps = [("5a_aggregate_permco", firm)]
-    f = firm[firm["keep_size"]]
-    steps.append(("5b_drop_micro_nano", f))
-    f = f[f["be"] > 0]
-    steps.append(("5c_drop_nonpositive_be", f))
-    f = f.dropna(subset=req)
-    steps.append(("5d_drop_missing_chars", f))
-
-    log = pd.concat(
-        [
-            s.groupby("eom").size().rename("n_firms").reset_index().assign(step=name)
-            for name, s in steps
-        ],
-        ignore_index=True,
-    ).rename(columns={"eom": "quarter"})
+    log = (
+        firm.groupby("eom")
+        .size()
+        .rename("n_firms")
+        .reset_index()
+        .rename(columns={"eom": "quarter"})
+        .assign(step="5a_aggregate_permco")
+    )
     log["n_obs"] = log["n_firms"]
     log["n_investors"] = np.nan
     log = log[["quarter", "step", "n_obs", "n_investors", "n_firms"]]
 
-    f = f.copy()
-    for c in ["log_be_me", "at_gr1", "gp_at", "ret_12_1"]:
-        g = f.groupby("eom")[c]
-        f[c] = f[c].clip(
-            g.transform(lambda s: s.quantile(0.01)),
-            g.transform(lambda s: s.quantile(0.99)),
-        )
-    g = f.groupby("eom")["div_at"]
-    f["div_at"] = f["div_at"].clip(upper=g.transform(lambda s: s.quantile(0.99)))
-
-    f = f.rename(columns={"eom": "quarter"})
+    firm = firm.rename(columns={"eom": "quarter"})
     cols_out = [
         "quarter",
         "permco",
@@ -141,11 +131,11 @@ def build_firm_quarterly(jkp):
         "beta_60m",
         "size_grp",
     ]
-    return f[cols_out].reset_index(drop=True), log
+    return firm[cols_out].reset_index(drop=True), log
 
 
 def build_jkp_full(df, universe, chars153):
-    """Aggregate the 153 characteristics to PERMCO and keep the firm universe."""
+    """Aggregate the 153 characteristics to PERMCO for the firms in universe."""
     keys = ["eom", "permco"]
     ratio_chars = [c for c in chars153 if c != "market_equity"]
 
@@ -158,11 +148,27 @@ def build_jkp_full(df, universe, chars153):
     return out[["quarter", "permco"] + chars153]
 
 
+def load_firm_quarterly_jkp(data_dir=DATA_DIR):
+    return pd.read_parquet(
+        Path(data_dir) / "clean" / "jkp" / "firm_quarterly_jkp.parquet"
+    )
+
+
+def load_firm_quarterly_jkp_full(data_dir=DATA_DIR):
+    path = Path(data_dir) / "clean" / "jkp" / "firm_quarterly_jkp_full.parquet"
+    return pd.read_parquet(path)
+
+
+def load_filter_log_jkp(data_dir=DATA_DIR):
+    return pd.read_parquet(Path(data_dir) / "clean" / "jkp" / "filter_log_jkp.parquet")
+
+
 if __name__ == "__main__":
+    CLEAN_DIR.mkdir(parents=True, exist_ok=True)
     fq, log = build_firm_quarterly(load_jkp_raw())
-    fq.to_pickle(DATA_DIR / "firm_quarterly.pkl")
-    log.to_pickle(DATA_DIR / "filter_log_firms.pkl")
-    print("firm_quarterly:", fq.shape)
+    fq.to_parquet(FQ_PATH, index=False)
+    log.to_parquet(LOG_PATH, index=False)
+    print("firm_quarterly_jkp:", fq.shape)
 
     chars153 = load_chars153()
     raw = load_jkp_full_raw()
@@ -170,5 +176,5 @@ if __name__ == "__main__":
         [build_jkp_full(g, fq, chars153) for _, g in raw.groupby(raw["eom"].dt.year)],
         ignore_index=True,
     )
-    full.to_pickle(DATA_DIR / "firm_quarterly_jkp_full.pkl")
+    full.to_parquet(FULL_PATH, index=False)
     print("firm_quarterly_jkp_full:", full.shape)

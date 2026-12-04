@@ -18,11 +18,16 @@ import pandas as pd
 import polars as pl
 import pyarrow.parquet as pq
 
-from holdings_pipeline.pull_s12 import load_raw_table, raw_directory, sample_dates
+from holdings_pipeline.pull_s12 import (
+    MAX_REPORT_AGE_DAYS,
+    load_raw_table,
+    raw_directory,
+    sample_dates,
+)
 from settings import config
 
 
-def select_reports(reports, quarter):
+def latest_reports(reports, quarter):
     """Latest actual report in the quarter, earliest vintage of that report."""
     quarter = pd.Period(quarter, freq="Q")
     frame = reports.dropna(subset=["fundno", "rdate", "fdate"]).copy()
@@ -37,7 +42,19 @@ def select_reports(reports, quarter):
     ).drop_duplicates("fundno")[["fundno", "rdate", "fdate"]]
 
 
-def snapshot_from_cache(start, end, quarter):
+def within_report_window(dates, quarter):
+    end = pd.Period(quarter, freq="Q").end_time.normalize()
+    return pd.to_datetime(dates).between(
+        end - pd.Timedelta(days=MAX_REPORT_AGE_DAYS), end
+    )
+
+
+def select_reports(reports, quarter):
+    latest = latest_reports(reports, quarter)
+    return latest.loc[within_report_window(latest.rdate, quarter)].copy()
+
+
+def snapshot_from_cache(start, end, quarter, *, include_stale=False):
     """Filter a potentially large raw cache before materializing in pandas."""
     quarter = pd.Period(quarter, freq="Q")
     raw = (
@@ -57,7 +74,11 @@ def snapshot_from_cache(start, end, quarter):
         .row(0)
     )
     reports = raw.select("fundno", "rdate", "fdate").unique().collect().to_pandas()
-    selected = select_reports(reports, quarter)
+    selected = (
+        latest_reports(reports, quarter)
+        if include_stale
+        else select_reports(reports, quarter)
+    )
     chosen = pl.from_pandas(selected).with_columns(
         pl.col("rdate").cast(pl.Date), pl.col("fdate").cast(pl.Date)
     )
@@ -67,6 +88,39 @@ def snapshot_from_cache(start, end, quarter):
         .to_pandas()
     )
     return snapshot, reports, selected, counts
+
+
+def selected_snapshot(directory, quarter):
+    """Attach report metadata locally to the server-selected position rows."""
+    first, last = quarter.start_time.date(), quarter.end_time.date()
+    filters = [("rdate", ">=", first), ("rdate", "<=", last)]
+    headers = pd.read_parquet(directory / "s12type1.parquet", filters=filters)
+    keys = ["fundno", "rdate", "fdate"]
+    for col in ("rdate", "fdate"):
+        headers[col] = pd.to_datetime(headers[col])
+    chosen = select_reports(headers[keys], quarter)
+    meta = headers[keys + ["fundname", "country", "ioc"]].drop_duplicates()
+    meta = chosen.merge(meta, on=keys, validate="one_to_one")
+    frame = pd.read_parquet(directory / "raw_s12_holdings.parquet", filters=filters)
+    frame["shares"] = frame.shares.astype("float64")
+    for col in ("rdate", "fdate"):
+        frame[col] = pd.to_datetime(frame[col])
+    joined = frame.merge(
+        meta, on=keys, how="left", validate="many_to_one", indicator=True
+    )
+    if not joined["_merge"].eq("both").all():
+        raise ValueError(
+            f"{quarter}: positions without unique selected report metadata"
+        )
+    # Match the historical Arrow-to-pandas date precision in the holdings schema.
+    for col in ("rdate", "fdate"):
+        joined[col] = joined[col].astype("datetime64[ms]")
+    return (
+        joined.drop(columns="_merge"),
+        headers,
+        chosen,
+        (len(frame), frame.fundno.nunique()),
+    )
 
 
 def remove_source_conflicts(frame):
@@ -259,10 +313,15 @@ def validate_outputs(holdings, securities, investors, firms, log):
         ),
         "Quarter keys are dates in all clean tables, including the filter log",
     )
+    age = (holdings.quarter - holdings.rdate).dt.days
+    valid_age = age.between(0, MAX_REPORT_AGE_DAYS)
     record(
-        "reports_in_quarter",
-        holdings.rdate.dt.to_period("Q").eq(holdings.quarter.dt.to_period("Q")).all(),
-        "No reports carried forward from previous quarters",
+        "reports_within_five_days_of_quarter_end",
+        valid_age.all(),
+        {
+            "maximum_age_days": int(age.max()),
+            "out_of_window_rows": int((~valid_age).sum()),
+        },
     )
     record(
         "vintage_not_before_report",
@@ -462,7 +521,14 @@ def write_html(report, log, target):
     target.write_text(document, encoding="utf-8")
 
 
-def clean(start=None, end=None, quarter=None):
+def write_parquet(frame, path):
+    """Expose a new Parquet only after the writer closes its footer."""
+    temporary = path.with_suffix(".parquet.part")
+    frame.to_parquet(temporary, index=False)
+    temporary.replace(path)
+
+
+def clean(start=None, end=None, quarter=None, *, selected_cache=False):
     start, end = sample_dates(start, end)
     quarter = pd.Period(quarter or end, freq="Q")
     if quarter.start_time < start or quarter.end_time.normalize() > end:
@@ -476,26 +542,98 @@ def clean(start=None, end=None, quarter=None):
     exceptions.mkdir(parents=True, exist_ok=True)
     log = []
 
-    def step(label, frame, count=None, funds=None):
+    def step(label, frame, count=None, funds=None, firms=None):
         row = {
             "quarter": quarter.end_time.normalize(),
             "step": label,
             "n_obs": len(frame) if count is None else int(count),
             "n_investors": int(frame.fundno.nunique()) if funds is None else int(funds),
-            "n_firms": int(frame.permco.nunique()) if "permco" in frame else None,
+            "n_firms": firms
+            if firms is not None
+            else (int(frame.permco.nunique()) if "permco" in frame else None),
         }
         log.append(row)
         print(
             f"{label}: {row['n_obs']:,} rows, {row['n_investors']:,} investors",
             flush=True,
         )
+        return row
 
     def save_exception(name, frame):
-        frame.to_parquet(exceptions / f"{name}.parquet", index=False)
+        write_parquet(frame, exceptions / f"{name}.parquet")
 
-    snapshot, reports, selected, counts = snapshot_from_cache(start, end, quarter)
-    step("raw_reports_in_quarter_all_vintages", snapshot, *counts)
-    step("latest_report_first_vintage", snapshot)
+    directory = raw_directory(start, end)
+    name_source = "crspm.msenames"
+    if selected_cache:
+        from holdings_pipeline.pull_crsp import monthly_path, names_path
+        from holdings_pipeline.s12_extract import annual_dir
+
+        directory = annual_dir(quarter.year)
+        reference = json.loads((directory / "source_row_counts.json").read_text())
+        name_source = reference.get("name_source", "crspm.msenames")
+        name_files = {
+            "crspm.msenames": "msenames.parquet",
+            "crsp.stocknames_v2": "stocknames_v2.parquet",
+        }
+        if name_source not in name_files:
+            raise ValueError(f"Unknown CRSP name source: {name_source}")
+        if reference.get("max_report_age_days") != MAX_REPORT_AGE_DAYS:
+            raise ValueError(
+                f"Run s12_extract.py for {quarter.year} to rebuild its timing audit"
+            )
+        audit = reference["report_window"][str(quarter.quarter)]
+        snapshot, reports, selected, counts = selected_snapshot(directory, quarter)
+        if tuple(audit["after"][:2]) != counts:
+            raise ValueError(
+                f"{quarter}: WRDS timing audit disagrees with downloaded rows or funds"
+            )
+        name_file = names_path(Path(name_files[name_source]).stem)
+        if not name_file.exists():
+            raise FileNotFoundError(f"{name_file} is missing: run `doit crsp`")
+        names = pd.read_parquet(
+            name_file,
+            filters=[
+                ("namedt", "<=", quarter.end_time.date()),
+                ("nameendt", ">=", quarter.start_time.date()),
+            ],
+        )
+    else:
+        snapshot, reports, _, counts = snapshot_from_cache(
+            start, end, quarter, include_stale=True
+        )
+        step("raw_reports_in_quarter_all_vintages", snapshot, *counts)
+        selected = select_reports(reports, quarter)
+        names = load_raw_table("crsp_names", start, end)
+        codes = snapshot[["cusip", "rdate"]].drop_duplicates().copy()
+        codes["cusip"] = codes.cusip.astype("string").str.strip().str.upper()
+        codes["rdate"] = pd.to_datetime(codes.rdate)
+        links, _, _ = link_by_report_date(codes, names)
+        recent_links = links.loc[within_report_window(links.rdate, quarter)]
+        audit = {
+            "before": [
+                len(snapshot),
+                snapshot.fundno.nunique(),
+                links.report_permco.nunique(),
+            ]
+        }
+        snapshot = snapshot.loc[within_report_window(snapshot.rdate, quarter)].copy()
+        audit["after"] = [
+            len(snapshot),
+            snapshot.fundno.nunique(),
+            recent_links.report_permco.nunique(),
+        ]
+    step("latest_report_first_vintage", snapshot, *audit["before"])
+    window_row = step("report_within_five_days", snapshot, *audit["after"])
+    for metric, before, after in zip(
+        ("rows", "funds", "firms"), audit["before"], audit["after"]
+    ):
+        window_row[f"{metric}_dropped"] = int(before - after)
+    if selected_cache:
+        step("downloaded_candidate_positions", snapshot)
+    if snapshot.empty:
+        raise ValueError(
+            f"{quarter}: no S12 positions within five calendar days of quarter end"
+        )
     snapshot["fundno"] = snapshot.fundno.astype("int64")
     snapshot["cusip"] = snapshot.cusip.astype("string").str.strip().str.upper()
     for column in ("rdate", "fdate"):
@@ -514,14 +652,17 @@ def clean(start=None, end=None, quarter=None):
     snapshot = snapshot.loc[valid].copy()
     step("positive_shares_valid_cusip", snapshot)
 
-    names = load_raw_table("crsp_names", start, end)
     linked, unmatched, ambiguous = link_by_report_date(snapshot, names)
+    match_rate = len(linked) / len(snapshot) if len(snapshot) else 0.0
     save_exception("unmatched_cusip", unmatched)
     save_exception("ambiguous_cusip", ambiguous)
     step("unique_cusip_at_report_date", linked)
     # Share code 12 covers eligible foreign-incorporated US-listed ordinary
     # shares; align with S34 and JKP rather than filtering by incorporation.
-    common = linked.shrcd.isin([10, 11, 12]) & linked.exchcd.isin([1, 2, 3])
+    if name_source == "crsp.stocknames_v2":
+        common = common_stock_mask(linked)
+    else:
+        common = linked.shrcd.isin([10, 11, 12]) & linked.exchcd.isin([1, 2, 3])
     save_exception("not_common_stock_at_report", linked.loc[~common])
     linked = linked.loc[common].copy()
     step("us_common_stock_at_report", linked)
@@ -531,9 +672,22 @@ def clean(start=None, end=None, quarter=None):
     linked = linked.loc[~alias_collision].copy()
     step("security_alias_collisions_quarantined", linked)
 
-    monthly, market, firm_caps = prepare_market(
-        load_raw_table("crsp_monthly", start, end), quarter
-    )
+    if selected_cache:
+        # Split factors are taken at each report's FDATE, which can be later
+        # than the quarter, so read the CRSP months through the last FDATE.
+        last = max(quarter.year, selected.fdate.max().year)
+        paths = [monthly_path(y) for y in range(quarter.year, last + 1)]
+        missing = [str(p) for p in paths if not p.exists()]
+        if missing:
+            raise FileNotFoundError(
+                f"CRSP monthly files {missing} are missing: run `doit crsp`"
+            )
+        monthly_input = pd.concat(
+            [pd.read_parquet(p) for p in paths], ignore_index=True
+        )
+    else:
+        monthly_input = load_raw_table("crsp_monthly", start, end)
+    monthly, market, firm_caps = prepare_market(monthly_input, quarter)
     securities, not_valued = value_positions(linked, monthly, market)
     save_exception("missing_or_ineligible_quarter_market_data", not_valued)
     step("quarter_common_stocks_and_split_factors", securities)
@@ -583,10 +737,12 @@ def clean(start=None, end=None, quarter=None):
         securities.security_ownership_share.gt(1 + 1e-6).sum()
     )
 
-    raw_meta = pq.ParquetFile(
-        raw_directory(start, end) / "raw_s12_holdings.parquet"
-    ).metadata
+    raw_meta = pq.ParquetFile(directory / "raw_s12_holdings.parquet").metadata
     source_count_path = report_dir / "source_row_counts.json"
+    if selected_cache:
+        source_count_path = directory / "source_row_counts.json"
+        if not source_count_path.is_file():
+            raise FileNotFoundError(source_count_path)
     if source_count_path.exists():
         reference = json.loads(source_count_path.read_text(encoding="utf-8"))
         if (start.month, start.day, end.month, end.day) == (1, 1, 12, 31):
@@ -602,18 +758,19 @@ def clean(start=None, end=None, quarter=None):
                     "detail": {"expected": expected_q, "actual": counts[0]},
                 }
     source_reports = reports.loc[reports.rdate.notna()].copy()
+    pre_window_reports = latest_reports(reports, quarter)
     summary = {
         "raw_annual_rows_all_vintages": int(raw_meta.num_rows),
         "raw_quarter_rows_all_vintages": int(counts[0]),
         "funds_with_reports_in_quarter": int(counts[1]),
-        "selected_report_positions": int(log[1]["n_obs"]),
+        "selected_report_positions": int(audit["after"][0]),
         "selected_fund_reports": int(len(selected)),
         "conflicting_source_keys": int(
             conflicts[["fundno", "cusip"]].drop_duplicates().shape[0]
         ),
         "unmatched_cusip_positions": int(len(unmatched)),
         "ambiguous_cusip_positions": int(ambiguous.position_id.nunique()),
-        "cusip_match_rate": float(log[5]["n_obs"] / log[4]["n_obs"]),
+        "cusip_match_rate": match_rate,
         "final_security_positions": int(len(securities)),
         "final_fund_firm_positions": int(len(holdings)),
         "final_funds": int(len(investors)),
@@ -621,11 +778,13 @@ def clean(start=None, end=None, quarter=None):
         "total_matched_equity_usd": float(holdings.dollar_holding.sum()),
         "split_rescaled_positions": int((~np.isclose(securities.split_ratio, 1)).sum()),
         "first_vintage_after_quarter_funds": int(
-            selected.fdate.gt(quarter.end_time).sum()
+            pre_window_reports.fdate.gt(quarter.end_time).sum()
         ),
         "non_quarter_end_report_funds": int(
-            selected.rdate.ne(quarter.end_time.normalize()).sum()
+            pre_window_reports.rdate.ne(quarter.end_time.normalize()).sum()
         ),
+        "selected_fund_reports_before_window": int(len(pre_window_reports)),
+        "fund_reports_excluded_by_window": int(len(pre_window_reports) - len(selected)),
         "non_quarter_end_report_funds_retained": int(
             investors.rdate.ne(quarter.end_time.normalize()).sum()
         ),
@@ -649,8 +808,8 @@ def clean(start=None, end=None, quarter=None):
         "Raw annual sample uses RDATE and retains all available FDATE vintages; "
         "this is a retrospective dataset, not a point-in-time filing feed.",
         "For each fund, select its latest report within the quarter, then the "
-        "first FDATE containing that report. Do not carry previous-quarter "
-        "reports forward.",
+        "first eligible FDATE containing that report. Keep RDATE from five calendar "
+        "days before quarter end through quarter end, inclusive (Appendix D.1.1).",
         "Resolve 8-character CUSIP using CRSP names valid on RDATE; ambiguous "
         "links and conflicting source positions are quarantined.",
         "Keep US common shares on NYSE/AMEX/NASDAQ at the report date and the "
@@ -674,6 +833,20 @@ def clean(start=None, end=None, quarter=None):
         "Sources: https://wrds-www.wharton.upenn.edu/pages/wrds-research/macros/"
         "wrds-macros-return-gap/ ; CRSP Flat File Format 2.0 database guide.",
     ]
+    if selected_cache:
+        summary["selected_annual_rows"] = summary.pop("raw_annual_rows_all_vintages")
+        summary["name_source"] = name_source
+        summary["selected_quarter_rows"] = summary.pop("raw_quarter_rows_all_vintages")
+        summary["candidate_match_rate"] = summary.pop("cusip_match_rate")
+        summary["funds_with_reports_in_quarter"] = int(reports.fundno.nunique())
+        method[0] = (
+            "Full report headers are retained. The raw cache contains selected "
+            f"report vintages and candidate CRSP CUSIPs from {name_source}."
+        )
+        diagnostics["unmatched"]["note"] = (
+            "Date-valid matching is measured among downloaded CRSP candidates "
+            "with positive shares and valid CUSIPs."
+        )
     failures = [key for key, value in checks.items() if not value["passed"]]
     structural_failures = [
         name for name in failures if name != "firm_ownership_at_most_one"
@@ -691,19 +864,20 @@ def clean(start=None, end=None, quarter=None):
         "diagnostics": diagnostics,
         "method": method,
     }
-    holdings.to_parquet(output / "holdings_s12.parquet", index=False)
-    securities.to_parquet(output / "holdings_s12_security.parquet", index=False)
-    investors.to_parquet(output / "investors_s12.parquet", index=False)
-    firms.to_parquet(output / "firm_names_s12.parquet", index=False)
-    pd.DataFrame(log).to_parquet(output / "filter_log_s12.parquet", index=False)
-    selected.to_parquet(output / "selected_reports_s12.parquet", index=False)
-    holdings.loc[holdings.ownership_flag].to_parquet(
-        exceptions / "ownership_above_one.parquet", index=False
-    )
-    (report_dir / "validation.json").write_text(
-        json.dumps(report, indent=2), encoding="utf-8"
+    write_parquet(holdings, output / "holdings_s12.parquet")
+    write_parquet(securities, output / "holdings_s12_security.parquet")
+    write_parquet(investors, output / "investors_s12.parquet")
+    write_parquet(firms, output / "firm_names_s12.parquet")
+    write_parquet(pd.DataFrame(log), output / "filter_log_s12.parquet")
+    write_parquet(selected, output / "selected_reports_s12.parquet")
+    write_parquet(
+        holdings.loc[holdings.ownership_flag],
+        exceptions / "ownership_above_one.parquet",
     )
     write_html(report, log, report_dir / "quality_report.html")
+    draft = report_dir / "validation.json.part"
+    draft.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    draft.replace(report_dir / "validation.json")
     print(json.dumps(report["summary"], indent=2), flush=True)
     print(f"Validation failures: {failures}", flush=True)
     if structural_failures:
@@ -716,5 +890,11 @@ if __name__ == "__main__":
     parser.add_argument("--start-date")
     parser.add_argument("--end-date")
     parser.add_argument("--quarter")
+    parser.add_argument("--selected-cache", action="store_true")
     arguments = parser.parse_args()
-    clean(arguments.start_date, arguments.end_date, arguments.quarter)
+    clean(
+        arguments.start_date,
+        arguments.end_date,
+        arguments.quarter,
+        selected_cache=arguments.selected_cache,
+    )

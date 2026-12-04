@@ -1,57 +1,46 @@
-# Historical S12 holdings, 2005Q1–2022Q4
+# Historical S12 holdings, 2002Q1–2025Q4
 
-The historical run covers 72 consecutive quarters and 73,149,773 fund–company–quarter positions. The [coverage table](quarterly_coverage.csv) has one row per quarter. The [validation matrix](validation_by_quarter.csv) gives the outcome of each of the 15 checks in each quarter. Both are aggregate snapshots of the sample built with the S12 cleaning rules in commit `8be2e87`.
+The historical build produces one S12 fund–company holdings file per quarter. The 2002–2022 period covers the replication years and 2023–2025 extends the sample. The joint S34/JKP pilot remains at 2022Q4.
 
-## Reproduce the panel
+## Run the build
 
-Run these commands from the repository root. Install the locked environment with `uv sync --locked`. Copy `.env.example` to `.env`, set `WRDS_USERNAME`, and configure your WRDS PostgreSQL login (including Duo if prompted). Your account needs access to `tfn.s12`, `tfn.s12type1`, `crspm.msenames` and `crspm.msf_v2`. The historical tasks specify each full calendar year explicitly.
-
-To generate one quarter for a model run, use the quarter task.
+Configure your WRDS login and `WRDS_USERNAME`. On Windows the project also expects `USER` in the local `.env`. Sample dates are fixed in `src/settings.py`. Use the project root for these commands.
 
 ```bash
-uv run doit -f dodo_s12_history.py quarter:2022Q4
+uv sync --locked
+uv run doit s12
+uv run doit s12_quarter:2022Q4
+uv run pytest
 ```
 
-This fetches or verifies the **full year's** raw caches. Annual pulls keep all available vintages of reports dated in that year and obtain an independent WRDS row count by report quarter. The cleaner selects each fund's latest report in the quarter and its earliest available vintage. It uses report-date CRSP identifiers and split-adjusted shares to value eligible ordinary shares at quarter end.
+The default `uv run doit` includes the same S12 task. An annual task (`s12_year:2022`, for example) retrieves all S12 report headers and the selected position rows for its four quarters. SQL selects the latest report date and earliest eligible file vintage per fund and quarter, applies the inclusive five-day window, and joins to the set of historically valid CUSIPs. The cleaner checks date-specific links and stock eligibility. Read [the five-day comparison](five_day/README.md) for the change in sample composition.
 
-If the three verified annual caches, their sidecars and the quarter's original `source_row_counts.json` are already in the configured directories, you can rerun the cleaner offline. For example, to reproduce the flagged quarter 2005Q2, run the quarter task on its own.
+Verified annual caches in `_data/raw/s12/<year>/` are reusable across runs. The cache includes the SQL, parameters, counts, checksums and independent WRDS counts. The writer recognizes and refreshes the earlier candidate-only extract that predates the five-day screen. Use a separate `DATA_DIR` for an alternate names-table experiment. The CRSP inputs come from a separate task, `doit crsp` (`pull_crsp.py`), which reads no S12 table. Its monthly partitions in `_data/raw/crsp/msf_v2/` run from the first sample year through the last year CRSP covers, which includes the file dates after the sample needed for split adjustments. Its names projections in `_data/raw/crsp/names/` are shared across quarters. To take newer CRSP data, run `uv run doit forget crsp` before the build. The 92 quarters through 2024Q4 use `crspm.msenames`. The four 2025 quarters use `crsp.stocknames_v2`. The build checks the WRDS source bounds before processing and reuses a receipt that covers the complete fixed sample. To refresh the receipt from WRDS explicitly, run `uv run doit run -a s12_sources`. `uv run doit s12_legacy_preflight` checks the original legacy-only requirement and reports the four uncovered quarters. Up to three workers share WRDS connection slots for a given data root.
 
-```bash
-uv run doit -f dodo_s12_history.py run --single quarter:2005Q2
-```
+## Review the outputs
 
-To build all 18 years and both summaries, run the summary task.
+| File | Interpretation |
+| --- | --- |
+| [Quarterly coverage](quarterly_coverage.csv) | Mapping source, selected candidate rows, final funds, companies, positions and USD holdings, candidate match rate, timing and validation status for each quarter. |
+| [Validation by quarter](validation_by_quarter.csv) | Fifteen checks, including independent WRDS selected-position counts and ownership diagnostics. |
+| [Ownership exceptions](exceptions.csv) | Each flagged company and quarter, ownership percentage and number of funds. Flagged observations remain available for review. |
+| [Final holdings reconciliation](historical_comparison.csv) | Exact comparison of the keys, schemas and every field with the independently produced PR #21 five-day outputs. |
+| [2022 timing and scope](benchmark_2022.md) | Cold downloads, timing breakdown and holdings-row counts for the old and optimized pull. |
 
-```bash
-uv run doit -f dodo_s12_history.py summary
-```
+The generated copies of the first three tables live in `_output/s12_history/`. The console and `_output/s12/pull_summary.csv` identify downloaded, cached, failed or missing quarters. A cached status requires the recorded SQL and parameters, both annual file checksums and agreement with the independent quarterly counts. The 15 cleaning checks live in `_output/s12/<quarter>/validation.json` alongside the HTML report. Final model inputs use the key `quarter × investor_id × permco` in `_data/clean/s12/<quarter>/holdings_s12.parquet`. Holdings amounts are in USD.
 
-Rerun the same command after an interruption. Completed tasks with current dependencies and targets can be reused. A fresh WRDS extract can differ from the reviewed snapshot if the provider revises historical inputs. The annual cache sidecars record queries, dates, row counts and SHA-256 hashes.
+`selected_candidate_rows` counts raw rows after SQL selection, including the five-day window. `candidate_match_pct` measures unique date-valid matches among the downloaded positive-share, valid-format candidate positions. Pre-optimization matching included positive-share positions whose CUSIPs never appeared in CRSP. Those percentages have different denominators.
 
-With all quarterly holdings and validation reports already present, the following command rebuilds the aggregate CSVs locally.
+## Validation results
 
-```bash
-uv run python src/holdings_pipeline/s12_history.py
-```
+Across the 96 quarters, WRDS and the local selected caches agreed on 95,139,468 candidate position rows. Cleaning produced 84,944,987 fund–company–quarter positions. An immediate rerun reported 96 verified cached quarters, zero new downloads, zero missing quarters and zero failed quarters.
 
-| Output (default paths) | How to use it |
-|---|---|
-| `_data/clean/s12/<quarter>/holdings_s12.parquet` | Model input at the `quarter × investor_id × permco` level. Dollar holdings are in USD. Portfolio weights sum to one over the retained equity positions of each fund. |
-| `_data/clean/s12/<quarter>/filter_log_s12.parquet` | Trace the change in observations through matching, eligibility, valuation and company aggregation. |
-| `_output/s12/<quarter>/validation.json` and `quality_report.html` | Inspect checks and source counts. The adjacent `exceptions/` directory contains row-level evidence for flags. |
-| `_output/s12_history/` | Compare the two regenerated CSVs with the snapshots linked above. |
+| Sample | Quarters | Final fund–company positions | Passed all 15 checks | Quarters with ownership flags | Company–quarter flags |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2002–2024, legacy names | 92 | 78,852,640 | 76 | 16 | 24 |
+| 2025, v2 names | 4 | 6,092,347 | 3 | 1 | 1 |
+| Full sample | 96 | 84,944,987 | 79 | 17 | 25 |
 
-`DATA_DIR` and `OUTPUT_DIR` can point to other local roots. These runs write S12-only inputs. S12/S34 overlap treatment, the joint firm universe, final weights and the iterative 20-by-20 filter belong to the combined-sample stage. The raw caches, holdings files, detailed exception records and credentials stay local.
+All structural checks passed. The ownership flags affected 23 distinct companies. For the 12 quarters in 2002–2004, seven passed every check and five had only ownership warnings. The largest was PanCanadian Energy at 7,692.68% in 2002Q1. The single 2025 flag was SPAR Group at 465.15% in Q4. These percentages are the reported S12 holdings divided by the CRSP eligible company equity at quarter end.
 
-## Read the coverage table
-
-- **Sample size.** `raw_rows` counts all source rows by report quarter, including multiple vintages. `funds`, `firms` and `fund_firm_positions` count retained investors, distinct companies and fund–company positions after S12 cleaning. The historical total sums quarterly positions.
-- **Match rate.** `cusip_match_pct` is the percentage of positive-share positions with a valid CUSIP format that obtain a unique report-date CRSP link, before ordinary-share eligibility filters. Compare sources only after aligning denominators.
-- **Timing.** `off_quarter_end_funds` counts retained funds reporting before quarter end. `later_vintage_funds` counts those whose first selected database vintage follows quarter end. These dates describe a retrospective holdings sample.
-- **Coverage change.** From 2017Q3 to 2017Q4, retained funds increased from 8,543 to 16,593, while retained companies fell from 3,851 to 3,393 and the match rate fell from 78.41% to 39.82%. Both quarters passed all 15 checks. The cause of the break remains open for the cross-source comparison.
-
-## Validation findings
-
-**59 quarters passed all 15 checks.** In the other 13 quarters, only `firm_ownership_at_most_one` was flagged. The annual and quarterly record counts agreed with WRDS throughout the sample. Other checks cover key uniqueness, valid numeric values, weights, aggregation, metadata coverage, report timing and filter counts.
-
-Summing `ownership_flags` over the panel gives **18 company–quarter flags affecting 17 distinct companies**. The largest reported ownership is **301.99% for Mylan in 2010Q3**. In 2022Q4, six companies are flagged. The denominator is eligible CRSP company equity at quarter end. Flagged positions remain in the S12 output for investigation. Each quarter's local report identifies the companies and their underlying inputs.
+All 96 final files matched the reviewed five-day outputs on schemas, keys and every data field. Four additional end-to-end checks ran the current five-day cleaner on archived all-vintage inputs. Each matched the selected SQL route exactly. The [2022 timing report](benchmark_2022.md) lists the four quarter-specific results.
