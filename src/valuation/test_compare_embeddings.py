@@ -3,7 +3,24 @@ import pandas as pd
 import pytest
 
 from valuation.compare_embeddings import compare, select_dimensions
-from valuation.test_relative_valuation import sample_firms
+
+
+def sample_firms(n=60):
+    rng = np.random.default_rng(91)
+    log_be = rng.normal(5, 1, n)
+    signal = rng.normal(size=n)
+    return pd.DataFrame(
+        {
+            "quarter": pd.Timestamp("2022-12-31"),
+            "permco": np.arange(n) + 1,
+            "be": np.exp(log_be),
+            "me": np.exp(0.8 * log_be + 0.5 * signal),
+            "beta_60m": signal,
+            "at_gr1": rng.normal(size=n),
+            "gp_at": rng.normal(size=n),
+            "div_at": rng.normal(size=n),
+        }
+    )
 
 
 def vectors(firms, seed=8):
@@ -62,3 +79,12 @@ def test_duplicate_keys_rejected_before_comparison():
     data = vectors(firms)
     with pytest.raises(ValueError, match="duplicate keys"):
         compare(firms, {"rs": pd.concat([data, data.iloc[[0]]])}, data)
+
+
+def test_placebo_matches_requested_model_dimension():
+    firms = sample_firms()
+    inputs = vectors(firms)
+    metrics, _, meta = compare(firms, {"rs": inputs}, inputs, dimensions=10)
+    counts = metrics.set_index("model").n_features
+    assert counts["placebo_10"] == counts["embeddings"] == 10
+    assert meta["placebo_dimensions"] == 10

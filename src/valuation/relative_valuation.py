@@ -126,6 +126,7 @@ def evaluate(
     seed=32800,
     allow_partial_embeddings=False,
     placebo_embeddings=None,
+    placebo_dimensions=4,
 ):
     """Return fixed split, predictions, model scores, and reproducibility metadata."""
     frame, emb_cols, clip_bounds, coverage = prepare_inputs(
@@ -144,15 +145,18 @@ def evaluate(
         raise ValueError("Training sample is too small for 10-fold CV")
     frame["split"] = "train"
     frame.loc[test, "split"] = "test"
-    placebo_cols = [f"placebo_{i}" for i in range(4)]
+    if placebo_dimensions < 1:
+        raise ValueError("placebo_dimensions must be positive")
+    placebo_cols = [f"placebo_{i}" for i in range(placebo_dimensions)]
     if placebo_embeddings is None:
         rng = np.random.default_rng(seed)
         frame[placebo_cols] = rng.standard_normal((len(frame), len(placebo_cols)))
     else:
-        cols = [f"emb_{i}" for i in range(4)]
+        cols = [f"emb_{i}" for i in range(placebo_dimensions)]
         if set(KEY + cols) - set(placebo_embeddings):
             raise ValueError(
-                "External placebo requires quarter, permco, emb_0 through emb_3"
+                "External placebo requires quarter, permco, and "
+                "the requested embedding dimensions"
             )
         external = placebo_embeddings[KEY + cols].copy()
         external["quarter"] = pd.to_datetime(external.quarter, errors="raise")
@@ -170,7 +174,7 @@ def evaluate(
                 "External placebo must cover all comparison firms with finite values"
             )
     models = {
-        "placebo_4": placebo_cols,
+        f"placebo_{placebo_dimensions}": placebo_cols,
         "beta": ["beta_60m"],
         "characteristics_4": CHARS,
     }

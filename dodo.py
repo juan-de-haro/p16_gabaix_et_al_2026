@@ -36,6 +36,7 @@ DOIT_CONFIG = {
         "preprocess",
         "rs_embeddings",
         "placebo_embeddings",
+        "relative_valuation_team",
         "figures",
         "text_embeddings",
         "tables",
@@ -733,6 +734,95 @@ def task_relative_valuation():
             report / "run_metadata.json",
         ],
         "uptodate": [config_changed({"quarter": quarter, "seed": 32800})],
+        "clean": [],
+    }
+
+
+def _team_rv_outputs_complete(root, quarters):
+    """Detect deleted outputs even when the latest-run pointer still exists."""
+    import json
+
+    pointer = Path(root) / "latest.json"
+    try:
+        info = json.loads(pointer.read_text(encoding="utf-8"))
+        if info["quarters"] != list(quarters) or info["dimensions"] != [4, 128]:
+            return False
+        name = info["run_directory"]
+        if not name or Path(name).name != name:
+            return False
+        run = Path(root) / name
+        files = [run / "all_quarters.csv"]
+        if len(quarters) > 1:
+            files.append(run / "mean_by_model.csv")
+            for k in (4, 128):
+                files.extend(
+                    run / "annual_mean" / f"k{k}" / name
+                    for name in (
+                        "relative_valuation.png",
+                        "relative_valuation.pdf",
+                        "relative_valuation_plus_chars.png",
+                        "relative_valuation_plus_chars.pdf",
+                    )
+                )
+        for quarter in quarters:
+            for k in (4, 128):
+                folder = run / quarter / f"k{k}"
+                files.extend(
+                    folder / name
+                    for name in ("metrics.csv", "predictions.parquet", "metadata.json")
+                )
+                files.extend(
+                    folder / "figures" / name
+                    for name in (
+                        "relative_valuation.png",
+                        "relative_valuation.pdf",
+                        "relative_valuation_plus_chars.png",
+                        "relative_valuation_plus_chars.pdf",
+                    )
+                )
+        return all(path.is_file() for path in files)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def task_relative_valuation_team():
+    """Compare RS models on the common preprocessed sample for each quarter."""
+    from valuation.run_team_rv import MODELS
+
+    root = OUTPUT_DIR / "relative_valuation" / "team_comparison"
+    dependencies = [
+        "src/valuation/run_team_rv.py",
+        "src/valuation/compare_embeddings.py",
+        "src/valuation/relative_valuation.py",
+        "src/valuation/plot_comparison.py",
+    ]
+    for quarter in QUARTERS:
+        dependencies += [
+            DATA_DIR / "preprocessed" / table / f"{quarter}.parquet"
+            for table in ("holdings", "firm_quarterly")
+        ]
+        for model in (*MODELS, "placebo"):
+            dependencies += [
+                DATA_DIR / "embeddings" / model / "asset" / f"{quarter}.parquet",
+                DATA_DIR / "embeddings" / model / "metadata" / f"{quarter}.json",
+            ]
+    return {
+        "actions": [
+            [
+                sys.executable,
+                "src/valuation/run_team_rv.py",
+                "--data-dir",
+                str(DATA_DIR),
+                "--output-root",
+                str(root),
+                "--quarters",
+                *QUARTERS,
+            ]
+        ],
+        "file_dep": dependencies,
+        "task_dep": ["rs_embeddings", "placebo_embeddings"],
+        "targets": [root / "latest.json"],
+        "uptodate": [partial(_team_rv_outputs_complete, root, QUARTERS)],
         "clean": [],
     }
 

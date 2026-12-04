@@ -215,7 +215,7 @@ for the broader integration checks.
 `valuation.compare_embeddings` compares named models using a single explicit
 quarterly firm table, external placebo and shared firm intersection. The first
 `K` numbered features (`emb_0` through `emb_(K-1)`) are selected by numeric
-index; the placebo always uses its first four dimensions. By default every
+index; the placebo uses the same K dimensions. By default every
 model and placebo must cover the entire firm table with finite values. Use
 `--allow-intersection` only when an audited intersection is intended; all
 baselines, clipping, target construction and the split then use that same

@@ -63,8 +63,7 @@ def compare(
     selected = {
         n: select_dimensions(t, quarter, dimensions, n) for n, t in models.items()
     }
-    # The four-characteristic baseline remains a four-dimensional placebo at any K.
-    external = select_dimensions(placebo, quarter, 4, "placebo")
+    external = select_dimensions(placebo, quarter, dimensions, "placebo")
     available, coverage = {}, {}
     for name, table in list(selected.items()) + [("__placebo__", external)]:
         cols = [c for c in table if c.startswith("emb_")]
@@ -89,7 +88,12 @@ def compare(
     split_reference = None
     for name, table in selected.items():
         metrics, predictions, meta = evaluate(
-            chosen, quarter, table, seed, placebo_embeddings=external
+            chosen,
+            quarter,
+            table,
+            seed,
+            placebo_embeddings=external,
+            placebo_dimensions=dimensions,
         )
         keys = predictions[KEY + ["split", "valuation_residual"]]
         if split_reference is None:
@@ -102,7 +106,7 @@ def compare(
     meta = {
         "quarter": str(pd.Period(quarter, "Q")),
         "dimensions": dimensions,
-        "placebo_dimensions": 4,
+        "placebo_dimensions": dimensions,
         "seed": seed,
         "initial_firms": len(initial_ids),
         "common_firms": len(common),
