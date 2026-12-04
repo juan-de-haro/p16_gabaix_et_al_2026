@@ -9,29 +9,22 @@ A data science project
 
 ### S12 data contribution
 
-For the 2005Q1–2022Q4 sample, see the [historical S12 runbook and quarterly
-results](design/s12_history/README.md). It includes a single-quarter command
-and a full rebuild using the same cleaner.
-
-S12 scripts and tests live in `src/holdings_pipeline/`, alongside the S34/JKP
-scripts. Raw data, processed data, local configuration, and generated reports
-stay out of Git; each collaborator uses their own WRDS access to reproduce them.
-
-For the S12 development run, set `WRDS_USERNAME` in your local, Git-ignored
-`.env`. The sample period (2022-01-01 to 2022-12-31) is set in `src/settings.py`;
-don't put `START_DATE` or `END_DATE` in `.env`. Use your existing WRDS PostgreSQL
-login configuration (and Duo when prompted). Then run:
+The main build includes quarterly S12 holdings from 2002Q1 through 2025Q4.
+Set `WRDS_USERNAME` in the local, Git-ignored `.env` and use your existing WRDS
+PostgreSQL login. The fixed dates live in `src/settings.py`. A date in the
+environment, the dotenv file or the doit command line raises an error.
 
 ```bash
 uv sync --locked
 uv run doit s12
-uv run pytest -q tests/test_s12.py
+uv run pytest
 ```
 
-This downloads every available vintage of S12 reports **dated in 2022**, caches
-the supporting CRSP tables, and processes 2022Q4. Cached raw files are verified
-and reused. Clean outputs are in `_data/clean/s12/2022Q4/`; open
-`_output/s12/2022Q4/quality_report.html` for checks, counts, and assumptions.
+Each annual pull selects one report per fund and quarter in WRDS, applies the
+five-day report window and downloads candidate positions. The build reuses
+verified annual files and shared CRSP data. The [historical S12 runbook](design/s12_history/README.md)
+links the quarterly coverage, validation checks, ownership exceptions and timing
+comparison. Open `_output/s12/<quarter>/quality_report.html` for a single quarter.
 
 These are S12-only inputs to the joint pipeline. S12/S34 deduplication follows
 after combining sources. See [processing details](design/02_data_processing.md#implemented-s12-contribution).
@@ -61,7 +54,7 @@ The dependency lock pins PyArrow 19.0.1 for compatibility with NumPy 1.26.4.
 
 S34 (TR 13F institutional holdings) and JKP (firm characteristics) scripts and
 tests live in `src/holdings_pipeline/`. They use the same `.env` settings as S12
-and process the quarter of `END_DATE` (2022Q4 for the development run). On
+and retain the 2022Q4 joint development sample. On
 Windows, also set `USER=<your name>` in `.env`, because `dodo.py` reads it.
 
 ```bash
@@ -105,7 +98,7 @@ for the common pilot; set `S34_HISTORICAL_FALLBACK=True` only for a separately
 labelled sensitivity run, then rerun `s34` and the combined task. Do not use
 `S34_SKIP_EXISTING=True` while changing this matching policy.
 
-After configuring local WRDS access and the 2022 date range above, run:
+After configuring local WRDS access, run the pilot with the following commands.
 
 ```bash
 uv run doit holdings_provisional
