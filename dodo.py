@@ -442,7 +442,7 @@ def task_rs_embeddings():
     """Estimate the PCA recommender system embeddings, one quarter and variant each.
 
     Reads _data/preprocessed/holdings/YYYYQn.parquet and writes the asset,
-    investor and components tables of design/04_application_inputs.md to
+    investor and components tables of design/04_models_and_benchmarks.md to
     _data/embeddings/{model}/<table>/YYYYQn.parquet.
     """
     from embeddings.make_rs_embeddings import METADATA, MODELS, TABLES

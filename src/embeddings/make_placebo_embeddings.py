@@ -16,7 +16,7 @@ quarter's draws do not depend on which other quarters were run, or in which
 order. Within a quarter, firms are sorted by permco before drawing, so the
 result does not depend on the row order of the input either.
 
-Writes the common format of design/04_application_inputs.md:
+Writes the common format of design/04_models_and_benchmarks.md:
 
     DATA_DIR/embeddings/placebo/asset/YYYYQn.parquet     quarter, permco, emb_*
     DATA_DIR/embeddings/placebo/metadata/YYYYQn.json     what the run used
