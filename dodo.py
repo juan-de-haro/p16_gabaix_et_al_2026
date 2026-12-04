@@ -35,6 +35,8 @@ DOIT_CONFIG = {
         "preprocess",
         "rs_embeddings",
         "figure3",
+        "text_embeddings",
+        "table2",
         # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
         # firm_characteristics, relative_valuation) is left out while the team
         # works with S12 only. Run it by name.
@@ -507,13 +509,6 @@ def task_text_embeddings():
             f"PAPER_CROSS_SECTION_QUARTER = {quarter} is not in the sample period "
             f"({start:%Y-%m-%d} to {end:%Y-%m-%d}). Extend START_DATE and END_DATE "
             "in settings.py so that the sample includes it."
-        )
-    elif quarter not in [task["name"] for task in task_preprocess()]:
-        problem = (
-            f"PAPER_CROSS_SECTION_QUARTER = {quarter} is in the sample period but "
-            "cannot be preprocessed: its clean S12 tables "
-            f"(_data/clean/s12/{quarter}/) do not exist, and task_s12 builds only "
-            "the last quarter of the sample for now (issue #15)."
         )
     else:
         problem = None
