@@ -139,7 +139,7 @@ Embeddings of the firm names from OpenAI and Cohere (Section 5.2 and Appendix D.
 - **Tests:** `uv run pytest tests/test_text_embeddings.py` (fake clients, no API calls)
 - **Reads:** `_data/preprocessed/firm_names/YYYYQn.parquet` only
 - **Writes:** `_data/embeddings/{openai,cohere}/asset/YYYYQn.parquet` and `metadata/YYYYQn.json`. There is no investor or components table: a text model embeds firms only, and is not a PCA.
-- **Quarter:** only `PAPER_CROSS_SECTION_QUARTER` in `settings.py` (2022Q4), the paper's single cross section, also used by Figures 4, 7 and 12 and Table 2. It is a constant apart from the sample period, so it stays 2022Q4 when `END_DATE` is extended, and the results compare with the paper. The text embeddings are current snapshots, and using them in earlier quarters would be a look-ahead bias (Section 5.2). If the sample period does not include the quarter, the doit subtasks fail and say why.
+- **Quarter:** only `PAPER_CROSS_SECTION_QUARTER` in `settings.py` (2022Q4), the paper's single cross section, also used by Figures 4, 7 and 12 and Table 2 (`uv run doit tables:table02_openai_nearest_firms`, written to `_output/tables/table02_openai_nearest_firms/`). It is a constant apart from the sample period, so it stays 2022Q4 when `END_DATE` is extended, and the results compare with the paper. The text embeddings are current snapshots, and using them in earlier quarters would be a look-ahead bias (Section 5.2). If the sample period does not include the quarter, the doit subtasks fail and say why.
 
 | | OpenAI | Cohere |
 |---|---|---|

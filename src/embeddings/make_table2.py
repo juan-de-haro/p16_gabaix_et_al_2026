@@ -11,11 +11,13 @@ paper's sample can enter the table, and push out one of the paper's.
 
 Reads DATA_DIR/embeddings/{model}/asset/YYYYQn.parquet (make_openai_embeddings.py
 or make_cohere_embeddings.py) and DATA_DIR/preprocessed/firm_names/YYYYQn.parquet.
-Writes:
+Writes, in TABLE_DIR = OUTPUT_DIR/tables/table02_openai_nearest_firms/:
 
-    OUTPUT_DIR/table2_{model}_nearest_firms.csv   long format, with similarities
-                                                  and the rank in the paper
-    OUTPUT_DIR/table2_{model}_nearest_firms.tex   the table, laid out as the paper
+    table02_{model}_nearest_firms.csv   long format, with similarities
+                                        and the rank in the paper
+    table02_{model}_nearest_firms.tex   the table, laid out as the paper
+
+The Cohere version is not in the paper; it goes in the same folder.
 
 Usage, from the project root:
 
@@ -38,6 +40,9 @@ from settings import PAPER_CROSS_SECTION_QUARTER, config
 DATA_DIR = Path(config("DATA_DIR"))
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 EMBEDDINGS_DIR = DATA_DIR / "embeddings"
+# The folder of the table in OUTPUT_DIR/tables/ and the stem of its files.
+OUT_NAME = "table02_openai_nearest_firms"
+TABLE_DIR = OUTPUT_DIR / "tables" / OUT_NAME
 NAMES_DIR = DATA_DIR / "preprocessed" / "firm_names"
 
 MODELS = ("openai", "cohere")
@@ -183,14 +188,14 @@ def to_latex(table, model, quarter):
     return caption + "\n".join(lines) + "\n"
 
 
-def run(model="openai", quarter=PAPER_CROSS_SECTION_QUARTER, output_dir=OUTPUT_DIR):
+def run(model="openai", quarter=PAPER_CROSS_SECTION_QUARTER, output_dir=TABLE_DIR):
     vectors, names = load(model, quarter)
     table = nearest_firms(vectors, names)
     if model == "openai":
         table = add_paper_ranks(table)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    stem = output_dir / f"table2_{model}_nearest_firms"
+    stem = output_dir / f"table02_{model}_nearest_firms"
     table.to_csv(f"{stem}.csv", index=False)
     Path(f"{stem}.tex").write_text(to_latex(table, model, quarter))
     return table
