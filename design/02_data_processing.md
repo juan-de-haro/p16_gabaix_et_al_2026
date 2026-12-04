@@ -172,13 +172,27 @@ Same firms as `firm_quarterly`. Kept separate so `firm_quarterly` stays small.
 ### Implemented S12 contribution
 
 `src/holdings_pipeline/clean_s12.py` produces an S12-only contribution to this design. Run
-`uv run doit s12`; the sample period (`START_DATE`, `END_DATE`) is set in
-`src/settings.py`, and the last quarter of that period is processed. To process another fully covered
-quarter, run `uv run python src/holdings_pipeline/clean_s12.py --quarter YYYYQn`.
+`uv run doit s12` for all 96 quarters in the fixed 2002Q1–2025Q4 sample.
+Use `uv run doit s12_quarter:2022Q4` for one quarter. The [S12 runbook](s12_history/README.md)
+describes the selected rows, mapping sources, cache checks and validation outputs.
 
 For each fund, it selects the latest `rdate` within the processing quarter and
-the earliest `fdate` containing that report. Earlier-quarter reports are not
-carried forward. Identical positions are deduplicated; conflicting source keys,
+the earliest eligible `fdate` containing that report. Appendix D.1.1 keeps
+reports dated from five calendar days before quarter end through quarter end,
+inclusive. For 2022Q4, December 26 qualifies and December 25 is excluded.
+The window applies to `rdate`; a later `fdate` is permitted. The historical SQL
+pull and the Python cleaner use the same selection.
+
+The `latest_report_first_vintage` and `report_within_five_days` filter-log rows
+show counts on either side of this screen. The timing row records excluded
+position rows, lost funds and the net loss of distinct date-linked PERMCOs.
+For the SQL pull, these are WRDS counts of candidate positions before subsequent
+stock eligibility and valuation filters. Full report-header counts (including
+funds with no candidate positions) are reported separately in `validation.json`.
+The `reports_within_five_days_of_quarter_end` check tests the actual dates of
+all final holdings. The [96-quarter comparison and validation results](s12_history/five_day/README.md) identify the CRSP name source used for each quarter.
+
+Identical positions are deduplicated; conflicting source keys,
 ambiguous historical CUSIP mappings, and multiple source CUSIPs mapping to the
 same security are quarantined for inspection instead of being summed.
 
@@ -187,7 +201,7 @@ US-exchange-listed ordinary shares on NYSE/AMEX/NASDAQ at both the report date
 and quarter end, including eligible foreign-incorporated shares (legacy share
 code 12); this aligns with the provisional S34 matching policy.
 The monthly price and split inputs use CRSP CIZ (`crspm.msf_v2`); historical name
-intervals currently use `crspm.msenames`, which covers the 2022 development sample.
+intervals use `crspm.msenames` for 2002–2024 and `crsp.stocknames_v2` in 2025.
 Recheck historical-name coverage before extending beyond the legacy period.
 
 S12 share quantities are on the **FDATE split basis**, not necessarily the RDATE
