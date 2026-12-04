@@ -34,13 +34,14 @@ import pandas as pd
 from matplotlib.figure import Figure
 
 from holdings_pipeline.preprocess import preprocess_quarter
-from settings import config
+from settings import PAPER_CROSS_SECTION_QUARTER, config
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUT_DIR = Path(config("OUTPUT_DIR")) / "s34_coverage"
 # Thomson coverage gap after its 2011 feed migration (WRDS regenerated-data note)
 GAP = (pd.Timestamp("2011-03-31"), pd.Timestamp("2017-09-30"))
-TABLE_QUARTER = pd.Timestamp(config("PILOT_QUARTER", default="2022-12-31", cast=str))
+# The quarter of the filter table: the paper's cross section, fixed in settings.py
+TABLE_QUARTER = pd.Period(PAPER_CROSS_SECTION_QUARTER, freq="Q").end_time.normalize()
 COUNT_COLS = ["n_obs", "n_investors", "n_firms"]
 
 HOLDINGS_STEPS = {
