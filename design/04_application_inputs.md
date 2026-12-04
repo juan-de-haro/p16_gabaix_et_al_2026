@@ -1,14 +1,22 @@
-# Layer 4: Application Inputs
+# Layer 4: Models and Benchmarks
 
 > **Status:** The provisional relative valuation pilot is implemented. The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`), and so are the text-based embeddings of the firm names (`uv run doit -n 2 -P thread text_embeddings`). The placebo embeddings are implemented (`uv run doit placebo_embeddings`). The other layer 4 interfaces remain to be designed.
 
-**Goal:** reshape the layer 3 preprocessed tables into the exact input each model or benchmark needs. This layer is analysis, not cleaning. It reads only layer 3 tables (and model outputs); the one exception is `firm_monthly`, read from layer 2 because the comovement benchmark needs every CRSP firm. It is also where the steps used by only some models or benchmarks run: centered log holdings for the RS-L models, winsorizing firm characteristics, and train/test splits (see [03_preprocessing.md](03_preprocessing.md#what-this-layer-does-not-do)).
+**Goal:** estimate the models and run the benchmarks on the layer 3 preprocessed tables. This layer is analysis, not cleaning. It reads only layer 3 tables (and model outputs); the one exception is `firm_monthly`, read from layer 2 because the comovement benchmark needs every CRSP firm. The preprocessed tables are already the input of every model and benchmark, so there is no separate folder of application inputs (no `_data/app/`). The steps used by only some models or benchmarks run in memory, inside their own script: centered log holdings for the RS-L models, winsorizing firm characteristics, and train/test splits (see [03_preprocessing.md](03_preprocessing.md#what-this-layer-does-not-do)).
+
+**Where this layer writes:**
+
+| What | Folder |
+|---|---|
+| Model outputs (embeddings) | `_data/embeddings/{model}/`, see [Model outputs](#model-outputs-common-format) |
+| Benchmark data: the split, the cases and the results (scores) of each model | `_data/benchmarks/{benchmark}/`, with `{benchmark}` one of `relative_valuation`, `return_comovement`, `managed_portfolio`; see [Benchmark inputs](#benchmark-inputs) |
+| Figures and tables of the paper | `_output/figures/{figure}/` and `_output/tables/{table}/` |
 
 ## Shared inputs
 
 | Table | Built from | Purpose |
 |---|---|---|
-| `splits` | `holdings`, `firm_quarterly` | Train/test split for each benchmark, made once with a fixed seed so every model uses the same split |
+| `splits` | `holdings`, `firm_quarterly` | Train/test split for each benchmark, made once with a fixed seed so every model uses the same split. Saved in `_data/benchmarks/{benchmark}/` |
 
 ## Model inputs
 
@@ -23,7 +31,7 @@
 
 ## Model outputs (common format)
 
-Every embedding model writes the same three tables and a metadata file, one file per model and quarter, under `_data/embeddings/` (not `_data/app/`: embeddings are model outputs that the benchmarks read, not inputs to a model).
+Every embedding model writes the same three tables and a metadata file, one file per model and quarter, under `_data/embeddings/`: they are model outputs that the benchmarks read.
 
 | Table | Path | One row per | Columns |
 |---|---|---|---|
@@ -183,6 +191,8 @@ The metadata records `firms_sha256` (hash of the sorted permcos) and `n_firms` a
 `src/valuation/relative_valuation.py` still draws its own four-dimensional placebo (`placebo_4`) inside the pilot, also with seed 32800 but not from this stream. When the benchmarks read `_data/embeddings/`, they should use this placebo instead, so every benchmark scores the same draws.
 
 ## Benchmark inputs
+
+Each benchmark keeps its data in `_data/benchmarks/{benchmark}/`: the split, the cases it scores, and the results (scores of each model). Its figure goes in `_output/figures/` (Figures 5–7 for relative valuation, 9 for return comovement, 12–13 for the managed portfolio benchmark). The relative valuation pilot still writes to `_output/relative_valuation/{quarter}/`; it should move to `_data/benchmarks/relative_valuation/`.
 
 | Benchmark | Built from | Input |
 |---|---|---|
