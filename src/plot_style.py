@@ -74,8 +74,6 @@ LINE_COLORS = {
     "figure11": {"rs_l_min": TAB_BLUE, "os_bert": TAB_ORANGE},
     "figure13": {"rs_l_min": TAB_BLUE, "ps_bert": TAB_ORANGE},
 }
-# Lines the paper does not draw, such as the Chars hurdle of Figure 11.
-REFERENCE_INK = TEXT_SECONDARY
 
 # ---------------------------------------------------------------- sizes
 

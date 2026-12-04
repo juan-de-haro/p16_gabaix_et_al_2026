@@ -2,8 +2,8 @@
 
 Reproduces Figure 11 of Gabaix, Koijen, Richmond and Yogo (Section 7.2) from the
 summary of return_comovement.py: the RC score of the RS-L-Min embeddings at
-K = 4, 8, 16, 32, 64 and 128, with its 95% bootstrap band, against the six
-characteristics (a dotted line, the hurdle the paper compares it with). The
+K = 4, 8, 16, 32, 64 and 128, with its 95% bootstrap band. The RC of the six
+characteristics is in the CSV (`chars_rc`), not drawn, as in the paper. The
 paper's values, read from the coordinates of its markers in the PDF, are the
 dashed lines: RS-L-Min, and OS-BERT ("Transformer"), which is not replicated.
 The style is that of src/plot_style.py.
@@ -51,10 +51,7 @@ PAPER = {
     "rs_l_min": dict(zip(HIGH_DIMS, (0.0155, 0.0295, 0.0466, 0.0645, 0.0720, 0.0656))),
     "os_bert": dict(zip(HIGH_DIMS, (0.0050, 0.0156, 0.0261, 0.0309, 0.0374, 0.0477))),
 }
-COLORS = {
-    **style.LINE_COLORS["figure11"],
-    "chars": style.REFERENCE_INK,
-}
+COLORS = style.LINE_COLORS["figure11"]
 
 
 def figure_table(results):
@@ -94,19 +91,12 @@ def plot(table):
     style.our_line(ax, k, table["rc"], COLORS["rs_l_min"], band=table["rc_se"])
     style.paper_line(ax, k, table["paper_rs_l_min_approx"], COLORS["rs_l_min"])
     style.paper_line(ax, k, table["paper_os_bert_approx"], COLORS["os_bert"])
-    ax.axhline(
-        table["chars_rc"].iloc[0],
-        color=COLORS["chars"],
-        linewidth=1,
-        linestyle=":",
-    )
     ax.set_xlim(0, 132)
     ax.set_xticks(list(HIGH_DIMS))
     top = max(
         np.max(table["rc"] + style.Z95 * table["rc_se"]),
         table["paper_rs_l_min_approx"].max(),
         table["paper_os_bert_approx"].max(),
-        table["chars_rc"].iloc[0],
     )
     ax.set_ylim(0, top * 1.12)
     style.style_axes(ax, baseline=True)
@@ -114,7 +104,6 @@ def plot(table):
     handles = [
         style.series_handle(COLORS["rs_l_min"]),
         style.series_handle(COLORS["os_bert"]),
-        style.series_handle(COLORS["chars"], ":"),
     ]
     keys, key_labels = style.line_key_handles(PAPER_PERIOD)
     style.legend(
@@ -123,7 +112,6 @@ def plot(table):
         [
             "RS-L-Min",
             "OS-BERT (paper only, not replicated)",
-            "Chars (6 characteristics)",
             *key_labels,
         ],
         loc="lower right",
