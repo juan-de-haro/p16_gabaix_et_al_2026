@@ -1,6 +1,6 @@
 # Layer 4: Models and Benchmarks
 
-> **Status:** The provisional relative valuation pilot is implemented. The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`), and so are the text-based embeddings of the firm names (`uv run doit -n 2 -P thread text_embeddings`). The placebo embeddings are implemented (`uv run doit placebo_embeddings`). The other layer 4 interfaces remain to be designed.
+> **Status:** The provisional relative valuation pilot is implemented. The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`), and so are the text-based embeddings of the firm names (`uv run doit -n 2 -P thread text_embeddings`). The placebo embeddings are implemented (`uv run doit placebo_embeddings`), and so is the managed portfolio benchmark with Figures 12 and 13 (`uv run doit managed_portfolio`), except for RS-L and Word2Vec. The other layer 4 interfaces remain to be designed.
 
 **Goal:** estimate the models and run the benchmarks on the layer 3 preprocessed tables. This layer is analysis, not cleaning. It reads only layer 3 tables (and model outputs); the one exception is `firm_monthly`, read from layer 2 because the comovement benchmark needs every CRSP firm. The preprocessed tables are already the input of every model and benchmark, so there is no separate folder of application inputs (no `_data/app/`). The steps used by only some models or benchmarks run in memory, inside their own script: centered log holdings for the RS-L models, winsorizing firm characteristics, and train/test splits (see [03_preprocessing.md](03_preprocessing.md#what-this-layer-does-not-do)).
 
@@ -198,7 +198,115 @@ Each benchmark keeps its data in `_data/benchmarks/{benchmark}/`: the split, the
 |---|---|---|
 | Relative valuation (RV) | `firm_quarterly`, optional `asset_embeddings`, shared firm split | See the Q4 team handoff below |
 | Return comovement (RC) | `firm_monthly`, `asset_embeddings`, `splits` | TBD |
-| Portfolio prediction (MP) | `holdings`, `asset_embeddings`, `investor_embeddings`, `splits` | TBD |
+| Managed portfolio (MP) | `holdings`, `firm_quarterly`, placebo `asset_embeddings`; re-estimates the RS embeddings on its training investors | See [Managed portfolio benchmark](#managed-portfolio-benchmark) |
+
+## Managed portfolio benchmark
+
+Can a model tell which firm a fund holds, from the other firms it holds? The managed portfolio (MP) benchmark of Section 4.3 (eqs. 18–19) hides the second largest position of each test fund and scores the probability a model gives it. Figures 12 and 13 report it for 2022Q4 (Section 7.3).
+
+- **Script:** `src/benchmarks/managed_portfolio.py`; figures `src/benchmarks/plot_figure12.py` and `plot_figure13.py`
+- **Run:** `uv run doit managed_portfolio figures:figure12_managed_portfolio figures:figure13_managed_portfolio_high_dim`, or `uv run python src/benchmarks/managed_portfolio.py --quarter 2022Q4` (about a minute), then the two plot scripts
+- **Tests:** `uv run pytest tests/test_managed_portfolio.py tests/test_plot_figure12_13.py`
+- **Quarter:** `PAPER_CROSS_SECTION_QUARTER` (2022Q4), as for the text embeddings; the doit task fails with a message if the sample period does not include it
+- **Reads:** `_data/preprocessed/holdings/` (only `quarter`, `investor_id`, `permco`, `dollar_holding`, `log_h`: `portfolio_weight`, `ownership_share` and the like are computed with the masked position, so they would leak it), `_data/preprocessed/firm_quarterly/`, and `_data/embeddings/placebo/asset/`
+- **Scope:** Placebo, Beta, Chars, RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min. RS-L and Word2Vec have slots (below). PS-BERT is not replicated.
+
+The split, the masking and the form of eq. (19) follow the pilot of Shuxin Zhang (branch `shuxin/managed-portfolio-benchmark`, `design/managed_portfolio_benchmark.md` there).
+
+### Steps
+
+1. **Split** the investors once, for every model: `train_test_split` of the sorted `investor_id`, 10% test, seed 32800 (the pilot's split). 2022Q4: 9,595 training and 1,067 test funds.
+2. **Mask** the second largest position (k = 2) of each test fund, by `dollar_holding`, ties by ascending `permco` (no tie at ranks 1–3 in 2022Q4). The model sees the other positions, the *context*, with their log dollar holdings.
+   - **Information set.** For each test fund, the model sees the permcos of its context and their `log_h` (log dollar holdings), and nothing else: not the masked firm, its dollar holding, the fund's total, or any weight or share computed with the masked position. The fold-in of eq. (6) needs the dollar holdings. They do not say which firm was masked, but they do show the gap between the largest and the third largest holding, so they bound the size of the masked one. The pilot's design notes leave weights out of what the model sees; this information set was agreed in the review of PR #34, on condition that it is documented here.
+3. **Candidates:** every firm of the quarter except the context, so the hidden firm is one of them: C_i = 2,088 − |context| (1,960 on average). Every model scores the same cases; their hash is in the results.
+4. **Asset embeddings x_a**, without the test funds: the four RS variants are re-estimated on the **training funds only**, with `build_matrix` and `pca_embeddings` of `make_rs_embeddings.py` (at the largest K scored: 10, and 128 for RS-L-Min; smaller K are the first columns), so the centering statistics of the log holdings come from training funds too; Chars are the six characteristics below; Beta is `beta_60m`; Placebo is the first 6 or 10 columns of the shared placebo draws. Every column is standardized across firms. Copies of the train-only RS embeddings are saved for audit.
+5. **Investor embedding of a test fund** (eq. 6 on its context): a ridge regression of its log dollar holdings on [1, x_a], over its held positions only, intercept not penalized. The same estimator for every model, so the models differ only in x_a.
+6. **Ridge penalty alpha:** for each model and dimension, the value of `logspace(-2, 5, 15)` with the lowest error in 10-fold cross-validation of that regression on 2,000 training funds (folds are each fund's positions; seed 32800). This is the convention of the other two benchmarks, which choose their ridge penalty by ten-fold cross-validation.
+   - **Caveat: the CV is not nested over the embeddings.** The asset embeddings of step 4 are fitted once on every training fund, the 2,000 CV funds included, and the CV then predicts held-out positions of those same funds, positions that were used to fit the embeddings. The test funds are excluded from both, so the MP score itself is out of sample. But the CV error is optimistic, and so may be its choice of alpha, probably toward too little penalty. A nested CV would re-estimate the embeddings without the CV funds (or without each fold's positions). It applies to the RS models; the placebo, Beta and Chars use no holdings.
+7. **Probabilities (eq. 18):** softmax of λ_i'x_a over the candidates, logit scale 1, no asset fixed effect (see the choices below).
+8. **Score (eq. 19):** MP = 1 − Σ_i ln Pr(target_i) / Σ_i ln(1/C_i): 0 for a uniform guess, 1 for a perfect one. Standard errors: 1,000 bootstrap resamples of the test funds, the same draws for every model, so the SE of a difference between two models is that of the paired differences (the `differences` table).
+
+Characteristics, as in Table 1 for this benchmark: `beta_60m`, `log_me`, −`log_be_me` (log market-to-book), `at_gr1`, `gp_at`, `ret_12_1`. Log B/M, asset growth, profitability and momentum are winsorized at 1/99% across the quarter's firms (Appendix D.1.2); beta and size are not. Clipping size as well lowers Chars from 0.179 to 0.143.
+
+### Choices where the paper is silent or inconsistent
+
+The paper does not say how an RS model or the characteristics give a test fund its λ_i, nor how the scale of eq. (18) is set. Several designs were compared on the 2022Q4 data; the one implemented is the closest to the paper's bars. The diagnostic columns named in the table are in the results; the projection row comes from scratch experiments that were not committed, so its numbers cannot be checked against the saved outputs:
+
+| Specification | Placebo | Beta | Chars | RS (base) | Verdict |
+|---|---|---|---|---|---|
+| Ridge of log holdings on held positions, tau = 1, no delta_a (implemented) | 0.000 | 0.005 | 0.179 | 0.15–0.17 | matches the paper's Placebo, Beta and Chars; RS bars 0.00–0.04 higher, and the ordering differs (below) |
+| Same, with the RS asset fixed effect delta_a (column means of the training matrix) | — | — | — | 0.19–0.22 | above the paper (`mp_delta_colmean`; not reported for RS-L-0, whose matrix is demeaned by firm, so its delta_a is 0) |
+| Same, logit scale fitted to the test cases | 0.000 | 0.008 | 0.256 | 0.28–0.33 | far above the paper's "below 20%" (`mp_tau_oracle`, an oracle) |
+| Project the fund's RS cell row on the PCA basis, delta_a, tau = 1 | about 0.05 (scratch, untraced) | — | — | 0.02–0.13 (scratch, untraced) | far below the paper |
+| Unpenalized OLS fold-in | −0.006 | 0.008 | 0.181 | 0.07–0.16 | collapses for K ≥ 10 (`mp_ols`) |
+
+- **No asset fixed effect.** Eq. (18) prints δ_a. A popularity term gives the placebo a large positive score (0.186 with δ_a = log of the number of training holders), but the paper's placebo is about 0, so the authors' scoring cannot have one. A popularity-only model, log of the number of training holders, scores 0.186 by itself: about as much as Chars. It is in the results as a diagnostic.
+- **Logit scale 1.** Eq. (6) is in log dollars, so a logistic error in eq. (18) has unit scale. No scale is fitted.
+- **Eq. (19), main score:** the candidate-normalized form of the authors' September 2024 draft, which is the same task with the complement as candidates and a score of (Σ ln p + Σ ln C)/Σ ln C, equal to our formula. This is `mp`, and the pilot's form too.
+- **Eq. (19) as printed in the 2026 paper: a diagnostic, pending clarification.** The printed form is ratio − 1, which gives −1 for a perfect prediction, and its denominator uses |A_i(k)| while eq. (18) sums over the firms not held. `mp_eq19_printed` reads |A_i(k)| as the number of **context holdings** (`n_context`, the fund's holdings minus the masked one). The pilot reads it as the number of candidates. Neither reading changes `mp`. We will choose one once the authors clarify it; until then, do not report `mp_eq19_printed` as the paper's score.
+- **The 20 × 20 screen** of layer 3 ran on all investors, so one firm has only 19 training holders. The universe is not re-screened (the candidate set would then depend on the split); the run checks that every firm has a training holder.
+- **Leakage.** The run raises if a test fund is in the training or cross-validation samples, and the tests check that the train-only embeddings and the penalties do not move when the test funds' holdings change. The paper estimates the embeddings "in the training data" (Section 4.3), and so does the benchmark. A one-off check, not in the paper and not kept in the code, scored RS-L-Min (K = 6) with the saved embeddings of `_data/embeddings/rs_l_min/asset/`, which are estimated on every fund, the test funds and their masked positions included: 0.1744, against 0.1742 with the train-only ones (paired difference 0.0001, SE 0.0001; commit bb9aa54). The train-only estimate matters little here, but it is the paper's procedure.
+- **The placebo check** tests the scorer, not leakage: the placebo uses no holdings, and cross-validation puts its penalty at the top of the grid, which shrinks λ_i to about 0. Its |MP| above 0.02 would mean that eq. (18) and the uniform benchmark of eq. (19) count different candidates.
+
+### Outputs
+
+In `_data/benchmarks/managed_portfolio/`, one file per quarter:
+
+| Table | One row per | Columns |
+|---|---|---|
+| `split` | investor | `quarter`, `investor_id`, `split` (`train`, `test`) |
+| `cases` | test investor | `investor_id`, `target_permco`, `tie_at_mask`, `n_holdings`, `n_context`, `n_candidates` |
+| `alpha_cv` | model × K × alpha | `cv_mse`, the cross-validated error |
+| `case_scores` | model × K × test investor | `log_p` of the target, `log_uniform`, `n_candidates` |
+| `differences` | pair of results | `mp_diff` (MP of `model_a` minus `model_b`), `mp_diff_se` (paired bootstrap), `z` |
+| `results` | model × K | `mp`, `mp_se`, `alpha`, `status` (`estimated`, `diagnostic`; a model that could not be estimated has no rows), `size` (`base`, `large`, `high_dim`), the sums behind `mp`, the diagnostics `mp_ols`, `mp_delta_colmean`, `tau_oracle`, `mp_tau_oracle`, `mp_eq19_printed`, and `cases_sha256` |
+| `embeddings/{model}/asset` | firm | the train-only RS embeddings at the largest K scored (10; 128 for RS-L-Min), for audit |
+| `metadata` (json) | run | input hashes, parameters, checks, git state, versions, output hashes |
+
+The run raises an error before scoring if a test fund is in the training or cross-validation samples, and after saving if the placebo's |MP| exceeds 0.02 (a scorer check, above). It warns if the placebo exceeds 0.01, if a penalty other than the placebo's is on the edge of its grid, or if Beta scores at least as high as Chars. The placebo's penalty is expected on the edge; the metadata records it (`placebo_alpha_on_grid_edge`) and, for each outside model, which module estimated it or why it was not estimated (`estimators`); a model not estimated makes the run warn. `case_scores` and `cases` are fund-level: keep them local. `results` is declared in `chartbook.toml` (`managed_portfolio_results`).
+
+Figures: `_output/figures/figure12_managed_portfolio/` and `_output/figures/figure13_managed_portfolio_high_dim/`, each `.png`, `.pdf` and `.csv` (with the paper's values read off its figures, approximate). Figure 12 draws Placebo, Beta and Chars as single bars in a third colour, as the paper does (Placebo at 6 dimensions; its 10-dimension score is in the results). A model with no results for the quarter (RS-L and Word2Vec, until they are estimated) is left out of the figure, with a warning, and the subtitle names it. Its whiskers and Figure 13's band are the marginal 95% intervals of each MP; they overstate the uncertainty of a comparison between models, for which `differences` gives the paired SE.
+
+### Check against the paper (2022Q4)
+
+| Model | Ours, base / large | Paper, base / large (approx.) |
+|---|---|---|
+| Placebo | 0.000 / 0.000 | −0.001 |
+| Beta | 0.005 | 0.004 |
+| Chars | 0.179 | 0.181 |
+| RS-Binary | 0.164 / 0.160 | 0.147 / 0.143 |
+| RS-Ranks | 0.174 / 0.189 | 0.143 / 0.162 |
+| RS-L-0 | 0.152 / 0.150 | 0.110 / 0.146 |
+| RS-L-Min | 0.174 / 0.181 | 0.150 / 0.161 |
+
+Each MP has a standard error of about 0.006, but every model is scored on the same cases, so a difference between two RS models has a paired SE of only 0.001–0.003 (0.003–0.0035 against Chars). Differences of about 0.005 or more between RS models are therefore real on these cases, although the whiskers overlap.
+
+Placebo, Beta and Chars match the paper. The RS bars are 0.00–0.04 above it (from +0.004 for RS-L-0 large to +0.042 for RS-L-0 base), and the ordering is not the paper's:
+
+- **Chars vs RS.** In the paper Chars (0.181) is above every RS bar. Ours, RS-Ranks large beats Chars by 0.010 (paired SE 0.0035), and RS-L-Min large is level with it (+0.003, SE 0.003). The paper's point that characteristics beat the recommender systems on this benchmark is not reproduced.
+- **Base RS order.** The paper has RS-Binary (0.147) above RS-Ranks (0.143). Ours, RS-Ranks is above RS-Binary by 0.010 (SE 0.002).
+- **RS-L-0.** The paper's RS-L-0 base (0.110) sits well below its large model (0.146) and below the other RS models. Ours (0.152 base, 0.150 large) does not.
+
+Figure 13, RS-L-Min at K = 4, 8, 16, 32, 64, 128: ours 0.156, 0.178, 0.173, 0.181, 0.167, 0.168; paper 0.134, 0.150, 0.158, 0.163, 0.165, 0.159. Ours rises from K = 4 to 8 (+0.022, SE 0.002), stays at 0.173–0.181 to K = 32, then falls by 0.014 at K = 64 (SE 0.001) and stays there at 128. The paper's line keeps rising to K = 64 and falls only at 128.
+
+The likeliest cause of the RS gaps is the sample: S12 mutual funds only, where the paper also has ETFs, closed-end funds, variable annuities and hedge funds from FactSet.
+
+### RS-L and Word2Vec slots
+
+RS-L and Word2Vec are estimated by modules of their own, listed in `ESTIMATORS` in `managed_portfolio.py`. Neither is nested in K, so each is estimated once per K. When its module is on this branch, the benchmark calls its `estimate_quarter(train_holdings, quarter, K, **kwargs)` on the **training funds only** for K = 6 and 10 and scores the returned `asset` table with the same fold-in. Any cross-validation of the model's own hyperparameters stays inside the module.
+
+- **RS-L:** `src/embeddings/make_rs_l_embeddings.py` (branch `juan/rs-l-embeddings`), called with `min_degree=1`.
+- **Word2Vec:** `src/embeddings/make_word2vec_embeddings.py`, not written yet. It must provide `estimate_quarter(holdings, quarter, n_dimensions)` returning `({"asset": table, ...}, metadata)`, the asset table with `permco` and `emb_0` … `emb_{K-1}`, one row per firm of the quarter.
+
+Until a module exists, its model has no rows in `results`, the run warns, and Figure 12 leaves it out (with a warning).
+
+**Models trained outside this script** (Word2Vec or PS-BERT trained separately) are handed in through the pilot's probability table (`investor_id`, `permco`, `probability`, on `shuxin/managed-portfolio-benchmark`), scored there. That interface, and the pilot's `src/valuation/managed_portfolio.py`, stay until an adapter here validates a table before scoring it:
+
+- **Candidate completeness:** for every case, one row for each candidate (every firm of the quarter outside the context), the masked firm included, and none for a context firm.
+- **Normalization:** the probabilities are positive and sum to 1 over each case's candidates.
+- **Common cases:** the same test funds and masked positions as `cases` (its `cases_sha256`), so that the table's MP is comparable with every model here, and its paired differences are valid.
+
+Then the two implementations will be consolidated into this one. Saved embeddings in `_data/embeddings/` must not be used for these models: they are estimated on every fund, the test funds and their masked positions included, so the score would be biased upward.
 
 ## Initial relative valuation pilot
 
