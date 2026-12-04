@@ -519,6 +519,36 @@ def task_figures():
         "clean": True,
     }
 
+    # Figure 4: holdings, JKP characteristics and text embeddings explained by
+    # one another. One cross section, PAPER_CROSS_SECTION_QUARTER, the only
+    # quarter with text embeddings (task_text_embeddings).
+    from embeddings import plot_figure4
+    from settings import PAPER_CROSS_SECTION_QUARTER
+
+    script = "src/embeddings/plot_figure4.py"
+    q = PAPER_CROSS_SECTION_QUARTER
+    data = Path(DATA_DIR)
+    models = (plot_figure4.HOLDINGS_MODEL, "placebo", "cohere", "openai")
+    yield {
+        "name": plot_figure4.OUT_NAME,
+        "doc": "Figure 4: variance explained by holdings, characteristics and text",
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            data / "preprocessed" / "holdings" / f"{q}.parquet",
+            data / "preprocessed" / "firm_quarterly_jkp_full" / f"{q}.parquet",
+            *(
+                data / "embeddings" / model / "asset" / f"{q}.parquet"
+                for model in models
+            ),
+            script,
+        ],
+        "targets": [
+            plot_figure4.FIGURE_DIR / f"{plot_figure4.OUT_NAME}.{ext}"
+            for ext in ("png", "pdf", "csv")
+        ],
+        "clean": True,
+    }
+
 
 def task_text_embeddings():
     """Download the OpenAI and Cohere embeddings of the firm names, 2022Q4.
