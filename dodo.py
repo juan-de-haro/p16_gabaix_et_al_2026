@@ -672,7 +672,6 @@ def task_managed_portfolio():
         "name": quarter,
         "doc": f"Managed portfolio benchmark for {quarter}",
         "actions": [[sys.executable, script, "--quarter", quarter]],
-        # The all-investor RS-L-Min embeddings feed only the leakage diagnostic.
         "file_dep": list(inputs.values()) + code,
         "targets": [output_path(table, quarter) for table in TABLES]
         + [audit_path(model, quarter) for model in RS_VARIANTS]

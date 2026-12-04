@@ -12,7 +12,9 @@ Steps for one quarter:
        (train_test_split of the sorted ids, seed 32800: the pilot's split).
     2. Mask the second largest position (dollar_holding, ties by ascending
        permco) of every test investor. The model sees the other positions (the
-       context) and their log dollar holdings, nothing else.
+       context) and their log dollar holdings, nothing else: not the masked
+       firm or its size, though the context shows the gap between the largest
+       and third largest holdings, which bounds it.
     3. Asset embeddings x_a of each model, estimated without the test
        investors: the recommender systems (PCA, make_rs_embeddings.py) on the
        training investors only, and so are RS-L and Word2Vec, by their own
@@ -25,7 +27,11 @@ Steps for one quarter:
        The same estimator for every model, so models differ only in x_a.
     5. alpha: ten-fold cross-validation of that regression on training
        investors (held-out positions, pooled squared error), as the paper does
-       for the ridge regressions of the other two benchmarks.
+       for the ridge regressions of the other two benchmarks. The CV is not
+       nested over step 3: the RS embeddings are fitted on every training
+       investor, the CV investors and their held-out positions included, so
+       the CV error is optimistic and so may be the chosen alpha. The test
+       investors are excluded from both.
     6. Eq. (18): Pr(masked = a) = softmax of lambda_i'x_a over the candidates,
        every firm of the quarter except the context (so the target is one).
        The logit scale is 1 (eq. 6 is in log dollars); c_i cancels, and there is
@@ -36,8 +42,9 @@ Steps for one quarter:
 
 The results also report diagnostics that are not the paper's specification:
 unpenalized OLS, an asset fixed effect added to the RS scores, the logit scale
-that best fits the test cases (an oracle), eq. (19) as printed, popularity
-alone, and RS-L-Min with the saved all-investor embeddings (a leakage check).
+that best fits the test cases (an oracle), eq. (19) as printed in the 2026
+paper (|A_i(k)| read as the number of context holdings, pending clarification
+with the authors), and popularity alone.
 Every model is scored on the same cases and the same bootstrap draws, so the
 differences table gives the paired standard error of each difference in MP.
 
@@ -50,7 +57,6 @@ Reads, for the quarter:
     DATA_DIR/preprocessed/holdings/YYYYQn.parquet
     DATA_DIR/preprocessed/firm_quarterly/YYYYQn.parquet
     DATA_DIR/embeddings/placebo/asset/YYYYQn.parquet
-    DATA_DIR/embeddings/rs_l_min/asset/YYYYQn.parquet  (leakage diagnostic only)
 
 Writes, in DATA_DIR/benchmarks/managed_portfolio/:
 
@@ -171,7 +177,6 @@ LABELS = {
     "rs_l": "RS-L",
     "word2vec": "Word2Vec",
     "popularity": "Popularity (diagnostic)",
-    "rs_l_min_all_investors": "RS-L-Min, all-investor embeddings (diagnostic)",
 }
 # Models estimated by a module of their own, on the training holdings only:
 # the benchmark calls module.estimate_quarter(train, quarter, K, **kwargs), which
@@ -182,9 +187,6 @@ ESTIMATORS = {
     "rs_l": {"module": "embeddings.make_rs_l_embeddings", "kwargs": {"min_degree": 1}},
     "word2vec": {"module": "embeddings.make_word2vec_embeddings", "kwargs": {}},
 }
-# The leakage diagnostic: the saved RS-L-Min embeddings, estimated on every
-# investor (test investors and their masked positions included).
-LEAKY_MODEL, LEAKY_K = "rs_l_min", BASE_K
 
 # Check of the scorer: the placebo uses no holdings, so it cannot detect leakage,
 # and its CV penalty shrinks lambda to about 0. An MP away from 0 means the
@@ -546,7 +548,12 @@ def mp_score(log_p, log_uniform):
 
 
 def mp_printed(log_p, n_context):
-    """Eq. (19) as printed: sum ln p / (-sum ln |A_i(k)|) - 1 (diagnostic)."""
+    """Eq. (19) as printed in 2026: sum ln p / (-sum ln |A_i(k)|) - 1.
+
+    A diagnostic, not the main score (mp_score, the 2024 draft's candidate-
+    normalized form). |A_i(k)| is read as the number of context holdings; the
+    pilot reads it as the number of candidates. Pending clarification.
+    """
     return float(np.sum(log_p) / -np.sum(np.log(n_context)) - 1)
 
 
@@ -697,12 +704,11 @@ def model_dimensions(models):
 # ---------------------------------------------------------------- run
 
 
-def evaluate(holdings, firm_quarterly, placebo, models=MODELS, leaky=None, log=print):
+def evaluate(holdings, firm_quarterly, placebo, models=MODELS, log=print):
     """Run the benchmark on one quarter. Returns the tables and the run checks.
 
     models maps each model to its dimensions (default MODELS); a list of names
-    takes their dimensions from MODELS. leaky is the saved all-investor
-    RS-L-Min asset table, for the leakage diagnostic (skipped if None).
+    takes their dimensions from MODELS.
     """
     models = model_dimensions(models)
     check_holdings(holdings)
@@ -765,13 +771,6 @@ def evaluate(holdings, firm_quarterly, placebo, models=MODELS, leaky=None, log=p
     rows.append({**row, "status": "diagnostic"})
     scores.append(_case_scores("popularity", 0, log_p, test))
     log_ps[("popularity", 0)] = log_p
-    if leaky is not None:
-        x = standardize(load_embeddings(leaky, firms, LEAKY_K))
-        row, cv_table, log_p = score_model(
-            "rs_l_min_all_investors", LEAKY_K, x, test, groups, draws
-        )
-        rows.append({**row, "status": "diagnostic"})
-        log_ps[("rs_l_min_all_investors", LEAKY_K)] = log_p
 
     results = pd.DataFrame(rows)
     results.insert(0, "quarter", quarter_date)
@@ -818,8 +817,6 @@ def check_disjoint(train, cases, cv_ids):
 def _embedding_sample(model):
     if model in RS_VARIANTS or model in ESTIMATORS:
         return "train"
-    if model == "rs_l_min_all_investors":
-        return "all_investors"
     return "none"
 
 
@@ -934,7 +931,6 @@ def input_paths(quarter, data_dir=DATA_DIR):
         / "firm_quarterly"
         / f"{quarter}.parquet",
         "placebo": data_dir / "embeddings" / "placebo" / "asset" / f"{quarter}.parquet",
-        "leaky": data_dir / "embeddings" / LEAKY_MODEL / "asset" / f"{quarter}.parquet",
     }
 
 
@@ -1019,8 +1015,7 @@ def run(
         raise ValueError(f"Holdings file for {quarter} has other quarter dates")
     firm_quarterly = pd.read_parquet(inputs["firm_quarterly"])
     placebo = pd.read_parquet(inputs["placebo"])
-    leaky = pd.read_parquet(inputs["leaky"]) if inputs["leaky"].exists() else None
-    tables, checks = evaluate(holdings, firm_quarterly, placebo, models, leaky, log)
+    tables, checks = evaluate(holdings, firm_quarterly, placebo, models, log)
     paths = save(tables, quarter, out_dir)
     meta = run_metadata(holdings, quarter, inputs, paths, checks, models, data_dir)
     meta_path = Path(out_dir) / METADATA / f"{quarter}.json"

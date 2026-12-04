@@ -96,6 +96,44 @@ def test_figure13_plots_the_high_dimensions(tmp_path):
         assert (tmp_path / "fig" / f"{plot_figure13.OUT_NAME}.{ext}").exists()
 
 
+def test_y_axis_is_the_papers_when_everything_fits():
+    table = pd.DataFrame(
+        {"mp": [0.05, 0.18], "mp_se": [0.005, 0.006], "paper_approx": [0.04, 0.181]}
+    )
+    assert plot_figure12.y_limits(table) == plot_figure12.Y_RANGE
+
+
+def test_y_axis_widens_to_fit_scores_bands_and_paper_values():
+    pad = plot_figure12.Y_PAD
+    table = pd.DataFrame(
+        {
+            "mp": [-0.05, 0.10, 0.34],
+            "mp_se": [0.01, float("nan"), 0.02],
+            "paper_approx": [0.0, 0.36, float("nan")],
+        }
+    )
+    low, high = plot_figure12.y_limits(table)
+    assert low == pytest.approx(-0.05 - 1.96 * 0.01 - pad)
+    assert high == pytest.approx(0.34 + 1.96 * 0.02 + pad)
+    table.loc[1, "paper_approx"] = 0.50  # a paper value above the band
+    assert plot_figure12.y_limits(table)[1] == pytest.approx(0.50 + pad)
+
+
+@pytest.mark.parametrize("module", [plot_figure12, plot_figure13])
+def test_figures_are_not_clipped_outside_the_papers_axis(tmp_path, module):
+    _write_results(tmp_path / "bench", estimated=OUTSIDE)
+    path = output_path("results", "2022Q4", tmp_path / "bench")
+    results = pd.read_parquet(path)
+    results.loc[results["model"].eq("rs_l_min"), "mp"] = 0.40
+    results.loc[results["model"].eq("placebo"), "mp"] = -0.06
+    table = module.figure_table(results)
+    fig = module.plot(table, "2022Q4", 1067)
+    low, high = fig.axes[0].get_ylim()
+    half = 1.96 * table["mp_se"]
+    assert low <= min((table["mp"] - half).min(), table["paper_approx"].min())
+    assert high >= max((table["mp"] + half).max(), table["paper_approx"].max())
+
+
 def test_missing_results_raise_a_clear_error(tmp_path):
     with pytest.raises(FileNotFoundError, match="managed_portfolio.py"):
         plot_figure12.load_results("2022Q4", tmp_path)

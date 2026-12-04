@@ -11,7 +11,9 @@ missing from the results (RS-L and Word2Vec, until their estimators are on this
 branch) is left out of the figure, with a warning, and the subtitle names it.
 The whiskers are +/- 1.96 bootstrap standard errors across test investors: the
 uncertainty of each MP, not of a comparison (see the differences table). The
-short dark marks are the paper's values, read off its figure (approximate).
+short dark marks are the paper's values, read off its figure (approximate). The
+y-axis is the paper's, 0 to 0.30, widened if a score, its whisker or a paper
+value falls outside it.
 
 Reads DATA_DIR/benchmarks/managed_portfolio/results/YYYYQn.parquet. Writes, in
 FIGURE_DIR = OUTPUT_DIR/figures/figure12_managed_portfolio/:
@@ -88,7 +90,24 @@ COLORS = {"single": "#0000ff", "base": "#ff0000", "large": "#008000"}
 TEXT_PRIMARY = "#191919"
 TEXT_SECONDARY = "#666666"
 GRID = "#e6e6e6"
-Y_MAX = 0.30
+# The paper's y-axis, 0 to 0.30. y_limits widens it to fit what is drawn: an MP
+# can be negative or above 0.30 on another sample.
+Y_RANGE = (0.0, 0.30)
+Y_PAD = 0.01
+
+
+def y_limits(table):
+    """Y-axis limits: Y_RANGE, widened to fit every MP, its 95% interval and
+    the paper's value, with a margin of Y_PAD."""
+    mp = table["mp"].astype(float)
+    half = 1.96 * table["mp_se"].astype(float).fillna(0.0)
+    values = pd.concat([mp - half, mp + half, table["paper_approx"].astype(float)])
+    values = values[np.isfinite(values)]
+    low, high = Y_RANGE
+    if len(values):
+        low = min(low, float(values.min()) - Y_PAD)
+        high = max(high, float(values.max()) + Y_PAD)
+    return low, high
 
 
 def load_results(quarter=PAPER_CROSS_SECTION_QUARTER, out_dir=OUT_DIR):
@@ -188,7 +207,7 @@ def plot(table, quarter, n_cases):
 
     ax.set_xticks(centers, [LABELS[m] for m in models])
     ax.set_xlim(-0.6, len(models) - 0.4)
-    ax.set_ylim(min(0, table["mp"].min() - 0.01), Y_MAX)
+    ax.set_ylim(*y_limits(table))
     ax.axhline(0, color=TEXT_SECONDARY, linewidth=0.8)
     ax.set_ylabel("MP benchmark", color=TEXT_SECONDARY, fontsize=9)
     ax.grid(axis="y", color=GRID, linewidth=0.8)

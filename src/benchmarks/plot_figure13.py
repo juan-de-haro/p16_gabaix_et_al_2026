@@ -5,7 +5,8 @@ results of managed_portfolio.py: the MP score (eq. 19) of RS-L-Min at 4, 8, 16,
 32, 64 and 128 dimensions. The paper's second line, PS-BERT, is not replicated.
 The band is +/- 1.96 bootstrap standard errors across test investors; the
 hollow markers are the paper's RS-L-Min values, read off its figure
-(approximate).
+(approximate). The y-axis is the paper's, 0 to 0.30, widened if a score, its
+band or a paper value falls outside it.
 
 Reads DATA_DIR/benchmarks/managed_portfolio/results/YYYYQn.parquet. Writes, in
 FIGURE_DIR = OUTPUT_DIR/figures/figure13_managed_portfolio_high_dim/:
@@ -36,8 +37,8 @@ from benchmarks.plot_figure12 import (
     GRID,
     TEXT_PRIMARY,
     TEXT_SECONDARY,
-    Y_MAX,
     load_results,
+    y_limits,
 )
 from settings import PAPER_CROSS_SECTION_QUARTER, config
 
@@ -91,7 +92,10 @@ def plot(table, quarter, n_cases):
     )
 
     ax.set_xlim(0, 132)
-    ax.set_ylim(0, Y_MAX)
+    low, high = y_limits(table)
+    ax.set_ylim(low, high)
+    if low < 0:
+        ax.axhline(0, color=TEXT_SECONDARY, linewidth=0.8)
     ax.set_xticks(list(HIGH_DIMS))
     ax.set_xlabel("Dimension of the embeddings", color=TEXT_SECONDARY, fontsize=9)
     ax.set_ylabel("MP benchmark", color=TEXT_SECONDARY, fontsize=9)

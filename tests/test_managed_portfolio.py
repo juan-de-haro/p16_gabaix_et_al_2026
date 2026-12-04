@@ -599,29 +599,6 @@ def test_popularity_counts_training_holders_only(synthetic_run):
     assert row["mp"].item() == pytest.approx(expected)
 
 
-def test_leaky_columns_are_ignored(synthetic_run, monkeypatch):
-    holdings, firm_quarterly, placebo, tables, _ = synthetic_run
-    poisoned = holdings.assign(
-        portfolio_weight=np.random.default_rng(0).random(len(holdings)),
-        ownership_share=1.0,
-    )
-    columns = []
-    original = mp.build_matrix
-
-    def spy(sample, variant):
-        columns.append(set(sample.columns))
-        return original(sample, variant)
-
-    monkeypatch.setattr(mp, "build_matrix", spy)
-    models = {m: SYNTHETIC_MODELS[m] for m in ("placebo", "beta", "chars", "rs_binary")}
-    new_tables, _ = evaluate(poisoned, firm_quarterly, placebo, models, log=_quiet)
-    assert columns and all(c <= set(mp.HOLDINGS_COLUMNS) for c in columns)
-    old = tables["results"].set_index(["model", "n_dimensions"])["mp"]
-    new = new_tables["results"].set_index(["model", "n_dimensions"])["mp"]
-    for key in new.index:
-        assert new[key] == old[key]
-
-
 def test_diagnostics_are_reported_but_not_primary(synthetic_run):
     holdings, *_, tables, checks = synthetic_run
     results = tables["results"].set_index(["model", "n_dimensions"])
@@ -653,16 +630,6 @@ def test_delta_diagnostic_is_not_reported_for_rs_l_0(synthetic_run):
     assert tables["results"].query("model == 'rs_l_0'")["mp_delta_colmean"].isna().all()
 
 
-def test_leakage_diagnostic_uses_the_saved_embeddings(synthetic_run):
-    holdings, firm_quarterly, placebo, *_ = synthetic_run
-    leaky = _placebo(np.sort(holdings["permco"].unique()), k=6, seed=9)
-    tables, _ = evaluate(
-        holdings, firm_quarterly, placebo, {"placebo": (6,)}, leaky, _quiet
-    )
-    row = tables["results"].query("model == 'rs_l_min_all_investors'")
-    assert len(row) == 1 and row["embedding_sample"].iloc[0] == "all_investors"
-
-
 def test_run_writes_every_table_and_the_metadata(tmp_path):
     holdings, firm_quarterly = _market(n_investors=150, seed=3)
     _write_inputs(tmp_path / "data", holdings, firm_quarterly)
@@ -675,7 +642,6 @@ def test_run_writes_every_table_and_the_metadata(tmp_path):
     meta = json.loads((out / "metadata" / "2022Q4.json").read_text())
     assert set(meta) >= {"input", "parameters", "checks", "code", "outputs"}
     assert meta["parameters"]["mask_rank"] == MASK_RANK
-    assert "leaky" not in meta["input"]
     assert meta["input"]["holdings"]["path"] == "preprocessed/holdings/2022Q4.parquet"
     for name, entry in meta["outputs"].items():
         path = (

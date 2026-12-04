@@ -54,7 +54,10 @@ position of 1,067 held-out S12 funds from their other positions.
   rows.
 - `alpha`: ridge penalty of the investor fold-in, chosen by cross-validation.
 - `mp_ols`, `mp_delta_colmean`, `mp_tau_oracle`, `mp_eq19_printed`: diagnostics,
-  not the paper's specification.
+  not the paper's specification. `mp_eq19_printed` is eq. (19) as printed in
+  the 2026 paper, with |A_i(k)| read as the number of context holdings: a
+  convention pending clarification with the authors, so it is not the paper's
+  score. `mp` uses the candidate-normalized form of the 2024 draft.
 
 Every model is scored on the same cases and bootstrap draws. The paired standard
 error of a difference between two models (much smaller than `mp_se`) is in
