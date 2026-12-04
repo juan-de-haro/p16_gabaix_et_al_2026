@@ -10,7 +10,7 @@ paper's sample; `design/s12_history/` starts in 2002Q1.
 
 ## How it was made
 
-With the code of commit `<COMMIT>` (<DATE>) and the pipeline's matching policy
+With the code of commit `d897f9e` (2026-12-04) and the pipeline's matching policy
 (the historical-CUSIP fallback off):
 
 ```bash
