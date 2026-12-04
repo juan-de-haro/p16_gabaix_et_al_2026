@@ -1,8 +1,8 @@
 """Build the provisional 2022Q4 quarter x permco characteristic table.
 
 Run steps (from the repository root, in the existing finm environment):
-1. Set WRDS_USERNAME in the ignored .env file (the 2022 sample dates are set
-   in src/settings.py). Keep S34_HISTORICAL_FALLBACK=False for the common pilot.
+1. Set WRDS_USERNAME in the
+   ignored .env file. Keep S34_HISTORICAL_FALLBACK=False for the common pilot.
 2. Run ``conda run -n finm python -m doit holdings_provisional jkp:pull``.
    This creates the matched S12/S34 holdings union, the S12 CRSP monthly cache,
    and the raw JKP characteristics. Existing valid caches are reused.
@@ -238,7 +238,9 @@ def run(quarter="2022Q4", data_dir=None, output_dir=None, start=None, end=None):
     output_dir = Path(output_dir or config("OUTPUT_DIR"))
     start, end = sample_dates(start, end)
     period = pd.Period(quarter, freq="Q")
-    raw_crsp = raw_directory(start, end, data_dir) / "raw_crsp_monthly.parquet"
+    raw_crsp = data_dir / "raw/crsp/msf_v2" / f"{period.year}.parquet"
+    if not raw_crsp.exists():
+        raw_crsp = raw_directory(start, end, data_dir) / "raw_crsp_monthly.parquet"
     paths = {
         "holdings": data_dir
         / "clean"

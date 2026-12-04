@@ -12,14 +12,43 @@ import sys
 sys.path.insert(1, "./src/")
 
 import shutil
+from functools import partial
 from os import environ
 from pathlib import Path
 
 import pandas as pd
 
+from holdings_pipeline import s12_extract as s12_source
+from holdings_pipeline.s12_history import OUTPUT_FILES, QUARTERS, YEARS, summarize
+from holdings_pipeline.s12_reporter import S12Reporter
 from settings import config
 
-DOIT_CONFIG = {"backend": "sqlite3", "dep_file": "./.doit-db.sqlite"}
+DOIT_CONFIG = {
+    "backend": "sqlite3",
+    "dep_file": "./.doit-db.sqlite",
+    "reporter": S12Reporter,
+    "default_tasks": [
+        "s12_preflight",
+        "s12",
+        "config",
+        "jkp",
+        "preprocess",
+        "rs_embeddings",
+        "placebo_embeddings",
+        "figure3",
+        "text_embeddings",
+        "table2",
+        # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
+        # firm_characteristics, relative_valuation) is left out while the team
+        # works with S12 only. Run it by name.
+        "summary_stats",
+        "example_plot",
+        "run_notebooks",
+        "compile_latex_docs",
+        "build_chartbook_site",
+        "run_pytest",
+    ],
+}
 
 
 BASE_DIR = config("BASE_DIR")
@@ -100,74 +129,138 @@ def task_config():
     }
 
 
+S12_SRC = Path("src/holdings_pipeline")
+S12_RAW = Path(DATA_DIR) / "raw"
+S12_CRSP = S12_RAW / "crsp"
+S12_CLEAN_FILES = (
+    "holdings_s12",
+    "holdings_s12_security",
+    "investors_s12",
+    "firm_names_s12",
+    "filter_log_s12",
+    "selected_reports_s12",
+)
+
+
 def task_s12():
-    """Download the configured S12 sample, then process its final quarter."""
+    """Build and verify the complete fixed historical sample."""
+    return {
+        "actions": [summarize],
+        "task_dep": ["s12_preflight"] + [f"s12_quarter:{q}" for q in QUARTERS],
+        "file_dep": [S12_SRC / "s12_history.py"]
+        + [OUTPUT_DIR / "s12" / q / "validation.json" for q in QUARTERS]
+        + [DATA_DIR / "clean/s12" / q / "holdings_s12.parquet" for q in QUARTERS],
+        "targets": [OUTPUT_DIR / "s12_history" / f for f in OUTPUT_FILES],
+    }
+
+
+def task_s12_legacy_preflight():
+    """Check whether the legacy CRSP names cover every requested quarter."""
+    return {
+        "actions": [(s12_source.require_coverage, [QUARTERS, "msenames"])],
+        "task_dep": ["s12_sources"],
+    }
+
+
+def task_s12_sources():
+    """Record WRDS date coverage for all S12 and CRSP inputs."""
+    return {
+        "actions": [s12_source.source_coverage],
+        "targets": [s12_source.COVERAGE],
+        "file_dep": [S12_SRC / "s12_extract.py"],
+        "uptodate": [partial(s12_source.coverage_available, QUARTERS)],
+    }
+
+
+def task_s12_preflight():
+    """Stop a full build when a source ends early."""
+    return {
+        "actions": [(s12_source.require_coverage, [QUARTERS])],
+        "task_dep": ["s12_sources"],
+    }
+
+
+def task_s12_year():
+    """Cache report headers, selected positions and an independent WRDS receipt."""
+    for year in YEARS:
+        directory = s12_source.annual_dir(year)
+        targets = [
+            directory / (name + suffix)
+            for name in ("s12type1", "raw_s12_holdings")
+            for suffix in (".json", ".parquet")
+        ]
+        yield {
+            "name": str(year),
+            "task_dep": ["s12_sources"],
+            "file_dep": [S12_SRC / "s12_extract.py", S12_SRC / "pull_s12.py"],
+            "uptodate": [partial(s12_source.year_cache_valid, year)],
+            "actions": [(s12_source.pull_year, [year])],
+            "targets": targets + [directory / "source_row_counts.json"],
+        }
+
+
+def task_s12_crsp():
+    """Cache shared CRSP inputs including the later months needed for split factors."""
     from doit.tools import config_changed
 
-    from holdings_pipeline.pull_s12 import raw_directory, sample_dates
+    mappings = sorted({s12_source.mapping_for_year(y) for y in YEARS})
+    return {
+        "actions": [s12_source.pull_crsp],
+        "task_dep": ["s12_sources"],
+        "file_dep": [S12_SRC / "s12_extract.py", S12_SRC / "pull_s12.py"],
+        "targets": [s12_source.names_path(m) for m in mappings]
+        + [S12_CRSP / "cache.json"],
+        "uptodate": [
+            config_changed({"years": list(YEARS)}),
+            s12_source.shared_files_present,
+        ],
+    }
 
-    start, end = sample_dates()
-    quarter = str(end.to_period("Q"))
-    raw = raw_directory(start, end)
-    inputs = [
-        raw / f"raw_{name}.parquet"
-        for name in ("s12_holdings", "crsp_monthly", "crsp_names")
-    ]
-    manifests = [path.with_suffix(".json") for path in inputs]
-    settings = {"start": str(start.date()), "end": str(end.date()), "quarter": quarter}
-    yield {
-        "name": "pull",
-        "doc": "Cache S12 reports and CRSP inputs without cleaning",
-        "actions": [[sys.executable, "src/holdings_pipeline/pull_s12.py"]],
-        "file_dep": ["src/holdings_pipeline/pull_s12.py", "src/settings.py"],
-        "targets": inputs + manifests,
-        "uptodate": [config_changed(settings)],
-        "clean": [],
-    }
-    clean_dir = DATA_DIR / "clean" / "s12" / quarter
-    report_dir = OUTPUT_DIR / "s12" / quarter
-    yield {
-        "name": "process",
-        "doc": "Clean and validate the S12-only contribution before combined filters",
-        "actions": [
-            [sys.executable, "src/holdings_pipeline/clean_s12.py", "--quarter", quarter]
-        ],
-        "file_dep": inputs
-        + manifests
-        + [
-            "src/holdings_pipeline/clean_s12.py",
-            "src/holdings_pipeline/pull_s12.py",
-            "src/settings.py",
-        ],
-        "task_dep": ["s12:pull"],
-        "targets": [
-            clean_dir / f"{name}.parquet"
-            for name in (
-                "holdings_s12",
-                "holdings_s12_security",
-                "investors_s12",
-                "firm_names_s12",
-                "filter_log_s12",
-                "selected_reports_s12",
-            )
-        ]
-        + [
-            report_dir / "validation.json",
-            report_dir / "quality_report.html",
-            report_dir / "exceptions" / "ownership_security_review.parquet",
-            report_dir / "exceptions" / "ownership_report_dates.parquet",
-        ],
-        "uptodate": [config_changed(settings)],
-        "clean": [],
-    }
+
+def task_s12_quarter():
+    """Build a validated fund-company holdings file for a single quarter."""
+    for q in QUARTERS:
+        year = int(q[:4])
+        dest = DATA_DIR / "clean/s12" / q
+        report = OUTPUT_DIR / "s12" / q
+        raw = s12_source.annual_dir(year)
+        yield {
+            "name": q,
+            "task_dep": [f"s12_year:{year}", "s12_crsp"],
+            "actions": [
+                [
+                    sys.executable,
+                    str(S12_SRC / "clean_s12.py"),
+                    "--selected-cache",
+                    "--start-date",
+                    f"{year}-01-01",
+                    "--end-date",
+                    f"{year}-12-31",
+                    "--quarter",
+                    q,
+                ]
+            ],
+            "file_dep": [
+                S12_SRC / "clean_s12.py",
+                S12_SRC / "s12_extract.py",
+                raw / "raw_s12_holdings.parquet",
+                raw / "s12type1.parquet",
+                raw / "source_row_counts.json",
+                S12_CRSP / "cache.json",
+                s12_source.names_path(s12_source.mapping_for_year(year)),
+            ],
+            "targets": [dest / (n + ".parquet") for n in S12_CLEAN_FILES]
+            + [
+                report / "validation.json",
+                report / "quality_report.html",
+                report / "exceptions/ownership_above_one.parquet",
+            ],
+        }
 
 
 def _pipeline_quarter_end():
-    """Quarter-end date of END_DATE, shared by the S12, S34, and JKP tasks."""
-    from holdings_pipeline.pull_s12 import sample_dates
-
-    _, end = sample_dates()
-    return end.to_period("Q").end_time.strftime("%Y-%m-%d")
+    """Keep the existing joint S12/S34/JKP pilot at 2022Q4."""
+    return "2022-12-31"
 
 
 def task_s34_pull():
@@ -244,10 +337,14 @@ def task_s34_clean():
 
 
 def task_jkp():
-    """Pull JKP characteristics and build the firm tables for the same quarter."""
+    """Pull JKP characteristics for the whole sample and build the firm tables."""
     from doit.tools import config_changed
 
-    q = _pipeline_quarter_end()
+    from holdings_pipeline.pull_s12 import sample_dates
+
+    # The whole sample (START_DATE to END_DATE), not only its last quarter:
+    # preprocessing needs the firm characteristics of every quarter.
+    start, end = (str(d.date()) for d in sample_dates())
     raw = [
         DATA_DIR / "raw" / "jkp" / "jkp_raw.parquet",
         DATA_DIR / "raw" / "jkp" / "jkp_full_raw.parquet",
@@ -259,8 +356,8 @@ def task_jkp():
             [
                 sys.executable,
                 "src/holdings_pipeline/pull_jkp.py",
-                f"--JKP_START={q}",
-                f"--JKP_END={q}",
+                f"--JKP_START={start}",
+                f"--JKP_END={end}",
             ]
         ],
         "file_dep": [
@@ -269,7 +366,7 @@ def task_jkp():
             MANUAL_DATA_DIR / "jkp_153_characteristics.csv",
         ],
         "targets": raw,
-        "uptodate": [config_changed({"quarter": q})],
+        "uptodate": [config_changed({"start": start, "end": end})],
         "clean": [],
     }
     yield {
@@ -289,6 +386,200 @@ def task_jkp():
             DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet",
         ],
         "clean": [],
+    }
+
+
+def task_preprocess():
+    """Apply the common sample filters to the clean tables, one quarter at a time.
+
+    Reads the clean S12 tables of each quarter and the JKP firm tables, and
+    writes the aligned tables of design/03_preprocessing.md to
+    _data/preprocessed/<table>/YYYYQn.parquet.
+    """
+    from holdings_pipeline.preprocess import TABLES
+    from holdings_pipeline.pull_s12 import sample_dates
+
+    start, end = sample_dates()
+    jkp = [
+        DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp.parquet",
+        DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp_full.parquet",
+    ]
+    # Every quarter of the sample: task_s12_quarter builds the clean S12 tables
+    # of each one, so the quarters do not depend on which files already exist.
+    for period in pd.period_range(start, end, freq="Q"):
+        if period.start_time < start or period.end_time.normalize() > end:
+            continue
+        q = str(period)
+        clean = DATA_DIR / "clean" / "s12" / q
+        inputs = [
+            clean / f"{name}_s12.parquet"
+            for name in ("holdings", "investors", "firm_names")
+        ]
+        yield {
+            "name": q,
+            "doc": f"Apply the common sample filters to {q}",
+            "actions": [
+                [sys.executable, "src/holdings_pipeline/preprocess.py", "--quarter", q]
+            ],
+            "file_dep": inputs + jkp + ["src/holdings_pipeline/preprocess.py"],
+            "targets": [
+                DATA_DIR / "preprocessed" / table / f"{q}.parquet" for table in TABLES
+            ],
+            "clean": [],
+        }
+
+
+def task_rs_embeddings():
+    """Estimate the PCA recommender system embeddings, one quarter and variant each.
+
+    Reads _data/preprocessed/holdings/YYYYQn.parquet and writes the asset,
+    investor and components tables of design/04_application_inputs.md to
+    _data/embeddings/{model}/<table>/YYYYQn.parquet.
+    """
+    from embeddings.make_rs_embeddings import METADATA, MODELS, TABLES
+
+    script = "src/embeddings/make_rs_embeddings.py"
+    # Same quarters as task_preprocess: every quarter of the sample.
+    quarters = [task["name"] for task in task_preprocess()]
+    for q in quarters:
+        holdings = Path(DATA_DIR) / "preprocessed" / "holdings" / f"{q}.parquet"
+        for model in MODELS:
+            out = Path(DATA_DIR) / "embeddings" / model
+            yield {
+                "name": f"{model}:{q}",
+                "doc": f"Estimate {model} embeddings for {q}",
+                "actions": [[sys.executable, script, "--quarter", q, "--model", model]],
+                "file_dep": [holdings, script],
+                "targets": [out / table / f"{q}.parquet" for table in TABLES]
+                + [out / METADATA / f"{q}.json"],
+                "clean": [],
+            }
+
+
+def task_placebo_embeddings():
+    """Draw the placebo asset embeddings (random N(0, 1)), one quarter each.
+
+    Reads the firms of _data/preprocessed/holdings/YYYYQn.parquet and writes
+    _data/embeddings/placebo/{asset,metadata}/YYYYQn.*. Root seed 32800.
+    """
+    from embeddings.make_placebo_embeddings import METADATA, MODEL, TABLES
+
+    script = "src/embeddings/make_placebo_embeddings.py"
+    # Same quarters as task_preprocess, like task_rs_embeddings.
+    quarters = [task["name"] for task in task_preprocess()]
+    out = Path(DATA_DIR) / "embeddings" / MODEL
+    for q in quarters:
+        holdings = Path(DATA_DIR) / "preprocessed" / "holdings" / f"{q}.parquet"
+        yield {
+            "name": q,
+            "doc": f"Draw the placebo embeddings for {q}",
+            "actions": [[sys.executable, script, "--quarter", q]],
+            "file_dep": [holdings, script],
+            "targets": [out / table / f"{q}.parquet" for table in TABLES]
+            + [out / METADATA / f"{q}.json"],
+            "clean": [],
+        }
+
+
+def task_figure3():
+    """Plot Figure 3: holdings variance explained by the RS embeddings.
+
+    Averages the components tables of every quarter estimated by
+    task_rs_embeddings and writes _output/figure3_rs_variance_explained.*.
+    """
+    from embeddings.plot_figure3 import OUT_NAME
+
+    script = "src/embeddings/plot_figure3.py"
+    components = [
+        target
+        for task in task_rs_embeddings()
+        for target in task["targets"]
+        if target.parent.name == "components"
+    ]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": components + [script],
+        "targets": [
+            Path(OUTPUT_DIR) / f"{OUT_NAME}.{ext}" for ext in ("png", "pdf", "csv")
+        ],
+        "clean": True,
+    }
+
+
+def task_text_embeddings():
+    """Download the OpenAI and Cohere embeddings of the firm names, 2022Q4.
+
+    One subtask per provider, each with its own script, so they can run in
+    parallel: `uv run doit -n 2 -P thread text_embeddings`. Reads
+    _data/preprocessed/firm_names/YYYYQn.parquet and writes
+    _data/embeddings/{openai,cohere}/{asset,metadata}/YYYYQn.*.
+
+    Only PAPER_CROSS_SECTION_QUARTER (settings.py): the text embeddings are
+    current snapshots, and the paper uses them in 2022Q4 only (Section 5.2).
+    A subtask fails with a clear message if that quarter is not in the sample
+    period, or if its key (OPENAI_API_KEY, COHERE_API_KEY) is not in .env.
+    """
+    from doit.exceptions import TaskFailed
+
+    from embeddings.text_embeddings import METADATA, TABLES
+    from holdings_pipeline.pull_s12 import sample_dates
+    from settings import PAPER_CROSS_SECTION_QUARTER
+
+    shared = "src/embeddings/text_embeddings.py"
+    quarter = PAPER_CROSS_SECTION_QUARTER
+    names = Path(DATA_DIR) / "preprocessed" / "firm_names" / f"{quarter}.parquet"
+    start, end = sample_dates()
+    period = pd.Period(quarter, freq="Q")
+    if period.start_time < start or period.end_time.normalize() > end:
+        problem = (
+            f"PAPER_CROSS_SECTION_QUARTER = {quarter} is not in the sample period "
+            f"({start:%Y-%m-%d} to {end:%Y-%m-%d}). Extend START_DATE and END_DATE "
+            "in settings.py so that the sample includes it."
+        )
+    else:
+        problem = None
+    providers = (
+        ("openai", "src/embeddings/make_openai_embeddings.py"),
+        ("cohere", "src/embeddings/make_cohere_embeddings.py"),
+    )
+    for model, script in providers:
+        out = Path(DATA_DIR) / "embeddings" / model
+        task = {
+            "name": f"{model}:{quarter}",
+            "doc": f"Download {model} embeddings of the firm names for {quarter}",
+            "actions": [[sys.executable, script, "--quarter", quarter]],
+            "file_dep": [names, script, shared],
+            "targets": [out / table / f"{quarter}.parquet" for table in TABLES]
+            + [out / METADATA / f"{quarter}.json"],
+            "clean": [],
+        }
+        if problem:
+            # Fail when run, not when dodo.py loads, so other tasks still work.
+            task["actions"] = [lambda problem=problem: TaskFailed(problem)]
+            task["file_dep"] = []
+        yield task
+
+
+def task_table2():
+    """Table 2: the ten closest firms to Apple, Citigroup and Walmart (OpenAI).
+
+    Reads the OpenAI embeddings written by task_text_embeddings and writes
+    _output/table2_openai_nearest_firms.{csv,tex}.
+    """
+    from settings import PAPER_CROSS_SECTION_QUARTER
+
+    script = "src/embeddings/make_table2.py"
+    quarter = PAPER_CROSS_SECTION_QUARTER
+    stem = Path(OUTPUT_DIR) / "table2_openai_nearest_firms"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            Path(DATA_DIR) / "embeddings" / "openai" / "asset" / f"{quarter}.parquet",
+            Path(DATA_DIR) / "preprocessed" / "firm_names" / f"{quarter}.parquet",
+            script,
+        ],
+        "targets": [Path(f"{stem}.csv"), Path(f"{stem}.tex")],
+        "clean": True,
     }
 
 
@@ -315,7 +606,7 @@ def task_holdings_provisional():
             DATA_DIR / "clean" / "s34" / quarter / "holdings_s34_security.parquet",
             "src/holdings_pipeline/integrate_holdings.py",
         ],
-        "task_dep": ["s12:process", "s34_clean"],
+        "task_dep": [f"s12_quarter:{quarter}", "s34_clean"],
         "targets": [
             DATA_DIR / "clean" / "combined" / quarter / "holdings_provisional.parquet",
             OUTPUT_DIR / "combined" / quarter / "matching_audit.json",
@@ -330,10 +621,8 @@ def task_firm_characteristics():
     """Build CRSP-authoritative Q4 characteristics for matched holdings firms."""
     from doit.tools import config_changed
 
-    from holdings_pipeline.pull_s12 import raw_directory, sample_dates
-
-    start, end = sample_dates()
-    quarter = str(end.to_period("Q"))
+    period = pd.Period(_pipeline_quarter_end(), freq="Q")
+    quarter = str(period)
     return {
         "actions": [
             [
@@ -346,7 +635,7 @@ def task_firm_characteristics():
         "file_dep": [
             DATA_DIR / "clean" / "combined" / quarter / "holdings_provisional.parquet",
             DATA_DIR / "raw" / "jkp" / "jkp_raw.parquet",
-            raw_directory(start, end) / "raw_crsp_monthly.parquet",
+            S12_CRSP / "msf_v2" / f"{period.year}.parquet",
             "src/holdings_pipeline/build_q4_firm_characteristics.py",
             "src/holdings_pipeline/clean_s12.py",
         ],
@@ -360,11 +649,7 @@ def task_firm_characteristics():
             OUTPUT_DIR / "firm_characteristics" / quarter / "firm_coverage.parquet",
             OUTPUT_DIR / "firm_characteristics" / quarter / "coverage_audit.json",
         ],
-        "uptodate": [
-            config_changed(
-                {"quarter": quarter, "start": str(start.date()), "end": str(end.date())}
-            )
-        ],
+        "uptodate": [config_changed({"quarter": quarter})],
         "clean": [],
     }
 
@@ -607,12 +892,11 @@ def task_run_pytest():
     return {
         "actions": [run_pytest],
         "targets": [test_output],
+        # Not s34_clean: the S34 pilot is out of the default run, and the S34
+        # tests skip themselves when there are no saved S34 outputs.
         "file_dep": src_py_files
-        + [
-            DATA_DIR / "clean" / "s34" / "filter_log_s34.parquet",
-            DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet",
-        ],
-        "task_dep": ["s34_clean", "jkp:clean"],
+        + [DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet"],
+        "task_dep": ["jkp:clean"],
         "clean": True,
         "verbosity": 2,
     }

@@ -82,8 +82,12 @@ def find_all_caps_cli_vars(argv=sys.argv):
     i = 0
     while i < len(argv):
         arg = argv[i]
+        # doit accepts bare NAME=value overrides as well.
+        if arg.partition("=")[0] in ("START_DATE", "END_DATE") and "=" in arg:
+            name, value = arg.split("=", 1)
+            result[name] = value
         # Handle --VAR=value format
-        if arg.startswith("--") and "=" in arg and arg[2:].split("=")[0].isupper():
+        elif arg.startswith("--") and "=" in arg and arg[2:].split("=")[0].isupper():
             var_name, value = arg[2:].split("=", 1)
             result[var_name] = value
         # Handle --VAR value format (where value is the next argument)
@@ -147,11 +151,48 @@ if "STATA_EXE" in cli_vars:
 else:
     defaults["STATA_EXE"] = get_stata_exe()
 
-## Dates
-# Sample period of the data pulls: all four quarters of 2022 (2022Q1-2022Q4).
-# Change it here and commit, not in .env, so everyone builds the same sample.
-defaults["START_DATE"] = datetime.strptime("2022-01-01", "%Y-%m-%d")
-defaults["END_DATE"] = datetime.strptime("2022-12-31", "%Y-%m-%d")
+########################################################
+## Sample period (fixed, version controlled)
+########################################################
+# The sample period defines which data the whole pipeline builds, so it is fixed
+# here, under version control, so every collaborator builds the same sample.
+# It CANNOT be set from `.env`, environment variables, or the command line:
+# `config()` raises an error if it finds an override. To change the sample,
+# edit these two lines and commit the change.
+# S12 builds each covered quarter; downstream pilot tasks can select a quarter.
+FIXED_SETTINGS = {
+    "START_DATE": datetime(2002, 1, 1),
+    "END_DATE": datetime(2025, 12, 31),
+}
+
+
+def _reject_override(var_name, cli_vars):
+    """Raise if a fixed setting is also defined outside settings.py."""
+    sources = []
+    if var_name in cli_vars:
+        sources.append(f"command line (--{var_name})")
+    env_sentinel = object()
+    if _config(var_name, default=env_sentinel) is not env_sentinel:
+        sources.append("environment variable or .env file")
+    if sources:
+        raise ValueError(
+            f"'{var_name}' is fixed in src/settings.py (FIXED_SETTINGS) and "
+            f"cannot be overridden, but it is also set in: {', '.join(sources)}. "
+            f"Remove it from there. To change the sample period, edit "
+            f"FIXED_SETTINGS in src/settings.py and commit the change."
+        )
+
+
+# The paper's single cross section: the quarter of everything the paper reports
+# for one quarter only, not averaged over 2005Q1-2022Q4. These are the text-based
+# embeddings (Section 5.2, Appendix D.2: "as of 2022.Q4"), Figure 4, Figure 7 and
+# Table 2 ("a single cross section in 2022.Q4"), and the managed portfolio
+# benchmark, Figure 12 ("The sample period is 2022.Q4").
+# It is fixed apart from the sample period on purpose: when END_DATE moves past
+# 2022, these outputs still use 2022Q4, so they can be compared with the paper.
+# The sample (START_DATE to END_DATE) must include it. A plain constant, not a
+# config() variable, so neither .env nor the command line can change it.
+PAPER_CROSS_SECTION_QUARTER = "2022Q4"
 
 
 ## File paths
@@ -197,13 +238,22 @@ def config(
 ):
     """Config defines a variable that can be used in the project.
 
-    The definition of variables follows an order of precedence:
+    Variables in FIXED_SETTINGS (the sample period) always come from
+    settings.py; defining them anywhere else is an error.
+
+    Other variables follow an order of precedence:
     1. Command line arguments
     2. Environment variables
     3. Settings.py file
     4. Defaults defined in-line in the local file
     5. Error
     """
+
+    # 0. Fixed settings: only settings.py may define them
+    if var_name in FIXED_SETTINGS:
+        _reject_override(var_name, cli_vars)
+        value = FIXED_SETTINGS[var_name]
+        return cast(value) if cast is not None else value
 
     # 1. Command line arguments (highest priority)
     if var_name in cli_vars and cli_vars[var_name] is not None:
