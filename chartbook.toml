@@ -32,10 +32,6 @@ path = "_output/01_example_notebook_interactive.ipynb"
 name = "Relative valuation benchmark results"
 description = "RV score (eq. 15) of each model and dimension, averaged over the quarters: Figures 5 and 6."
 path = "_data/benchmarks/relative_valuation/summary/results.parquet"
-[dataframes.managed_portfolio_results]
-name = "Managed portfolio benchmark results, 2022Q4"
-description = "MP score (eq. 19) of each model and dimension: Figures 12 and 13."
-path = "_data/benchmarks/managed_portfolio/results/2022Q4.parquet"
 sources = ["WRDS Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP characteristics"]
 providers = ["WRDS", "WRDS", "jkpfactors.com"]
 provider_links = [
@@ -66,6 +62,19 @@ of each quarter are in `_data/benchmarks/relative_valuation/results/`.
 
 Written by `src/benchmarks/relative_valuation/run_relative_valuation.py
 --summary`; see `design/relative_valuation_2022_handoff.md`.
+"""
+
+[dataframes.managed_portfolio_results]
+name = "Managed portfolio benchmark results, 2022Q4"
+description = "MP score (eq. 19) of each model and dimension: Figures 12 and 13."
+path = "_data/benchmarks/managed_portfolio/results/2022Q4.parquet"
+sources = ["WRDS Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP characteristics"]
+providers = ["WRDS", "WRDS", "jkpfactors.com"]
+provider_links = [
+    "https://wrds-www.wharton.upenn.edu/",
+    "https://wrds-www.wharton.upenn.edu/",
+    "https://jkpfactors.com/",
+]
 tags = ["Benchmark", "Managed portfolio", "Embeddings", "Figure 12", "Figure 13"]
 pull_method = "Built from the preprocessed tables by src/benchmarks/managed_portfolio.py"
 docs = """

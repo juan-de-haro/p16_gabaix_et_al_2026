@@ -566,6 +566,18 @@ def task_figures():
         if module is not plot_figure5:
             # Figure 6 imports the style and loader of Figure 5.
             file_dep.append("src/benchmarks/plot_figure5.py")
+        yield {
+            "name": module.OUT_NAME,
+            "doc": doc,
+            "actions": [[sys.executable, script]],
+            "file_dep": file_dep,
+            "targets": [
+                module.FIGURE_DIR / f"{module.OUT_NAME}.{ext}"
+                for ext in ("png", "pdf", "csv")
+            ],
+            "clean": True,
+        }
+
     # Figures 12 and 13: the managed portfolio benchmark, from the results
     # table of task_managed_portfolio (PAPER_CROSS_SECTION_QUARTER only).
     from benchmarks import plot_figure12, plot_figure13
