@@ -35,6 +35,12 @@ def test_figure5_bars():
     assert len(rs) == 2 * len(rv.RS_VARIANTS)
     assert set(zip(rs.bar, rs.n_dimensions)) == {("base", 4), ("large", 10)}
     assert plot_figure5.missing_note(table) == " RS-L and W2V are not estimated."
+    # Every drawn bar has the paper's value.
+    assert table.paper_approx.notna().all()
+    assert (
+        table.set_index(["model", "bar"]).paper_approx[("rs_l_min", "large")]
+        == (plot_figure5.PAPER[("rs_l_min", "large")])
+    )
 
 
 def test_figure6_bars():
@@ -44,6 +50,7 @@ def test_figure6_bars():
     rs = table[table.model.isin(rv.RS_VARIANTS)]
     assert set(rs.n_dimensions) == {10}
     assert set(rs.bar) == {"embeddings", "plus_chars"}
+    assert table.paper_approx.notna().all()
 
 
 @pytest.mark.parametrize("module", [plot_figure5, plot_figure6])

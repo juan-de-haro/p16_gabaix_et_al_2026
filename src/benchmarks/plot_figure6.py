@@ -8,7 +8,9 @@ regression (`spec` = `plus_chars`). Placebo, Beta and Chars are single bars, as
 in the paper: the placebo at 10 dimensions, Beta and Chars alone. Models with
 no results (RS-L and Word2Vec, until they are estimated) are left out, with a
 warning, and the subtitle names them. With more than one quarter, the whiskers
-are +/- 1.96 standard errors of the mean over quarters.
+are +/- 1.96 standard errors of the mean over quarters. The short dark marks
+are the paper's values (2005Q1-2022Q4), measured from the pixels of its figure
+(approximate).
 
 Reads DATA_DIR/benchmarks/relative_valuation/summary/results.parquet. Writes,
 in FIGURE_DIR = OUTPUT_DIR/figures/figure06_relative_valuation_emb_plus_chars/:
@@ -35,11 +37,11 @@ import pandas as pd
 from benchmarks.plot_figure5 import (
     BARS,
     SINGLE,
-    TEXT_PRIMARY,
     WINDOW,
     bar_row,
     draw_bars,
     finish,
+    legend,
     load_results,
     missing_models,
     one_result,
@@ -53,6 +55,27 @@ from settings import config
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 OUT_NAME = "figure06_relative_valuation_emb_plus_chars"
 FIGURE_DIR = OUTPUT_DIR / "figures" / OUT_NAME
+
+# The paper's Figure 6 (2005Q1-2022Q4), measured from the pixels of the bars
+# in the figure rendered at 300 dpi (0.1 = 99.4 pixels): within about 0.002.
+# The embeddings-only bars equal the large ones of Figure 5 within 0.001.
+PAPER = {
+    ("placebo", "single"): -0.005,
+    ("beta", "single"): 0.011,
+    ("chars", "single"): 0.154,
+    ("rs_binary", "embeddings"): 0.627,
+    ("rs_binary", "plus_chars"): 0.657,
+    ("rs_ranks", "embeddings"): 0.630,
+    ("rs_ranks", "plus_chars"): 0.661,
+    ("rs_l_0", "embeddings"): 0.487,
+    ("rs_l_0", "plus_chars"): 0.566,
+    ("rs_l_min", "embeddings"): 0.661,
+    ("rs_l_min", "plus_chars"): 0.684,
+    ("rs_l", "embeddings"): 0.597,
+    ("rs_l", "plus_chars"): 0.638,
+    ("word2vec", "embeddings"): 0.570,
+    ("word2vec", "plus_chars"): 0.640,
+}
 
 # The paper's colours: blue for the single bars, red for the embeddings only,
 # green for the embeddings plus characteristics.
@@ -68,32 +91,26 @@ def figure_table(results):
             continue
         if model in SINGLE:
             k = LARGE_K if model == "placebo" else None
-            rows.append(
-                bar_row(model, "single", one_result(results, model, "embeddings", k))
-            )
+            row = one_result(results, model, "embeddings", k)
+            rows.append(bar_row(model, "single", row, PAPER))
             continue
         for spec in ("embeddings", "plus_chars"):
-            rows.append(bar_row(model, spec, one_result(results, model, spec, LARGE_K)))
+            row = one_result(results, model, spec, LARGE_K)
+            rows.append(bar_row(model, spec, row, PAPER))
     return pd.DataFrame(rows)
 
 
 def plot(table):
     fig, ax = plt.subplots(figsize=(8.2, 4.4), dpi=200)
     draw_bars(ax, table, COLORS)
-    ax.legend(
-        [
-            plt.Rectangle((0, 0), 1, 1, color=COLORS[b])
-            for b in ("embeddings", "plus_chars")
-        ],
-        [
+    legend(
+        ax,
+        COLORS,
+        ("embeddings", "plus_chars"),
+        (
             f"Embeddings only ({LARGE_K} dimensions)",
             f"Embeddings + {len(CHARS)} characteristics",
-        ],
-        loc="upper left",
-        frameon=False,
-        fontsize=8,
-        labelcolor=TEXT_PRIMARY,
-        handlelength=1.4,
+        ),
     )
     finish(
         fig,
@@ -118,7 +135,7 @@ if __name__ == "__main__":
     table = run(window=args.window)
     print(f"Figure 6, {period_note(table)}")
     print(
-        table[["label", "bar", "n_dimensions", "rv", "rv_se_quarters"]]
+        table[["label", "bar", "n_dimensions", "rv", "rv_se_quarters", "paper_approx"]]
         .round(4)
         .to_string(index=False)
     )
