@@ -383,6 +383,24 @@ def task_overlap_audit():
     }
 
 
+def task_preprocess_s34():
+    """Apply the common sample filters to the clean S34 tables of 2022Q4."""
+    from holdings_pipeline.preprocess import TABLES
+    from holdings_pipeline.preprocess_s34 import OUT_DIR, QUARTER, input_files
+
+    return {
+        "actions": [[sys.executable, "src/holdings_pipeline/preprocess_s34.py"]],
+        "file_dep": [
+            "src/holdings_pipeline/preprocess_s34.py",
+            "src/holdings_pipeline/preprocess.py",
+            *input_files().values(),
+        ],
+        "targets": [OUT_DIR / table / f"{QUARTER}.parquet" for table in TABLES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
 def task_jkp():
     """Pull JKP characteristics for the whole sample and build the firm tables."""
     from doit.tools import config_changed
