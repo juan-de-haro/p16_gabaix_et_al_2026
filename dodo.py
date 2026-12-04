@@ -848,21 +848,26 @@ def task_s34_coverage_report():
     """Data validation table and figure for S34: filter counts and coverage."""
     out = OUTPUT_DIR / "s34_coverage"
     s34_dir = DATA_DIR / "clean" / "s34"
-    # The sample filters (Panel C) read every quarter's holdings, so all of them
+    pilot = s34_dir / str(pd.Period(_pipeline_quarter_end(), freq="Q"))
+    # The report runs preprocess.py on every S34 quarter on disk, so all of them
     # are inputs: the pipeline quarter, which s34_clean builds, plus any other
     # quarter already on disk (e.g. a full-history build).
-    pilot = s34_dir / str(pd.Period(_pipeline_quarter_end(), freq="Q"))
-    holdings = sorted(
-        {pilot / "holdings_s34.parquet", *s34_dir.glob("*/holdings_s34.parquet")}
+    s34_files = sorted(
+        {
+            pilot / "holdings_s34.parquet",
+            pilot / "investors_s34.parquet",
+            *s34_dir.glob("*/holdings_s34.parquet"),
+            *s34_dir.glob("*/investors_s34.parquet"),
+        }
     )
     return {
         "actions": [[sys.executable, "src/holdings_pipeline/report_s34_coverage.py"]],
         "file_dep": [
             "src/holdings_pipeline/report_s34_coverage.py",
+            "src/holdings_pipeline/preprocess.py",
             s34_dir / "filter_log_s34.parquet",
-            DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet",
             DATA_DIR / "clean" / "jkp" / "firm_quarterly_jkp.parquet",
-            *holdings,
+            *s34_files,
         ],
         "targets": [
             out / "step_counts.parquet",

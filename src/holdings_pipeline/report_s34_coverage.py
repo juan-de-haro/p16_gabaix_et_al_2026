@@ -1,19 +1,20 @@
 """Data validation table for S34: what remains after each filter.
 
 Panel A: S34 holdings cleaning (clean_s34.py), from clean/s34/filter_log_s34.parquet.
-Panel B: JKP firm universe, from clean/jkp/filter_log_jkp.parquet.
-Panel C: the sample filters of the paper's Appendix D, applied to the S34
-    holdings of each quarter: restrict to firms in the JKP universe, drop
-    investors with one position above 75% of their portfolio, then keep
-    investors with at least 20 stocks and stocks with at least 20 investors,
-    iterating until nothing changes.
+Panel B: the firm universe, steps 1a-1d of preprocess.py (paper, Appendix D.1.2).
+Panel C: the holdings filters of preprocess.py, steps 2a-2d (universe, 75%
+    concentration, iterated 20x20), applied to the S34 holdings.
+
+Panels B and C run preprocess.preprocess_quarter on the S34 tables, so S34 goes
+through the same code as the rest of the pipeline; no filter is
+reimplemented here.
 
 Outputs in OUTPUT_DIR/s34_coverage/:
     step_counts.parquet  quarter, panel, step, label, n_obs, n_investors, n_firms
     filter_steps.tex     LaTeX table with its note
     filter_steps.md      Markdown version with the same note
     coverage_over_time.png / .pdf  firms, investors, and holdings by year,
-                         with the JKP universe as a reference
+                         with the firm universe as a reference
     coverage_over_time.md  caption and note for the figure
 
 Every output is built from the pipeline's own data.
@@ -29,9 +30,10 @@ from pathlib import Path
 # settings.py lives in src/, one level up from this folder
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import matplotlib.pyplot as plt
 import pandas as pd
+from matplotlib.figure import Figure
 
+from holdings_pipeline.preprocess import preprocess_quarter
 from settings import config
 
 DATA_DIR = Path(config("DATA_DIR"))
@@ -41,6 +43,12 @@ GAP = (pd.Timestamp("2011-03-31"), pd.Timestamp("2017-09-30"))
 TABLE_QUARTER = pd.Timestamp(config("PILOT_QUARTER", default="2022-12-31", cast=str))
 COUNT_COLS = ["n_obs", "n_investors", "n_firms"]
 
+HOLDINGS_STEPS = {
+    "2a": "Clean holdings",
+    "2b": "Holdings of firms in the universe",
+    "2c": "Excluding concentrated investors (one position > 75%)",
+    "2d": "Iterated 20×20 filter (final sample)",
+}
 # Steps shown in the table, keyed by the prefix of the step name in the logs
 LABELS = {
     "A": {
@@ -52,68 +60,26 @@ LABELS = {
         "5": "Aggregated to firms (PERMCO)",
     },
     "B": {
-        "5a": "JKP firms (PERMCO)",
-        "5b": "Excluding micro and nano caps",
-        "5c": "Positive book equity",
-        "5d": "Non-missing characteristics",
+        "1a": "JKP firms (PERMCO)",
+        "1b": "Excluding micro and nano caps",
+        "1c": "Positive book equity",
+        "1d": "Non-missing characteristics",
     },
-    "C": {
-        "c1": "Holdings of firms in the JKP universe",
-        "c2": "Excluding concentrated investors (one position > 75%)",
-        "c3": "Iterated 20×20 filter (final sample)",
-    },
+    "C": dict(HOLDINGS_STEPS),
 }
-N_STEPS = sum(len(steps) for steps in LABELS.values())
 PANELS = {
     "A": "Panel A. S34 holdings",
-    "B": "Panel B. JKP firm universe",
+    "B": "Panel B. Firm universe (paper, Appendix D)",
     "C": "Panel C. Sample filters (paper, Appendix D)",
 }
+N_STEPS = sum(len(steps) for steps in LABELS.values())
 
 
 # ---- Counts ---------------------------------------------------------------
 
 
-def _counts(h, step):
-    return {
-        "step": step,
-        "n_obs": len(h),
-        "n_investors": h["investor_id"].nunique(),
-        "n_firms": h["permco"].nunique(),
-    }
-
-
-def sample_filters(h, universe, n_min=20, w_max=0.75):
-    """Appendix D filters for one quarter.
-
-    h has one row per investor and firm (investor_id, permco, dollar_holding).
-    Returns the final holdings and the counts after each step.
-    """
-    if h.duplicated(["investor_id", "permco"]).any():
-        raise ValueError("holdings must have one row per investor and firm")
-    h = h[h["permco"].isin(universe)]
-    steps = [_counts(h, "c1")]
-
-    weight = h["dollar_holding"] / h.groupby("investor_id")["dollar_holding"].transform(
-        "sum"
-    )
-    concentrated = h.loc[weight > w_max, "investor_id"]
-    h = h[~h["investor_id"].isin(concentrated)]
-    steps.append(_counts(h, "c2"))
-
-    while True:
-        keep = (h.groupby("permco")["investor_id"].transform("size") >= n_min) & (
-            h.groupby("investor_id")["permco"].transform("size") >= n_min
-        )
-        if keep.all():
-            break
-        h = h[keep]
-    steps.append(_counts(h, "c3"))
-    return h, steps
-
-
 def _from_log(log, panel):
-    """Rows of a filter log for the steps shown in the table."""
+    """Rows of a filter log for the steps of one panel."""
     log = log.assign(quarter=pd.to_datetime(log["quarter"]), panel=panel)
     log["step"] = log["step"].str.split("_").str[0]
     log = log[log["step"].isin(LABELS[panel])].copy()
@@ -123,40 +89,48 @@ def _from_log(log, panel):
     return log[["quarter", "panel", "step", *COUNT_COLS]]
 
 
-def _panel_c(quarters, firms, data_dir):
-    rows = []
+def _s34_preprocess_logs(quarters, firms, data_dir):
+    """preprocess.py's filter log for each S34 quarter, computed in memory."""
+    logs = []
     for q in quarters:
-        h = pd.read_parquet(
-            Path(data_dir)
-            / "clean"
-            / "s34"
-            / str(pd.Period(q, "Q"))
-            / "holdings_s34.parquet"
+        label = str(pd.Period(q, "Q"))
+        folder = Path(data_dir) / "clean" / "s34" / label
+        holdings = pd.read_parquet(folder / "holdings_s34.parquet")
+        investors = pd.read_parquet(folder / "investors_s34.parquet")
+        firms_q = firms[firms["quarter"] == q]
+        # Only the firm screens and the holdings filters matter here; the full
+        # characteristics and firm names just need to list the same firms.
+        stub = firms_q[["quarter", "permco"]]
+        tables = preprocess_quarter(
+            holdings, investors, firms_q, stub, stub[["permco"]], label
         )
-        universe = set(firms.loc[firms["quarter"] == q, "permco"])
-        _, steps = sample_filters(h, universe)
-        rows += [{"quarter": q, "panel": "C", **s} for s in steps]
-    return pd.DataFrame(rows)
+        logs.append(tables["filter_log"])
+    return pd.concat(logs, ignore_index=True)
 
 
 def build_counts(data_dir=DATA_DIR):
     """Counts for every quarter and step of the three panels."""
     data_dir = Path(data_dir)
     s34 = pd.read_parquet(data_dir / "clean" / "s34" / "filter_log_s34.parquet")
-    jkp = pd.read_parquet(data_dir / "clean" / "jkp" / "filter_log_jkp.parquet")
     firms = pd.read_parquet(data_dir / "clean" / "jkp" / "firm_quarterly_jkp.parquet")
     firms["quarter"] = pd.to_datetime(firms["quarter"])
     quarters = sorted(set(pd.to_datetime(s34["quarter"])) & set(firms["quarter"]))
 
+    s34_pre = _s34_preprocess_logs(quarters, firms, data_dir)
     counts = pd.concat(
-        [_from_log(s34, "A"), _from_log(jkp, "B"), _panel_c(quarters, firms, data_dir)],
+        [
+            _from_log(s34, "A"),
+            _from_log(s34_pre, "B"),
+            _from_log(s34_pre, "C"),
+        ],
         ignore_index=True,
     )
-    counts = counts[counts["quarter"].isin(quarters)].copy()
+    counts = counts[counts["quarter"].isin(quarters)]
     order = {key: i for i, key in enumerate((p, s) for p in LABELS for s in LABELS[p])}
     keys = list(zip(counts["panel"], counts["step"], strict=True))
-    counts["label"] = [LABELS[p][s] for p, s in keys]
-    counts["order"] = [order[k] for k in keys]
+    counts = counts.assign(
+        label=[LABELS[p][s] for p, s in keys], order=[order[k] for k in keys]
+    )
     return counts.sort_values(["order", "quarter"]).reset_index(drop=True)
 
 
@@ -197,19 +171,26 @@ def _quarters(n):
     return f"{n} quarter" + ("" if n == 1 else "s")
 
 
+def _final(table, panel):
+    """Row of the final sample (step 2d) of a panel, or None if it is missing."""
+    rows = table[(table["panel"] == panel) & (table["label"] == HOLDINGS_STEPS["2d"])]
+    return rows.iloc[0] if len(rows) else None
+
+
 def table_note(table, counts, quarter=TABLE_QUARTER):
     period, n_q, excluded = _period(counts)
-    final = table.iloc[-1]
     q = pd.Period(quarter, "Q")
+    final = _final(table, "C")
     return (
         "Observations are manager–firm positions, investors are 13F institutions "
         "(Thomson Reuters manager numbers), and firms are CRSP PERMCOs. "
-        "Panel A follows the cleaning in clean_s34.py. Panel B lists the JKP firm "
-        "universe, so it has no holdings or investors. Panel C applies the sample "
-        "filters of the paper's Appendix D to the Panel A holdings: firms in the "
-        "Panel B universe, no investor with one position above 75% of its "
-        "portfolio, and an iterated filter keeping investors with at least 20 "
-        "stocks and stocks with at least 20 investors. "
+        "Panel A follows the cleaning in clean_s34.py. Panels B and C are the "
+        "steps of preprocess.py, which applies the sample filters of the paper's "
+        "Appendix D: Panel B is the firm universe, so it has no holdings or "
+        "investors; Panel C keeps holdings of firms in the universe, drops "
+        "investors with one position above 75% of their portfolio, and iterates a "
+        "filter keeping investors with at least 20 stocks and stocks with at least "
+        "20 investors. "
         f"Columns {q} report one quarter; the average columns are means over "
         f"{_quarters(n_q)} ({period})"
         + (
@@ -296,23 +277,23 @@ def annual_coverage(counts):
     """Annual means of quarterly counts."""
     q = pd.DataFrame(
         {
-            "n_firms": _series(counts, "C", "c3", "n_firms"),
-            "n_investors": _series(counts, "C", "c3", "n_investors"),
-            "n_obs": _series(counts, "C", "c3", "n_obs"),
-            "jkp_firms": _series(counts, "B", "5d", "n_firms"),
+            "n_firms": _series(counts, "C", "2d", "n_firms"),
+            "n_investors": _series(counts, "C", "2d", "n_investors"),
+            "n_obs": _series(counts, "C", "2d", "n_obs"),
+            "universe_firms": _series(counts, "B", "1d", "n_firms"),
         }
     )
     return q.groupby(q.index.year).mean()
 
 
 def gap_summary(counts):
-    """JKP firms dropped by the sample filters: range inside the gap, median before.
+    """Universe firms dropped by the S34 filters: range in the gap, median before.
 
     The baseline is 2005-2010, before both Thomson issues, so later quarters
     affected by the historical-CUSIP fallback do not raise it.
     """
-    dropped = _series(counts, "B", "5d", "n_firms") - _series(
-        counts, "C", "c3", "n_firms"
+    dropped = _series(counts, "B", "1d", "n_firms") - _series(
+        counts, "C", "2d", "n_firms"
     )
     inside = (dropped.index >= GAP[0]) & (dropped.index <= GAP[1])
     before = dropped.index < GAP[0]
@@ -320,8 +301,10 @@ def gap_summary(counts):
 
 
 def coverage_figure(annual):
-    """Three panels: firms (with the JKP universe), investors, holdings."""
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.6))
+    """Three panels: firms (with the firm universe), investors, holdings."""
+    # A bare Figure needs no GUI backend, so the report runs the same everywhere
+    fig = Figure(figsize=(12, 3.6))
+    axes = fig.subplots(1, 3)
     panels = [
         ("n_firms", "Firms", 1),
         ("n_investors", "Investors", 1),
@@ -330,21 +313,16 @@ def coverage_figure(annual):
     for ax, (col, title, scale) in zip(axes, panels, strict=True):
         ax.axvspan(2010.5, 2017.5, color="0.9", zorder=0, label="Thomson coverage gap")
         ax.axvline(2022.5, color="0.5", lw=0.8, ls="-.", label="Update period")
-        ax.plot(annual.index, annual[col] * scale, marker="o", ms=3, label="S34 sample")
+        s34 = annual[col].dropna()
+        ax.plot(s34.index, s34 * scale, marker="o", ms=3, label="S34 sample")
         if col == "n_firms":
-            ax.plot(
-                annual.index,
-                annual["jkp_firms"],
-                color="0.4",
-                lw=1,
-                ls=":",
-                label="JKP universe",
-            )
+            u = annual["universe_firms"].dropna()
+            ax.plot(u.index, u, color="0.4", lw=1, ls=":", label="Firm universe")
         ax.set_title(title)
         ax.set_ylim(bottom=0)
         ax.grid(alpha=0.3)
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=4)
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels))
     fig.tight_layout(rect=(0, 0.1, 1, 1))
     return fig
 
@@ -353,19 +331,19 @@ def figure_note(counts):
     lo, hi, before = gap_summary(counts)
     period, _, _ = _period(counts)
     gap_counts = (
-        f"In these quarters the filters drop {lo:,.0f}-{hi:,.0f} JKP firms per "
-        f"quarter, against a median of {before:,.0f} in 2005-2010. "
+        f"In these quarters the S34 filters drop {lo:,.0f}-{hi:,.0f} universe "
+        f"firms per quarter, against a median of {before:,.0f} in 2005-2010. "
         if pd.notna(lo) and pd.notna(before)
         else ""
     )
     return (
         "Annual means of quarterly counts. S34 sample: Thomson Reuters 13F "
-        "holdings after the paper's Appendix D filters (Panel C of the filter "
-        "table). JKP universe: firms before the holdings filters. Shaded: "
-        "2011Q1-2017Q3, when Thomson's raw data lack the holdings of some widely "
-        "held firms after its 2011 feed migration (WRDS, S12/S34 Regenerated Data "
-        f"2010-2016). {gap_counts}Years after the dash-dotted line are the "
-        f"update period. Sample: {period}."
+        "holdings after the paper's Appendix D filters (preprocess.py; Panel C of "
+        "the filter table). Firm universe: JKP firms after the firm screens "
+        "(Panel B). Shaded: 2011Q1-2017Q3, when Thomson's raw data lack the "
+        "holdings of some widely held firms after its 2011 feed migration (WRDS, "
+        f"S12/S34 Regenerated Data 2010-2016). {gap_counts}Years after the "
+        f"dash-dotted line are the update period. Sample: {period}."
     )
 
 
