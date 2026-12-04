@@ -28,6 +28,45 @@ path = "_output/01_example_notebook_interactive.ipynb"
 
 [dataframes]
 
+[dataframes.managed_portfolio_results]
+name = "Managed portfolio benchmark results, 2022Q4"
+description = "MP score (eq. 19) of each model and dimension: Figures 12 and 13."
+path = "_data/benchmarks/managed_portfolio/results/2022Q4.parquet"
+sources = ["WRDS Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP characteristics"]
+providers = ["WRDS", "WRDS", "jkpfactors.com"]
+provider_links = [
+    "https://wrds-www.wharton.upenn.edu/",
+    "https://wrds-www.wharton.upenn.edu/",
+    "https://jkpfactors.com/",
+]
+tags = ["Benchmark", "Managed portfolio", "Embeddings", "Figure 12", "Figure 13"]
+pull_method = "Built from the preprocessed tables by src/benchmarks/managed_portfolio.py"
+docs = """
+One row per model and dimension of the managed portfolio benchmark (Gabaix,
+Koijen, Richmond and Yogo, Section 4.3): each model predicts the second largest
+position of 1,067 held-out S12 funds from their other positions.
+
+- `mp`: the score, 1 - sum ln p / sum ln(1 / C), 0 for a uniform guess and 1
+  for a perfect one; `mp_se` its bootstrap standard error across test funds.
+- `size`: `base` (6 dimensions), `large` (10) or `high_dim` (Figure 13);
+  `status`: `estimated` or `diagnostic`. A model that could not be estimated
+  (RS-L and Word2Vec, until their estimators are on this branch) has no
+  rows.
+- `alpha`: ridge penalty of the investor fold-in, chosen by cross-validation.
+- `mp_ols`, `mp_delta_colmean`, `mp_tau_oracle`, `mp_eq19_printed`: diagnostics,
+  not the paper's specification. `mp_eq19_printed` is eq. (19) as printed in
+  the 2026 paper, with |A_i(k)| read as the number of context holdings: a
+  convention pending clarification with the authors, so it is not the paper's
+  score. `mp` uses the candidate-normalized form of the 2024 draft.
+
+Every model is scored on the same cases and bootstrap draws. The paired standard
+error of a difference between two models (much smaller than `mp_se`) is in
+`_data/benchmarks/managed_portfolio/differences/2022Q4.parquet`.
+
+Written by `src/benchmarks/managed_portfolio.py`; method in
+`design/04_models_and_benchmarks.md`, "Managed portfolio benchmark".
+"""
+
 
 [charts]
 
