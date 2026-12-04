@@ -70,7 +70,7 @@ PCA variants of the recommender system: RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min
 - **Script:** `src/embeddings/make_rs_embeddings.py`
 - **Run:** `uv run python src/embeddings/make_rs_embeddings.py --quarter 2022Q4 --model rs_l_min`. One quarter and one variant per run, about 3 seconds each. `uv run doit rs_embeddings` runs every quarter × variant as subtasks (`rs_embeddings:rs_l_min:2022Q4`, …).
 - **Tests:** `uv run pytest tests/test_rs_embeddings.py`
-- **Figure 3:** `uv run doit figures:figure03_rs_variance_explained` (or `uv run doit figures` for every figure) (`src/embeddings/plot_figure3.py`) averages the `components` tables of every estimated quarter and writes `_output/figures/figure03_rs_variance_explained/figure03_rs_variance_explained.{png,pdf,csv}`.
+- **Figure 3:** `uv run doit figures:figure03_rs_variance_explained` (or `uv run doit figures` for every figure) (`src/plots/plot_figure3.py`) averages the `components` tables of every estimated quarter and writes `_output/figures/figure03_rs_variance_explained/figure03_rs_variance_explained.{png,pdf,csv}`.
 - **Reads:** `_data/preprocessed/holdings/YYYYQn.parquet` only
 - **Writes:** the three tables of [Model outputs](#model-outputs-common-format)
 - **Paper reference:** Section 3.2 (pp. 12–13), equation (7); Table 1; Appendix B, step 4 (normalization); Appendix D.1.3 (centered log holdings); Section 6.1 and Figure 3 (explained variance)
@@ -204,7 +204,7 @@ Each benchmark keeps its data in `_data/benchmarks/{benchmark}/`: the split, the
 
 Do firms that are close in embedding space move together? The return comovement (RC) benchmark of Section 4.2 (eqs. 16–17) explains the cross section of monthly returns in quarter t by the asset embeddings of quarter t − 1. Figure 9 reports it over 2005Q1–2022Q4 (Section 7.2), Figure 10 with the characteristics added, Figure 11 at high dimensions.
 
-- **Scripts:** `src/holdings_pipeline/clean_firm_monthly.py` (layer 2: `firm_monthly`), `src/benchmarks/return_comovement.py`; figures `src/benchmarks/plot_figure9.py`, `plot_figure10.py` and `plot_figure11.py`
+- **Scripts:** `src/holdings_pipeline/clean_firm_monthly.py` (layer 2: `firm_monthly`), `src/benchmarks/return_comovement.py`; figures `src/plots/plot_figure9.py`, `plot_figure10.py` and `plot_figure11.py`
 - **Run:** `uv run doit firm_monthly return_comovement figures:figure09_return_comovement figures:figure10_return_comovement_emb_plus_chars figures:figure11_return_comovement_high_dim`. One subtask per return quarter (`return_comovement:2022Q4`, about 5 seconds each) and `return_comovement:summary`, which pools them. By hand: `uv run python src/benchmarks/return_comovement.py --quarter 2022Q4`, then `--summary`, then the plot scripts.
 - **Tests:** `uv run pytest tests/test_firm_monthly.py tests/test_return_comovement.py tests/test_plot_figure9_11.py`
 - **Quarters:** every return quarter t with t − 1 and t in the sample (2022Q2–2022Q4 for the 2022 sample: 9 months). The summary has two windows: `paper`, the return quarters of the paper's sample, `PAPER_SAMPLE_QUARTERS` in `settings.py` (t − 1 and t in 2005Q1–2022Q4), which Figure 9 draws; and `sample`, every quarter scored. They are equal while the sample is inside 2005–2022.
@@ -284,7 +284,7 @@ The levels are 1.5–2 times the paper's, plausibly because 2022, a year of larg
 
 Can a model tell which firm a fund holds, from the other firms it holds? The managed portfolio (MP) benchmark of Section 4.3 (eqs. 18–19) hides the second largest position of each test fund and scores the probability a model gives it. Figures 12 and 13 report it for 2022Q4 (Section 7.3).
 
-- **Script:** `src/benchmarks/managed_portfolio.py`; figures `src/benchmarks/plot_figure12.py` and `plot_figure13.py`
+- **Script:** `src/benchmarks/managed_portfolio.py`; figures `src/plots/plot_figure12.py` and `plot_figure13.py`
 - **Run:** `uv run doit managed_portfolio figures:figure12_managed_portfolio figures:figure13_managed_portfolio_high_dim`, or `uv run python src/benchmarks/managed_portfolio.py --quarter 2022Q4` (about a minute), then the two plot scripts
 - **Tests:** `uv run pytest tests/test_managed_portfolio.py tests/test_plot_figure12_13.py`
 - **Quarter:** `PAPER_CROSS_SECTION_QUARTER` (2022Q4), as for the text embeddings; the doit task fails with a message if the sample period does not include it

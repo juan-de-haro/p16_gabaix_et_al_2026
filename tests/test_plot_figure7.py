@@ -10,8 +10,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from benchmarks import plot_figure7
 from benchmarks.relative_valuation import run_relative_valuation as rv
+from plots import plot_figure7
 
 
 def _vectors(n=200, m=40, seed=0):

@@ -6,7 +6,7 @@ RS-Ranks, RS-L-0 and RS-L-Min embeddings, for dimensions 4 to 128. The paper
 averages the quarterly estimates over 2005Q1-2022Q4; this script averages every
 quarter for which all four models have been estimated. The dashed lines are the
 paper's curves, read from the vertices of its lines in the PDF. The style is
-that of src/plot_style.py.
+that of src/plots/style.py.
 
 Reads DATA_DIR/embeddings/{model}/components/YYYYQn.parquet (written by
 make_rs_embeddings.py). Writes, in FIGURE_DIR =
@@ -19,7 +19,7 @@ OUTPUT_DIR/figures/figure03_rs_variance_explained/:
 
 Usage, from the project root:
 
-    uv run python src/embeddings/plot_figure3.py
+    uv run python src/plots/plot_figure3.py
 """
 
 import sys
@@ -30,8 +30,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-import plot_style as style
 from embeddings.make_rs_embeddings import MODELS
+from plots import style
 from settings import config
 
 DATA_DIR = Path(config("DATA_DIR"))

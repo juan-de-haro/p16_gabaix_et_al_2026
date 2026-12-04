@@ -6,8 +6,8 @@ uv run pytest tests/test_plot_figure12_13.py
 import pandas as pd
 import pytest
 
-from benchmarks import plot_figure12, plot_figure13
 from benchmarks.managed_portfolio import MODELS, output_path
+from plots import plot_figure12, plot_figure13
 
 OUTSIDE = ("rs_l", "word2vec")
 

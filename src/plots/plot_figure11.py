@@ -6,7 +6,7 @@ K = 4, 8, 16, 32, 64 and 128, with its 95% bootstrap band. The RC of the six
 characteristics is in the CSV (`chars_rc`), not drawn, as in the paper. The
 paper's values, read from the coordinates of its markers in the PDF, are the
 dashed lines: RS-L-Min, and OS-BERT ("Transformer"), which is not replicated.
-The style is that of src/plot_style.py.
+The style is that of src/plots/style.py.
 
 Reads DATA_DIR/benchmarks/return_comovement/summary/results.parquet. Writes,
 in FIGURE_DIR = OUTPUT_DIR/figures/figure11_return_comovement_high_dim/:
@@ -15,7 +15,7 @@ in FIGURE_DIR = OUTPUT_DIR/figures/figure11_return_comovement_high_dim/:
 
 Usage, from the project root:
 
-    uv run python src/benchmarks/plot_figure11.py
+    uv run python src/plots/plot_figure11.py
 """
 
 import argparse
@@ -27,15 +27,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-import plot_style as style
-from benchmarks.plot_figure9 import (
+from benchmarks.return_comovement import HIGH_DIMS, OUT_DIR
+from plots import style
+from plots.plot_figure9 import (
     PAPER_PERIOD,
     WINDOW,
     Y_LABEL,
     load_results,
     period_note,
 )
-from benchmarks.return_comovement import HIGH_DIMS, OUT_DIR
 from settings import config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))

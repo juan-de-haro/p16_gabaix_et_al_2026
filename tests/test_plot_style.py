@@ -1,4 +1,4 @@
-"""Tests for src/plot_style.py, the style shared by every figure.
+"""Tests for src/plots/style.py, the style shared by every figure.
 
 uv run pytest tests/test_plot_style.py
 """
@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-import plot_style as style
+from plots import style
 
 
 def test_bar_roles_have_the_papers_three_colours():

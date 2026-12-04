@@ -12,7 +12,7 @@ A model missing from the summary (RS-L and Word2Vec, until they are estimated)
 is left out, with a warning, and the subtitle names it. With more than one
 quarter, the whiskers are +/- 1.96 standard errors of the mean over quarters.
 The short dark marks are the paper's values (2005Q1-2022Q4), read from the
-coordinates of its bars in the PDF. The style is that of src/plot_style.py.
+coordinates of its bars in the PDF. The style is that of src/plots/style.py.
 
 Reads DATA_DIR/benchmarks/relative_valuation/summary/results.parquet. Writes,
 in FIGURE_DIR = OUTPUT_DIR/figures/figure05_relative_valuation/:
@@ -23,7 +23,7 @@ in FIGURE_DIR = OUTPUT_DIR/figures/figure05_relative_valuation/:
 
 Usage, from the project root:
 
-    uv run python src/benchmarks/plot_figure5.py
+    uv run python src/plots/plot_figure5.py
 """
 
 import argparse
@@ -36,7 +36,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-import plot_style as style
 from benchmarks.relative_valuation.run_relative_valuation import (
     BASE_K,
     LABELS,
@@ -44,6 +43,7 @@ from benchmarks.relative_valuation.run_relative_valuation import (
     OUT_DIR,
     summary_path,
 )
+from plots import style
 from settings import config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))

@@ -12,7 +12,7 @@ branch) is left out of the figure, with a warning, and the subtitle names it.
 The whiskers are +/- 1.96 bootstrap standard errors across test investors: the
 uncertainty of each MP, not of a comparison (see the differences table). The
 short dark marks are the paper's values, read from the coordinates of its bars
-in the PDF. The style is that of src/plot_style.py. The
+in the PDF. The style is that of src/plots/style.py. The
 y-axis is the paper's, 0 to 0.30, widened if a score, its whisker or a paper
 value falls outside it.
 
@@ -25,7 +25,7 @@ FIGURE_DIR = OUTPUT_DIR/figures/figure12_managed_portfolio/:
 
 Usage, from the project root:
 
-    uv run python src/benchmarks/plot_figure12.py
+    uv run python src/plots/plot_figure12.py
 """
 
 import argparse
@@ -38,8 +38,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-import plot_style as style
 from benchmarks.managed_portfolio import BASE_K, LABELS, LARGE_K, OUT_DIR, output_path
+from plots import style
 from settings import PAPER_CROSS_SECTION_QUARTER, config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))

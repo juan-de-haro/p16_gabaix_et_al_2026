@@ -176,12 +176,12 @@ with the paper.
 7, 9, 10, 11, 12 and 13), one subtask per figure, each in its own folder
 `_output/figures/<name>/` (the names are in `PAPER_FIGURES` in
 `src/settings.py`) as `<name>.png`, `<name>.pdf` and `<name>.csv`, the plotted
-values. Each `plot_figure*.py` script in `src/embeddings/` and `src/benchmarks/`
+values. Each `plot_figure<N>.py` script in `src/plots/`
 keeps its own data and the paper's values (`PAPER`), read from the coordinates
 of the bars and lines in the PDF of the paper, and draws them next to ours: a
 dark mark on each bar, or a dashed line of the model's colour.
 
-The look is shared: every script draws with `src/plot_style.py`.
+The look is shared: every script draws with `src/plots/style.py`.
 
 - `new_figure(kind)` makes the figure (`"bars"`, `"wide_bars"`, `"lines"` or
   `"panels"`) after `apply_style()`, which sets the shared matplotlib
@@ -226,11 +226,11 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
 ## Directory structure
 
 - `src/holdings_pipeline/`: data pulls, cleaning, and holdings integration.
-- `src/embeddings/`: the RS, placebo and text embeddings, Table 2, and Figures 3
-  and 4 (`plot_figure3.py`, `plot_figure4.py`).
-- `src/benchmarks/`: the benchmarks and their figures (`plot_figure5.py` to
-  `plot_figure13.py`); `relative_valuation/` holds the relative valuation benchmark.
-- `src/plot_style.py`: the shared style of every figure (see
+- `src/embeddings/`: the RS, placebo and text embeddings, and Table 2.
+- `src/benchmarks/`: the benchmarks; `relative_valuation/` holds the relative
+  valuation benchmark.
+- `src/plots/`: every figure of the paper, one `plot_figure<N>.py` script per
+  figure (3 to 13), and `style.py`, the style they share (see
   [Paper figures and their style](#paper-figures-and-their-style)).
 - `src/` examples, kept as starting points: `01_example_notebook_interactive.ipynb.py`
   (a ChartBook notebook), and `example_plot.py`, `example_table.py` and

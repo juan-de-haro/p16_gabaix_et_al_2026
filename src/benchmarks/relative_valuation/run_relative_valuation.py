@@ -530,7 +530,7 @@ def reduce_text(vectors, method, k):
         SEED), how the paper reduces the Cohere vectors (Appendix D.2). A new
         fit for each k: the dimensions at k = 4 are not the first 4 at k = 10.
     pca: the first k principal components across the firms, ordered by
-        variance (embeddings.plot_figure4.principal_components, as Figure 4).
+        variance (plots.plot_figure4.principal_components, as Figure 4).
         Not standardized: the ridge standardizes every model.
     """
     vectors = np.asarray(vectors, dtype=float)
@@ -546,7 +546,7 @@ def reduce_text(vectors, method, k):
         reducer = umap.UMAP(n_components=k, random_state=SEED, **UMAP_PARAMS)
         return reducer.fit_transform(vectors).astype(float)
     if method == "pca":
-        from embeddings.plot_figure4 import principal_components
+        from plots.plot_figure4 import principal_components
 
         return principal_components(vectors, k)
     raise ValueError(f"Unknown reduction: {method}")

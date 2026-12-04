@@ -14,7 +14,7 @@ out, with a warning, and the subtitle names it. The whiskers are +/- 1.96
 bootstrap standard errors across test firms: the uncertainty of each RC, not of
 a comparison (see the summary's differences table). The short dark marks are
 the paper's values, read from the coordinates of its bars in the PDF. The style
-is that of src/plot_style.py.
+is that of src/plots/style.py.
 
 Reads DATA_DIR/benchmarks/return_comovement/summary/results.parquet. Writes,
 in FIGURE_DIR = OUTPUT_DIR/figures/figure09_return_comovement/:
@@ -25,7 +25,7 @@ in FIGURE_DIR = OUTPUT_DIR/figures/figure09_return_comovement/:
 
 Usage, from the project root:
 
-    uv run python src/benchmarks/plot_figure9.py
+    uv run python src/plots/plot_figure9.py
 """
 
 import argparse
@@ -38,7 +38,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-import plot_style as style
 from benchmarks.return_comovement import (
     BASE_K,
     LABELS,
@@ -46,6 +45,7 @@ from benchmarks.return_comovement import (
     OUT_DIR,
     summary_path,
 )
+from plots import style
 from settings import config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))

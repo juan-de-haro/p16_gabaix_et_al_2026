@@ -12,7 +12,7 @@ the CSV but not drawn, as in the paper. Models with no results (RS-L and
 Word2Vec, until their embeddings are saved) are left out, with a warning, and
 the subtitle names them. Whiskers: +/- 1.96 bootstrap SEs across test firms.
 The short dark marks are the paper's values, read from the coordinates of its
-bars in the PDF. The style is that of src/plot_style.py.
+bars in the PDF. The style is that of src/plots/style.py.
 
 Reads DATA_DIR/benchmarks/return_comovement/summary/results.parquet. Writes,
 in FIGURE_DIR = OUTPUT_DIR/figures/figure10_return_comovement_emb_plus_chars/:
@@ -21,7 +21,7 @@ in FIGURE_DIR = OUTPUT_DIR/figures/figure10_return_comovement_emb_plus_chars/:
 
 Usage, from the project root:
 
-    uv run python src/benchmarks/plot_figure10.py
+    uv run python src/plots/plot_figure10.py
 """
 
 import argparse
@@ -34,8 +34,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-import plot_style as style
-from benchmarks.plot_figure9 import (
+from benchmarks.return_comovement import LABELS, LARGE_K, OUT_DIR
+from plots import style
+from plots.plot_figure9 import (
     BARS,
     PAPER_PERIOD,
     WINDOW,
@@ -44,7 +45,6 @@ from benchmarks.plot_figure9 import (
     period_note,
     subtitle,
 )
-from benchmarks.return_comovement import LABELS, LARGE_K, OUT_DIR
 from settings import config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))

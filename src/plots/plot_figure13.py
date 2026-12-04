@@ -7,7 +7,7 @@ across test investors. The paper's values, read from the coordinates of its
 markers in the PDF, are the dashed lines: RS-L-Min, and PS-BERT, which is not
 replicated. The y-axis starts from the paper's range of Figure 12, 0 to 0.30,
 widened to fit every score, band and paper value (PS-BERT reaches 0.62). The
-style is that of src/plot_style.py.
+style is that of src/plots/style.py.
 
 Reads DATA_DIR/benchmarks/managed_portfolio/results/YYYYQn.parquet. Writes, in
 FIGURE_DIR = OUTPUT_DIR/figures/figure13_managed_portfolio_high_dim/:
@@ -18,7 +18,7 @@ FIGURE_DIR = OUTPUT_DIR/figures/figure13_managed_portfolio_high_dim/:
 
 Usage, from the project root:
 
-    uv run python src/benchmarks/plot_figure13.py
+    uv run python src/plots/plot_figure13.py
 """
 
 import argparse
@@ -29,9 +29,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 
-import plot_style as style
 from benchmarks.managed_portfolio import HIGH_DIMS, LABELS, OUT_DIR
-from benchmarks.plot_figure12 import Y_LABEL, Y_PAD, load_results, y_limits
+from plots import style
+from plots.plot_figure12 import Y_LABEL, Y_PAD, load_results, y_limits
 from settings import PAPER_CROSS_SECTION_QUARTER, config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))

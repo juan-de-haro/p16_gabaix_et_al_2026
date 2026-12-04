@@ -23,7 +23,7 @@ intercept, and reports the pooled R^2:
 The text embeddings exist only for PAPER_CROSS_SECTION_QUARTER (2022Q4), so the
 figure is that one cross section, as in the paper. The dashed lines are the
 paper's values, read from the vertices of its lines in the PDF (the paper
-evaluates K = 1, 2, 4, ..., 128). The style is that of src/plot_style.py.
+evaluates K = 1, 2, 4, ..., 128). The style is that of src/plots/style.py.
 
 Factors are nested in K, so one QR decomposition of [1, X_1..X_128] gives every
 K at once: the R^2 at K is the share of the demeaned target's sum of squares
@@ -44,7 +44,7 @@ Writes, in FIGURE_DIR = OUTPUT_DIR/figures/figure04_variance_explained_chars_tex
 
 Usage, from the project root:
 
-    uv run python src/embeddings/plot_figure4.py
+    uv run python src/plots/plot_figure4.py
 """
 
 import argparse
@@ -58,8 +58,8 @@ import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_limits
 
-import plot_style as style
 from embeddings.make_rs_embeddings import build_matrix
+from plots import style
 from settings import PAPER_CROSS_SECTION_QUARTER, config
 
 DATA_DIR = Path(config("DATA_DIR"))

@@ -25,7 +25,7 @@ Writes, in FIGURE_DIR = OUTPUT_DIR/figures/figure07_relative_valuation_text/:
 
 Usage, from the project root:
 
-    uv run python src/benchmarks/plot_figure7.py
+    uv run python src/plots/plot_figure7.py
 """
 
 import argparse
@@ -38,8 +38,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-import plot_style as style
-from benchmarks.plot_figure5 import ALL_LABELS, BARS, SINGLE, draw_bars, subtitle
 from benchmarks.relative_valuation.run_relative_valuation import (
     BASE_K,
     LARGE_K,
@@ -48,6 +46,8 @@ from benchmarks.relative_valuation.run_relative_valuation import (
     output_path,
     text_stem,
 )
+from plots import style
+from plots.plot_figure5 import ALL_LABELS, BARS, SINGLE, draw_bars, subtitle
 from settings import PAPER_CROSS_SECTION_QUARTER, config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))

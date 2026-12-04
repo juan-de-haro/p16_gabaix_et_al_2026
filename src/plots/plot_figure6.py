@@ -10,7 +10,7 @@ no results (RS-L and Word2Vec, until they are estimated) are left out, with a
 warning, and the subtitle names them. With more than one quarter, the whiskers
 are +/- 1.96 standard errors of the mean over quarters. The short dark marks
 are the paper's values (2005Q1-2022Q4), read from the coordinates of its bars
-in the PDF. The style is that of src/plot_style.py.
+in the PDF. The style is that of src/plots/style.py.
 
 Reads DATA_DIR/benchmarks/relative_valuation/summary/results.parquet. Writes,
 in FIGURE_DIR = OUTPUT_DIR/figures/figure06_relative_valuation_emb_plus_chars/:
@@ -19,7 +19,7 @@ in FIGURE_DIR = OUTPUT_DIR/figures/figure06_relative_valuation_emb_plus_chars/:
 
 Usage, from the project root:
 
-    uv run python src/benchmarks/plot_figure6.py
+    uv run python src/plots/plot_figure6.py
 """
 
 import argparse
@@ -30,8 +30,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pandas as pd
 
-import plot_style as style
-from benchmarks.plot_figure5 import (
+from benchmarks.relative_valuation.relative_valuation import CHARS
+from benchmarks.relative_valuation.run_relative_valuation import LARGE_K, OUT_DIR
+from plots import style
+from plots.plot_figure5 import (
     BARS,
     PAPER_PERIOD,
     SINGLE,
@@ -44,8 +46,6 @@ from benchmarks.plot_figure5 import (
     period_note,
     subtitle,
 )
-from benchmarks.relative_valuation.relative_valuation import CHARS
-from benchmarks.relative_valuation.run_relative_valuation import LARGE_K, OUT_DIR
 from settings import config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
