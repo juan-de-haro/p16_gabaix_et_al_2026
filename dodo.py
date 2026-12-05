@@ -420,6 +420,64 @@ def task_sample_comparison():
     }
 
 
+def task_rs_embeddings_s34():
+    """Extension: the RS embeddings of the S34-only sample, one quarter and variant."""
+    from data_comparison.s34_embeddings import IN_DIR, MODELS, output_paths
+    from holdings_pipeline.preprocess_s34 import QUARTERS
+
+    script = "src/data_comparison/s34_embeddings.py"
+    for q in QUARTERS:
+        for model in MODELS:
+            yield {
+                "name": f"{model}:{q}",
+                "actions": [[sys.executable, script, "--quarter", q, "--model", model]],
+                "file_dep": [
+                    script,
+                    "src/embeddings/make_rs_embeddings.py",
+                    IN_DIR / f"{q}.parquet",
+                ],
+                "targets": list(output_paths(q, model).values()),
+                "clean": True,
+            }
+
+
+def task_source_comparison():
+    """Extension: relative valuation with S12-only and S34-only embeddings."""
+    from benchmarks.relative_valuation.run_relative_valuation import input_paths
+    from data_comparison.source_comparison import (
+        OUT_DIR,
+        OUTPUT_FILES,
+        QUARTERS,
+        s34_input_paths,
+    )
+
+    script = "src/data_comparison/source_comparison.py"
+    code = [
+        script,
+        "src/data_comparison/s34_embeddings.py",
+        "src/benchmarks/relative_valuation/run_relative_valuation.py",
+        "src/benchmarks/relative_valuation/compare_embeddings.py",
+        "src/benchmarks/relative_valuation/relative_valuation.py",
+        "src/embeddings/make_rs_embeddings.py",
+    ]
+    inputs = []
+    for q in QUARTERS:
+        s12 = input_paths(q)
+        s34 = s34_input_paths(q)
+        inputs += [s12["firm_quarterly"], s12["holdings"]]
+        inputs += [*s12["embeddings"].values(), *s12["embedding_metadata"].values()]
+        inputs += [s34["firm_quarterly"], s34["holdings"]]
+        for files in s34["embeddings"].values():
+            inputs += [files["asset"], files["metadata"]]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": code + inputs,
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
 def task_jkp():
     """Pull JKP characteristics for the whole sample and build the firm tables."""
     from doit.tools import config_changed

@@ -44,6 +44,10 @@ from settings import PAPER_CROSS_SECTION_QUARTER, config
 DATA_DIR = Path(config("DATA_DIR"))
 OUT_DIR = DATA_DIR / "preprocessed_s34"
 QUARTER = str(pd.Period(PAPER_CROSS_SECTION_QUARTER, freq="Q"))
+# The quarters this module builds, and so the quarters of the S12/S34 comparison.
+# For now only the paper's cross section; every sample quarter once S34 follows
+# the sample period in settings.py.
+QUARTERS = (QUARTER,)
 
 
 def input_files(quarter=QUARTER, data_dir=DATA_DIR):
