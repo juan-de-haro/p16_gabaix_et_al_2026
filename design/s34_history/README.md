@@ -31,8 +31,11 @@ Two changes come from Thomson Reuters, not from our code:
 
 - 2011Q1–2017Q3: after its 2011 data migration, TR regenerated the data, and some
   holdings of widely held firms are missing (WRDS note "S12/S34 Regenerated Data
-  2010–2016").
+  2010–2016"). The totals here barely move (4,202 firms in 2010Q4, 4,116 in 2011Q1),
+  because other firms offset the missing ones; the gap shows firm by firm, and more
+  clearly in `design/s12_history/`.
 - From 2011, and heavily from 2017Q4: TR records some holdings under a CUSIP the
-  security only received later. With the fallback off they are not matched, so
-  `cusip_match_pct` drops; 2017Q4 and 2018Q1 are the known exceptions in
-  `tests/test_validation_s34.py`.
+  security only received later. With the fallback off they are not matched:
+  `cusip_match_pct` falls from 98.20 in 2017Q3 to 89.59 in 2017Q4 (89.70 in 2018Q1,
+  the known exceptions in `tests/test_validation_s34.py`), and the firms from 3,958
+  to 3,408.
