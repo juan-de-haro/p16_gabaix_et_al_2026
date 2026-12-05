@@ -988,8 +988,15 @@ def task_relative_valuation():
     scores the text-based embeddings in PAPER_CROSS_SECTION_QUARTER (Figure 7). Writes
     _data/benchmarks/relative_valuation/<table>/<q>.* and summary/* (see
     src/benchmarks/relative_valuation/run_relative_valuation.py).
+
+    RS-L and Word2Vec are scored where their estimates are saved. They are not
+    file_dep, so this task never runs their estimation (it takes hours); a
+    quarter is run again when one of its estimates appears, changes or goes.
     """
+    import hashlib
+
     from doit.exceptions import TaskFailed
+    from doit.tools import config_changed
 
     from benchmarks.relative_valuation.run_relative_valuation import (
         METADATA,
@@ -999,8 +1006,22 @@ def task_relative_valuation():
         input_paths,
         output_path,
         sample_quarters,
+        saved_per_k,
         summary_path,
     )
+
+    def saved_estimates(q):
+        # The per-K estimates of quarter q that are saved, by the hash of their
+        # metadata (which records the hash of the asset file): cheap to read
+        # each time dodo.py loads, and it changes with every new estimate.
+        return config_changed(
+            {
+                name: hashlib.sha256(files[METADATA].read_bytes()).hexdigest()
+                if files[METADATA].exists()
+                else None
+                for name, files in saved_per_k(q, DATA_DIR).items()
+            }
+        )
 
     folder = "src/benchmarks/relative_valuation"
     script = f"{folder}/run_relative_valuation.py"
@@ -1023,6 +1044,7 @@ def task_relative_valuation():
             + list(inputs["embeddings"].values())
             + list(inputs["embedding_metadata"].values())
             + code,
+            "uptodate": [saved_estimates(q)],
             "targets": [output_path(table, q) for table in TABLES]
             + [OUT_DIR / METADATA / f"{q}.json"],
             "clean": [],
@@ -1071,6 +1093,7 @@ def task_relative_valuation():
         + [text_names_path(q, DATA_DIR)]
         + code
         + ["src/embeddings/pca.py", "src/embeddings/text_embeddings.py"],
+        "uptodate": [saved_estimates(q)],
         "targets": [output_path(table, text_stem(q)) for table in TABLES]
         + [OUT_DIR / METADATA / f"{text_stem(q)}.json"],
         "clean": [],
