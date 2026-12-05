@@ -245,6 +245,17 @@ def _format(unit, x):
     return f"{x:,.0f}"
 
 
+def _share(s):
+    """A share as a percentage, without rounding a partial share to 0% or 100%."""
+    if pd.isna(s):
+        return ""
+    if 0.999 < s < 1:
+        return ">99.9%"
+    if 0 < s < 0.001:
+        return "<0.1%"
+    return f"{100 * s:.1f}%"
+
+
 def display_table(stats):
     """The statistics formatted for reading: one row per statistic."""
     units = stats["unit"]
@@ -254,7 +265,7 @@ def display_table(stats):
             "statistic": stats["label"],
             "value": [_format(u, x) for u, x in zip(units, stats["numerator"])],
             "out_of": [_format(u, x) for u, x in zip(units, stats["denominator"])],
-            "share": ["" if pd.isna(s) else f"{100 * s:.1f}%" for s in stats["share"]],
+            "share": [_share(s) for s in stats["share"]],
         }
     )
 

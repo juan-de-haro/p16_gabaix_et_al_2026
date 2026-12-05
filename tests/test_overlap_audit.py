@@ -156,3 +156,10 @@ def test_main_writes_the_three_outputs(tmp_path):
     assert r"by more than 1\%" in latex
     # Every dollar and percent sign is escaped.
     assert not re.search(r"(?<!\\)[$%]", latex)
+
+
+def test_partial_shares_are_not_rounded_to_0_or_100_percent():
+    assert oa._share(4994 / 4995) == ">99.9%"
+    assert oa._share(1.0) == "100.0%"
+    assert oa._share(0.0004) == "<0.1%"
+    assert oa._share(0.394) == "39.4%"
