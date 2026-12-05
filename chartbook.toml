@@ -98,6 +98,11 @@ firms and scored on the other 20%.
 Every model is scored on the same firms and split in each quarter. The scores
 of each quarter are in `_data/benchmarks/relative_valuation/results/`.
 
+The text-based embeddings of Figure 7 (Cohere and OpenAI, reduced to 4 and 10
+dimensions) are scored in 2022Q4 only, with the RS variants on the same split,
+in `_data/benchmarks/relative_valuation/results/text_2022Q4.parquet`
+(`--text`); they are not in this summary.
+
 Written by `src/benchmarks/relative_valuation/run_relative_valuation.py
 --summary`; see `design/relative_valuation_2022_handoff.md`.
 """

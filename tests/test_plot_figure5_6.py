@@ -3,8 +3,8 @@ import warnings
 import pandas as pd
 import pytest
 
-from benchmarks import plot_figure5, plot_figure6
 from benchmarks.relative_valuation import run_relative_valuation as rv
+from plots import plot_figure5, plot_figure6
 
 
 def summary():

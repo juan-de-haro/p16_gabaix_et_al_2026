@@ -11,8 +11,8 @@ drawn at the base dimension. These three bars take the paper's third colour.
 A model missing from the summary (RS-L and Word2Vec, until they are estimated)
 is left out, with a warning, and the subtitle names it. With more than one
 quarter, the whiskers are +/- 1.96 standard errors of the mean over quarters.
-The short dark marks are the paper's values (2005Q1-2022Q4), measured from the
-pixels of its figure (approximate).
+The short dark marks are the paper's values (2005Q1-2022Q4), read from the
+coordinates of its bars in the PDF. The style is that of src/plots/style.py.
 
 Reads DATA_DIR/benchmarks/relative_valuation/summary/results.parquet. Writes,
 in FIGURE_DIR = OUTPUT_DIR/figures/figure05_relative_valuation/:
@@ -23,7 +23,7 @@ in FIGURE_DIR = OUTPUT_DIR/figures/figure05_relative_valuation/:
 
 Usage, from the project root:
 
-    uv run python src/benchmarks/plot_figure5.py
+    uv run python src/plots/plot_figure5.py
 """
 
 import argparse
@@ -33,10 +33,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
@@ -47,6 +43,7 @@ from benchmarks.relative_valuation.run_relative_valuation import (
     OUT_DIR,
     summary_path,
 )
+from plots import style
 from settings import config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
@@ -70,34 +67,29 @@ BARS = (
 ALL_LABELS = {**LABELS, "rs_l": "RS-L", "word2vec": "W2V"}
 SINGLE = ("placebo", "beta", "chars")
 
-# The paper's Figure 5 (2005Q1-2022Q4), measured from the pixels of the bars
-# in the figure rendered at 300 dpi (0.1 = 102.5 pixels): within about 0.002.
-# The placebo bar is slightly below zero. RS-L and Word2Vec are drawn once
-# their embeddings are saved.
+# The paper's Figure 5 (2005Q1-2022Q4), read from the coordinates of its bars in
+# the PDF of the paper (the figure is vector graphics), calibrated on the
+# gridlines: within 0.0005. The placebo bar is slightly below zero. RS-L and
+# Word2Vec are drawn once their embeddings are saved.
 PAPER = {
-    ("placebo", "single"): -0.005,
-    ("beta", "single"): 0.010,
-    ("chars", "single"): 0.154,
-    ("rs_binary", "base"): 0.298,
-    ("rs_binary", "large"): 0.627,
-    ("rs_ranks", "base"): 0.416,
-    ("rs_ranks", "large"): 0.631,
-    ("rs_l_0", "base"): 0.364,
-    ("rs_l_0", "large"): 0.488,
-    ("rs_l_min", "base"): 0.504,
-    ("rs_l_min", "large"): 0.662,
-    ("rs_l", "base"): 0.545,
-    ("rs_l", "large"): 0.598,
-    ("word2vec", "base"): 0.313,
-    ("word2vec", "large"): 0.570,
+    ("placebo", "single"): -0.0053,
+    ("beta", "single"): 0.0112,
+    ("chars", "single"): 0.1549,
+    ("rs_binary", "base"): 0.3004,
+    ("rs_binary", "large"): 0.6278,
+    ("rs_ranks", "base"): 0.4171,
+    ("rs_ranks", "large"): 0.6314,
+    ("rs_l_0", "base"): 0.3651,
+    ("rs_l_0", "large"): 0.4887,
+    ("rs_l_min", "base"): 0.5047,
+    ("rs_l_min", "large"): 0.6620,
+    ("rs_l", "base"): 0.5457,
+    ("rs_l", "large"): 0.5984,
+    ("word2vec", "base"): 0.3136,
+    ("word2vec", "large"): 0.5708,
 }
-
-# The colours of the paper's figures: blue (single bars), red (base), green
-# (large), and the text and grid inks of the other figure scripts.
-COLORS = {"single": "#0000ff", "base": "#ff0000", "large": "#008000"}
-TEXT_PRIMARY = "#191919"
-TEXT_SECONDARY = "#666666"
-GRID = "#e6e6e6"
+PAPER_PERIOD = "2005-2022"
+Y_LABEL = "RV benchmark (out-of-sample R²)"
 
 
 def load_results(out_dir=OUT_DIR, window=WINDOW):
@@ -175,14 +167,9 @@ def figure_table(results):
     return pd.DataFrame(rows)
 
 
-def missing_note(table):
-    """Subtitle note naming the models of BARS left out, or "" if none is."""
-    missing = [ALL_LABELS[m] for m in BARS if m not in set(table["model"])]
-    if not missing:
-        return ""
-    if len(missing) == 1:
-        return f" {missing[0]} is not estimated."
-    return f" {', '.join(missing[:-1])} and {missing[-1]} are not estimated."
+def missing_note(table, bars=BARS, labels=ALL_LABELS):
+    """Subtitle note naming the models of bars left out, or "" if none is."""
+    return style.missing_note(labels[m] for m in bars if m not in set(table["model"]))
 
 
 def period_note(table):
@@ -198,113 +185,45 @@ def whisker_note(table):
     return ""
 
 
-def draw_bars(ax, table, colors):
-    """Grouped bars, one group per model; returns the group centers."""
-    width = 0.38
-    models = list(dict.fromkeys(table["model"]))
-    centers = np.arange(len(models))
-    for j, model in enumerate(models):
-        bars = table[table["model"].eq(model)]
-        offsets = [0.0] if len(bars) == 1 else [-width / 2 - 0.01, width / 2 + 0.01]
-        for offset, (_, row) in zip(offsets, bars.iterrows()):
-            x = centers[j] + offset
-            ax.bar(x, row["rv"], width, color=colors[row["bar"]], linewidth=0)
-            if np.isfinite(row["paper_approx"]):
-                ax.hlines(
-                    row["paper_approx"],
-                    x - width * 0.42,
-                    x + width * 0.42,
-                    color=TEXT_PRIMARY,
-                    linewidth=1.6,
-                    zorder=3,
-                )
-            if row["n_quarters"] > 1 and np.isfinite(row["rv_se_quarters"]):
-                ax.errorbar(
-                    x,
-                    row["rv"],
-                    yerr=1.96 * row["rv_se_quarters"],
-                    fmt="none",
-                    ecolor=TEXT_SECONDARY,
-                    elinewidth=0.8,
-                    capsize=0,
-                )
-    ax.set_xticks(centers, [ALL_LABELS[m] for m in models])
-    ax.set_xlim(-0.6, len(models) - 0.4)
-    se = table["rv_se_quarters"].where(table["n_quarters"] > 1, 0).fillna(0)
-    low = np.nanmin(np.concatenate([table["rv"], table["paper_approx"].dropna()]))
-    top = np.nanmax(
-        np.concatenate([table["rv"] + 1.96 * se, table["paper_approx"].dropna()])
+def draw_bars(ax, table, labels=ALL_LABELS):
+    """The bars of the table, with whiskers across quarters if there are
+    several, and the paper's marks."""
+    se = table["rv_se_quarters"].where(table["n_quarters"] > 1)
+    table = table.assign(rv_se_drawn=se)
+    centers = style.draw_bars(ax, table, "rv", "bar", labels, se="rv_se_drawn")
+    style.axis_labels(ax, ylabel=Y_LABEL)
+    return centers
+
+
+def subtitle(table, bars=BARS, extra="", labels=ALL_LABELS):
+    return (
+        f"S12 funds, {period_note(table)}.{whisker_note(table)}"
+        f"{missing_note(table, bars, labels)}{extra}"
     )
-    ax.set_ylim(min(-0.02, low - 0.02), top * 1.12)
-    ax.axhline(0, color=TEXT_SECONDARY, linewidth=0.8)
-    ax.set_ylabel("RV benchmark (out-of-sample R²)", color=TEXT_SECONDARY, fontsize=9)
-    ax.grid(axis="y", color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
-    for side in ("top", "right", "left", "bottom"):
-        ax.spines[side].set_visible(False)
-    ax.tick_params(colors=TEXT_SECONDARY, labelsize=8, length=0)
-    for label in ax.get_xticklabels():
-        label.set_color(TEXT_PRIMARY)
-
-
-def legend(ax, colors, bars, labels):
-    """Legend of the bar colours and of the paper's marks."""
-    handles = [plt.Rectangle((0, 0), 1, 1, color=colors[b]) for b in bars]
-    handles.append(plt.Line2D([], [], color=TEXT_PRIMARY, linewidth=1.6))
-    # Placebo, Beta and Chars are named by their x labels: no legend entry.
-    ax.legend(
-        handles,
-        [*labels, "Paper, 2005-2022 (approx.)"],
-        loc="upper left",
-        frameon=False,
-        fontsize=8,
-        labelcolor=TEXT_PRIMARY,
-        handlelength=1.4,
-    )
-
-
-def finish(fig, ax, table, title):
-    fig.suptitle(title, x=0.07, ha="left", fontsize=11, color=TEXT_PRIMARY)
-    ax.set_title(
-        f"S12 funds, {period_note(table)}.{whisker_note(table)}{missing_note(table)}",
-        loc="left",
-        fontsize=8.5,
-        color=TEXT_SECONDARY,
-    )
-    fig.subplots_adjust(left=0.09, right=0.98, top=0.85, bottom=0.1)
 
 
 def plot(table):
-    fig, ax = plt.subplots(figsize=(8.2, 4.4), dpi=200)
-    draw_bars(ax, table, COLORS)
-    legend(
+    fig, ax = style.new_figure("bars")
+    draw_bars(ax, table)
+    style.bar_legend(
         ax,
-        COLORS,
         ("base", "large"),
         (f"Base ({BASE_K} dimensions)", f"Large ({LARGE_K})"),
+        PAPER_PERIOD,
     )
-    finish(
+    style.titles(
         fig,
         ax,
-        table,
         "Relative valuation benchmark: valuations explained by embeddings",
+        subtitle(table),
     )
     return fig
-
-
-def save(table, fig, output_dir, name):
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    table.to_csv(output_dir / f"{name}.csv", index=False)
-    for ext in ("png", "pdf"):
-        fig.savefig(output_dir / f"{name}.{ext}")
-    plt.close(fig)
 
 
 def run(out_dir=OUT_DIR, output_dir=FIGURE_DIR, window=WINDOW):
     table = figure_table(load_results(out_dir, window))
     table.insert(0, "window", window)
-    save(table, plot(table), output_dir, OUT_NAME)
+    style.save_figure(plot(table), table, output_dir, OUT_NAME)
     return table
 
 
