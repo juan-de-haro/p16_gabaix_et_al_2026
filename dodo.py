@@ -401,6 +401,21 @@ def task_preprocess_s34():
     }
 
 
+def task_sample_comparison():
+    """Extension: our S12 and S34 sample rules and counts next to the paper's."""
+    from data_comparison.sample_comparison import OUT_DIR, OUTPUT_FILES, log_files
+
+    script = "src/data_comparison/sample_comparison.py"
+    logs = [path for layers in log_files().values() for path in layers.values()]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [script, *logs],
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
 def task_jkp():
     """Pull JKP characteristics for the whole sample and build the firm tables."""
     from doit.tools import config_changed
