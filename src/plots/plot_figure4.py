@@ -48,7 +48,6 @@ Usage, from the project root:
 """
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -59,6 +58,7 @@ import pandas as pd
 from threadpoolctl import threadpool_limits
 
 from embeddings.make_rs_embeddings import build_matrix
+from embeddings.pca import BLAS_THREADS, principal_components
 from plots import style
 from settings import PAPER_CROSS_SECTION_QUARTER, config
 
@@ -75,11 +75,6 @@ MAX_DIMENSION = 128
 # The holdings-based embeddings. RS-Ranks is estimated on the same percentile
 # rank matrix that Panel A explains.
 HOLDINGS_MODEL = "rs_ranks"
-# OpenBLAS threads for the decompositions here. These matrices are small (about
-# 2,000 x 2,000): eigh takes 0.8s with 4 threads but 14s with 8 on Apple
-# Silicon, so this is lower than make_rs_embeddings.BLAS_THREADS.
-BLAS_THREADS = min(4, os.cpu_count() or 1)
-
 # Methods to characterize firms (the lines), in legend order.
 METHODS = ("holdings", "jkp", "cohere", "openai", "placebo")
 LABELS = {
@@ -236,24 +231,6 @@ def load_data(quarter):
 
 
 # ---------------------------------------------------------------- method
-
-
-def principal_components(data, n_components=MAX_DIMENSION):
-    """First principal components (firms x K) of a firms x M data matrix.
-
-    Uses the eigenvectors of the firms x firms Gram matrix, which are the left
-    singular vectors of the centered data. With M = 3,072 (OpenAI) this takes
-    about a second, where a full SVD of the data takes over a minute.
-    """
-    centered = data - data.mean(axis=0)
-    with threadpool_limits(limits=BLAS_THREADS, user_api="blas"):
-        eigenvalues, eigenvectors = np.linalg.eigh(centered @ centered.T)
-    # eigh sorts in ascending order; take the largest first.
-    eigenvalues = eigenvalues[::-1][:n_components]
-    eigenvectors = eigenvectors[:, ::-1][:, :n_components]
-    if len(eigenvalues) < n_components or eigenvalues[-1] <= 1e-10 * eigenvalues[0]:
-        raise ValueError(f"Data have fewer than {n_components} principal components")
-    return eigenvectors * np.sqrt(eigenvalues)
 
 
 def nested_r2(target, factors):

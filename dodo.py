@@ -646,6 +646,7 @@ def task_figures():
                 for model in models
             ),
             script,
+            "src/embeddings/pca.py",
             STYLE,
         ],
         "targets": [
@@ -1065,7 +1066,7 @@ def task_relative_valuation():
             for path in files.values()
         ]
         + code
-        + ["src/plots/plot_figure4.py"],
+        + ["src/embeddings/pca.py"],
         "targets": [output_path(table, text_stem(q)) for table in TABLES]
         + [OUT_DIR / METADATA / f"{text_stem(q)}.json"],
         "clean": [],
