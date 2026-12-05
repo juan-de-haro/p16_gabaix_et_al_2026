@@ -2,10 +2,10 @@
 
 Footnote 10 of the paper reports that an earlier version, built on 13F
 institution-level holdings, did well on the benchmarks but worse than fund-level
-holdings. This module tests that claim with Thomson Reuters data. It scores the
-RS embeddings estimated on S12 fund holdings and those estimated on S34 13F
-holdings with the replication's relative valuation benchmark
-(benchmarks/relative_valuation), on equal terms:
+holdings. This module compares the two Thomson Reuters sources on that
+benchmark. It scores the RS embeddings estimated on S12 fund holdings and those
+estimated on S34 13F holdings with the replication's relative valuation
+benchmark (benchmarks/relative_valuation), on equal terms:
 
 - the same firms: those in both preprocessed samples, whose JKP values are the
   same in both (checked);
@@ -13,10 +13,19 @@ holdings with the replication's relative valuation benchmark
 - the same RS variants, at K = 4, 10 and 128.
 
 For each quarter of QUARTERS (preprocess_s34.py), it records the RV of both
-sources and their difference, with paired bootstrap standard errors over the
-test firms. The summary averages the quarters, as eq. (15) does. The placebo,
+sources and their difference, with paired bootstrap standard errors. These
+resample the test firms with the fitted embeddings and ridge models held fixed,
+so they are conditional on the fitted models and on the held-out firms: they
+leave out the uncertainty of estimating the embeddings, fitting the ridge
+models and drawing the split. The summary averages the quarters, as eq. (15)
+does, and its standard error treats the quarters as independent. The placebo,
 Beta and the four characteristics are scored once: they use no embeddings, so
 they are the same for both sources.
+
+S12 covers mutual funds, at the fund level; S34 covers every 13F institution
+(banks, insurers, pension funds and hedge funds as well as fund managers), at
+the filer level; and Thomson Reuters reports them differently. The comparison
+therefore measures the effect of the source as a whole.
 
 Inputs, for each quarter:
     S12: the files run_relative_valuation.load_inputs reads (the preprocessed
@@ -137,7 +146,9 @@ def paired_bootstrap(observed, pred_a, pred_b, n_boot=N_BOOT, seed=SEED):
 
     Resamples the test firms with replacement and recomputes RV = 1 -
     Var(error) / Var(target) for both predictions on the same draw, so the
-    standard error of the difference accounts for their correlation.
+    standard error of the difference accounts for their correlation. The
+    predictions are held fixed, so the standard errors are conditional on the
+    fitted models and on the held-out firms.
     """
     y = np.asarray(observed, dtype=float)
     errors_a = y - np.asarray(pred_a, dtype=float)
@@ -243,12 +254,19 @@ def _cells(row):
 
 
 HEADER = ["Model", "K", "S12", "S34", "S12 - S34 (SE)"]
+NOTE = (
+    "SE: paired bootstrap over the test firms, conditional on the fitted "
+    "embeddings and ridge models; the average over quarters treats them as "
+    "independent. The sources differ in investor level and coverage as well as "
+    "granularity."
+)
 
 
 def to_markdown(summary):
     """The summary as a Markdown table."""
     lines = ["| " + " | ".join(HEADER) + " |", "|---|---:|---:|---:|---:|"]
     lines += ["| " + " | ".join(_cells(r)) + " |" for r in summary.itertuples()]
+    lines += ["", f"*{NOTE}*"]
     return "\n".join(lines) + "\n"
 
 
@@ -261,7 +279,11 @@ def to_latex(summary):
         r"\midrule",
     ]
     lines += [" & ".join(_cells(r)) + r" \\" for r in summary.itertuples()]
-    lines += [r"\bottomrule", r"\end{tabular}"]
+    lines += [
+        r"\bottomrule",
+        rf"\multicolumn{{5}}{{p{{7cm}}}}{{\footnotesize {NOTE}}} \\",
+        r"\end{tabular}",
+    ]
     return "\n".join(lines) + "\n"
 
 

@@ -14,8 +14,10 @@ cross section (PAPER_CROSS_SECTION_QUARTER, 2022Q4), in five groups:
   for a mapped fund.
 - Manager-firm groups: the linked funds' holdings summed by manager and firm
   (PERMCO), compared with the manager's 13F holding of the same firm. Summing
-  the smaller of the two values over these groups gives the most value that
-  could be counted twice among the mapped funds.
+  the smaller of the two values over these groups gives a mechanical
+  comparable-value statistic. It is not an estimate or a bound of actual
+  duplication, because the fund-to-manager mapping, the scope of 13F filings
+  and the timing of the two sources have not been independently validated.
 - Firms: how many firms both sources hold.
 
 The statistics show potential overlap; they do not establish a duplication
@@ -60,6 +62,11 @@ HOLDING_COLUMNS = ["investor_id", "permco", "dollar_holding"]
 # A manager-firm group counts as larger in S12 than in S34 only beyond 1%, to
 # leave room for rounding and pricing differences (as in the exploratory audit).
 EXCESS_TOLERANCE = 0.01
+NOTE = (
+    "The smaller-value rows are a mechanical comparable-value statistic, not an "
+    "estimate or a bound of actual duplication: the mapping, the 13F filing scope "
+    "and the timing of the two sources have not been independently validated."
+)
 
 
 def input_files(quarter=PAPER_CROSS_SECTION_QUARTER, data_dir=DATA_DIR):
@@ -277,6 +284,7 @@ def to_markdown(stats):
         lines.append(f"| **{section}** | | | |")
         for r in rows.itertuples(index=False):
             lines.append(f"| {r.statistic} | {r.value} | {r.out_of} | {r.share} |")
+    lines += ["", f"*{NOTE}*"]
     return "\n".join(lines) + "\n"
 
 
@@ -304,7 +312,11 @@ def to_latex(stats):
         for r in rows.itertuples(index=False):
             cells = [r.statistic, r.value, r.out_of, r.share]
             lines.append(" & ".join(_latex_escape(c) for c in cells) + r" \\")
-    lines += [r"\bottomrule", r"\end{tabular}"]
+    lines += [
+        r"\bottomrule",
+        rf"\multicolumn{{4}}{{p{{12cm}}}}{{\footnotesize {_latex_escape(NOTE)}}} \\",
+        r"\end{tabular}",
+    ]
     return "\n".join(lines) + "\n"
 
 
