@@ -8,10 +8,14 @@ yet.
     uv run pytest tests/test_s34.py
 """
 
+import argparse
+
 import numpy as np
 import pandas as pd
 import pytest
 
+from holdings_pipeline import clean_s34 as clean_module
+from holdings_pipeline import pull_s34 as pull_module
 from holdings_pipeline.clean_s34 import (
     S34_DIR,
     build_s34_quarter,
@@ -26,8 +30,12 @@ from holdings_pipeline.pull_s34 import (
     pull_names,
     pull_quarter,
     pull_s34,
+    quarter_rdate,
+    quarters_from_args,
     raw_file,
+    sample_quarters,
 )
+from settings import config
 
 RDATE = "2022-12-31"
 
@@ -377,6 +385,76 @@ def test_cusip_map_uses_historical_and_header_cusips():
     )
     got = set(map(tuple, cusip_map_from_names(names)[["cusip", "permno"]].to_numpy()))
     assert got == {("OLD", 1), ("NEW", 1), ("XYZ", 2)}
+
+
+# Quarters and the command line -------------------------------------------
+
+
+def test_sample_quarters_are_the_full_quarters_of_the_sample():
+    assert sample_quarters("2022-01-01", "2022-12-31") == [
+        "2022Q1",
+        "2022Q2",
+        "2022Q3",
+        "2022Q4",
+    ]
+    assert sample_quarters("2022-02-01", "2022-12-31")[0] == "2022Q2"
+    start, end = config("START_DATE"), config("END_DATE")
+    assert sample_quarters() == sample_quarters(start, end)
+    assert quarter_rdate("2022Q4") == "2022-12-31"
+
+
+def test_quarters_from_the_command_line():
+    parser = argparse.ArgumentParser()
+    pull_module.add_quarter_args(parser)
+
+    def parse(*argv):
+        return quarters_from_args(parser.parse_args(argv))
+
+    assert parse("--quarter", "2022Q4", "--quarter", "2022Q3") == ["2022Q4", "2022Q3"]
+    assert len(parse("--start", "2005Q1", "--end", "2025Q4")) == 84
+    assert parse() == sample_quarters()
+    with pytest.raises(SystemExit):
+        parse("--start", "2005Q1")
+
+
+class ClosingFakeDB(FakeDB):
+    def close(self):
+        pass
+
+
+def test_command_line_pull_clean_and_log(tmp_path, monkeypatch):
+    """--names and --quarter pull; the fallback run never replaces the main tables;
+    the stacked log holds only the requested quarters."""
+    monkeypatch.setattr(pull_module, "RAW_DIR", tmp_path / "raw" / "s34")
+    monkeypatch.setattr(
+        pull_module, "NAMES_PATH", tmp_path / "raw" / "crsp" / "stocknames_v2.parquet"
+    )
+    main_dir = tmp_path / "clean" / "s34"
+    fallback_dir = tmp_path / "clean" / "s34_historical_fallback"
+    monkeypatch.setattr(clean_module, "S34_DIR", main_dir)
+    monkeypatch.setattr(clean_module, "FALLBACK_DIR", fallback_dir)
+
+    pull_module.main(["--names"], connect=ClosingFakeDB)
+    pull_module.main(["--quarter", "2022Q4"], connect=ClosingFakeDB)
+    assert raw_file(RDATE, "s34type3", tmp_path / "raw" / "s34").exists()
+
+    clean_module.main(["--quarter", "2022Q4", "--historical-fallback"], tmp_path)
+    assert quarter_file(RDATE, "holdings", fallback_dir).exists()
+    assert not main_dir.exists()
+    clean_module.main(["--quarter", "2022Q4"], tmp_path)
+    assert quarter_file(RDATE, "holdings", main_dir).exists()
+    # What the fallback matches is tested in test_historical_fallback_is_explicit_
+    # sensitivity; here only that the two runs write to different folders.
+
+    other = quarter_dir("2017-12-31", main_dir)  # a quarter outside the request
+    other.mkdir()
+    log = pd.read_parquet(quarter_file(RDATE, "log", main_dir))
+    log.assign(quarter=pd.Timestamp("2017-12-31")).to_parquet(
+        other / "filter_log_s34.parquet"
+    )
+    clean_module.main(["--quarter", "2022Q4", "--combined-log"], tmp_path)
+    stacked = pd.read_parquet(main_dir / "filter_log_s34.parquet")
+    assert set(stacked["quarter"]) == {pd.Timestamp(RDATE)}
 
 
 # Checks on saved outputs --------------------------------------------------

@@ -2,7 +2,8 @@
 
 Run steps (from the repository root, in the existing finm environment):
 1. Set WRDS_USERNAME in the
-   ignored .env file. Keep S34_HISTORICAL_FALLBACK=False for the common pilot.
+   ignored .env file. The common pilot uses the S34 tables without the
+   historical-CUSIP fallback, the default of clean_s34.py.
 2. Run ``conda run -n finm python -m doit holdings_provisional jkp:pull``.
    This creates the matched S12/S34 holdings union, the S12 CRSP monthly cache,
    and the raw JKP characteristics. Existing valid caches are reused.
