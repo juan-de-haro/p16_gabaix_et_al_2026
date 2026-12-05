@@ -16,7 +16,7 @@ snapshot quarter:
                                               fundname, mgrco
 
 The exploratory audit read the same five columns from tr_mutualfunds.s12type5.
-This read tfn.s12type5 instead, for two reasons. The audit joins the mapping to
+This module reads tfn.s12type5 instead: the audit joins the mapping to
 the S12 holdings on FUNDNO, and those holdings come from tfn (pull_s12.py), so
 taking both from the same library keeps them on the same version of the data.
 
