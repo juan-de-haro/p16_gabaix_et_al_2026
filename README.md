@@ -138,14 +138,34 @@ the initial valuation benchmark. Final sample filters and winsorization belong
 after Juan's combined sample is agreed; the S12/S34 economic overlap remains
 unresolved.
 
-### Initial relative valuation benchmark
+### Relative valuation benchmark
 
-After building the provisional company table, run `python -m doit
-relative_valuation` in the project environment. This evaluates the paper's
-placebo, market-beta and four-characteristic reference models for 2022Q4.
-Results, the shared firm split, and run metadata are saved locally under
-`_output/relative_valuation/2022Q4/`. The [layer 4 notes](design/04_models_and_benchmarks.md#initial-relative-valuation-pilot)
-describe the score, pilot assumptions, and optional embedding input.
+After building the preprocessed holdings and firm characteristics and the RS and
+placebo embeddings, run `uv run doit relative_valuation`. Subtask
+`relative_valuation:<quarter>` scores the placebo, market-beta,
+four-characteristic and RS models of one quarter on one common set of firms, at
+4 (base), 10 (large) and 128 embedding dimensions, alone and with the four
+characteristics; `relative_valuation:summary` averages the quarters (eq. 15).
+Tables are saved in `_data/benchmarks/relative_valuation/<table>/<quarter>.parquet`
+and `summary/`, and `uv run doit figures` draws Figures 5 and 6 in
+`_output/figures/`. The [2022 handoff](design/relative_valuation_2022_handoff.md)
+describes the inputs, outputs and limits.
+
+### Managed portfolio benchmark (Figures 12 and 13)
+
+`uv run doit managed_portfolio figures:figure12_managed_portfolio
+figures:figure13_managed_portfolio_high_dim` hides the second largest position
+of 1,067 held-out funds in 2022Q4 and scores how well each model predicts it:
+placebo, market beta, six characteristics, and the four PCA recommender systems
+re-estimated on the training funds (RS-L-Min also at 4 to 128 dimensions for
+Figure 13). It needs the preprocessed 2022Q4 tables and the placebo embeddings,
+and takes about a minute. Results, with the paired standard error of every difference between two models,
+are in `_data/benchmarks/managed_portfolio/`
+and the figures in `_output/figures/figure12_managed_portfolio/` and
+`_output/figures/figure13_managed_portfolio_high_dim/`. RS-L, Word2Vec and
+PS-BERT are not replicated yet. The [layer 4 notes](design/04_models_and_benchmarks.md#managed-portfolio-benchmark)
+describe the method, the choices where the paper is silent, and the comparison
+with the paper.
 
 ## Setup
 
@@ -175,7 +195,8 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
 ## Directory structure
 
 - `src/holdings_pipeline/`: data pulls, cleaning, and holdings integration.
-- `src/valuation/`: valuation benchmarks and holdings-based models.
+- `src/benchmarks/`: the benchmarks and their figures (`plot_figure5.py`, `plot_figure6.py`);
+  `relative_valuation/` holds the relative valuation benchmark.
 - `src/` examples, kept as starting points: `01_example_notebook_interactive.ipynb.py`
   (a ChartBook notebook), and `example_plot.py`, `example_table.py` and
   `pandas_to_latex_demo.py`, which write the figure and tables that the example

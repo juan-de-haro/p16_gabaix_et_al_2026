@@ -28,6 +28,119 @@ path = "_output/01_example_notebook_interactive.ipynb"
 
 [dataframes]
 
+[dataframes.return_comovement_results]
+name = "Return comovement benchmark results"
+description = "RC score (eq. 17) of each model and dimension, pooled over the return quarters: Figures 9, 10 and 11."
+path = "_data/benchmarks/return_comovement/summary/results.parquet"
+sources = ["WRDS Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP characteristics"]
+providers = ["WRDS", "WRDS", "jkpfactors.com"]
+provider_links = [
+    "https://wrds-www.wharton.upenn.edu/",
+    "https://wrds-www.wharton.upenn.edu/",
+    "https://jkpfactors.com/",
+]
+tags = ["Benchmark", "Return comovement", "Embeddings", "Figure 9", "Figure 10", "Figure 11"]
+pull_method = "Built from firm_monthly, the preprocessed tables and the saved embeddings by src/benchmarks/return_comovement.py"
+docs = """
+One row per model, dimension and window of the return comovement benchmark
+(Gabaix, Koijen, Richmond and Yogo, Section 4.2): the asset embeddings of
+quarter t - 1 explain the cross section of monthly returns in quarter t, with a
+ridge regression fitted on 80% of the firms and scored on the other 20%.
+
+- `rc`: the out-of-sample R2 of eq. (17), averaged over every month of the
+  window; `rc_se` its bootstrap standard error across test firms,
+  `rc_se_months` the SD of the monthly R2 over the square root of `n_months`.
+- `window`: `paper` (return quarters within 2005Q1-2022Q4, Figure 9) or
+  `sample` (every quarter scored); `first_quarter`, `last_quarter`.
+- `spec`: `embeddings`, or `plus_chars` (a large model plus the six
+  characteristics, Figure 10); `size`: `base` (6), `large` (10), `high_dim`
+  (RS-L-Min, Figure 11) or `plus_chars`. A model without saved embeddings
+  (RS-L and Word2Vec, until they are estimated) has no rows.
+- `rc_sse`: a diagnostic with sums of squares instead of variances.
+
+Every model is scored on the same firms and bootstrap draws. The paired
+standard error of a difference between two models is in
+`_data/benchmarks/return_comovement/summary/differences.parquet`.
+
+Written by `src/benchmarks/return_comovement.py --summary`; method in
+`design/04_models_and_benchmarks.md`, "Return comovement benchmark".
+"""
+
+[dataframes.relative_valuation_results]
+name = "Relative valuation benchmark results"
+description = "RV score (eq. 15) of each model and dimension, averaged over the quarters: Figures 5 and 6."
+path = "_data/benchmarks/relative_valuation/summary/results.parquet"
+sources = ["WRDS Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP characteristics"]
+providers = ["WRDS", "WRDS", "jkpfactors.com"]
+provider_links = [
+    "https://wrds-www.wharton.upenn.edu/",
+    "https://wrds-www.wharton.upenn.edu/",
+    "https://jkpfactors.com/",
+]
+tags = ["Benchmark", "Relative valuation", "Embeddings", "Figure 5", "Figure 6"]
+pull_method = "Built from the preprocessed tables and the saved embeddings by src/benchmarks/relative_valuation/run_relative_valuation.py"
+docs = """
+One row per model, dimension and window of the relative valuation benchmark
+(Gabaix, Koijen, Richmond and Yogo, Section 4.1): the asset embeddings of
+quarter t explain the valuation residual of quarter t (log market equity net
+of log book equity, eq. 13), with a ridge regression fitted on 80% of the
+firms and scored on the other 20%.
+
+- `rv`: the out-of-sample R2 of eq. (15), the mean over the quarters of the
+  window; `rv_se_quarters` the SD of the quarterly RV over the square root of
+  `n_quarters`.
+- `window`: `paper` (quarters within 2005Q1-2022Q4, Figures 5 and 6) or
+  `sample` (every quarter scored); `first_quarter`, `last_quarter`.
+- `spec`: `embeddings`, or `plus_chars` (the embeddings plus the four
+  characteristics, Figure 6); `n_dimensions`: 4 (base), 10 (large) or 128.
+- `r2_sse`: a diagnostic with sums of squares instead of variances.
+
+Every model is scored on the same firms and split in each quarter. The scores
+of each quarter are in `_data/benchmarks/relative_valuation/results/`.
+
+Written by `src/benchmarks/relative_valuation/run_relative_valuation.py
+--summary`; see `design/relative_valuation_2022_handoff.md`.
+"""
+
+[dataframes.managed_portfolio_results]
+name = "Managed portfolio benchmark results, 2022Q4"
+description = "MP score (eq. 19) of each model and dimension: Figures 12 and 13."
+path = "_data/benchmarks/managed_portfolio/results/2022Q4.parquet"
+sources = ["WRDS Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP characteristics"]
+providers = ["WRDS", "WRDS", "jkpfactors.com"]
+provider_links = [
+    "https://wrds-www.wharton.upenn.edu/",
+    "https://wrds-www.wharton.upenn.edu/",
+    "https://jkpfactors.com/",
+]
+tags = ["Benchmark", "Managed portfolio", "Embeddings", "Figure 12", "Figure 13"]
+pull_method = "Built from the preprocessed tables by src/benchmarks/managed_portfolio.py"
+docs = """
+One row per model and dimension of the managed portfolio benchmark (Gabaix,
+Koijen, Richmond and Yogo, Section 4.3): each model predicts the second largest
+position of 1,067 held-out S12 funds from their other positions.
+
+- `mp`: the score, 1 - sum ln p / sum ln(1 / C), 0 for a uniform guess and 1
+  for a perfect one; `mp_se` its bootstrap standard error across test funds.
+- `size`: `base` (6 dimensions), `large` (10) or `high_dim` (Figure 13);
+  `status`: `estimated` or `diagnostic`. A model that could not be estimated
+  (RS-L and Word2Vec, until their estimators are on this branch) has no
+  rows.
+- `alpha`: ridge penalty of the investor fold-in, chosen by cross-validation.
+- `mp_ols`, `mp_delta_colmean`, `mp_tau_oracle`, `mp_eq19_printed`: diagnostics,
+  not the paper's specification. `mp_eq19_printed` is eq. (19) as printed in
+  the 2026 paper, with |A_i(k)| read as the number of context holdings: a
+  convention pending clarification with the authors, so it is not the paper's
+  score. `mp` uses the candidate-normalized form of the 2024 draft.
+
+Every model is scored on the same cases and bootstrap draws. The paired standard
+error of a difference between two models (much smaller than `mp_se`) is in
+`_data/benchmarks/managed_portfolio/differences/2022Q4.parquet`.
+
+Written by `src/benchmarks/managed_portfolio.py`; method in
+`design/04_models_and_benchmarks.md`, "Managed portfolio benchmark".
+"""
+
 
 [charts]
 
