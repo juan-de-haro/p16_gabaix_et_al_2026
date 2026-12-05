@@ -1104,13 +1104,13 @@ def task_summary_stats():
 
 def task_example_plot():
     """Example plots"""
-    file_dep = [Path("./src") / file for file in ["example_plot.py"]]
+    file_dep = [Path("./src/plots") / file for file in ["example_plot.py"]]
     file_output = ["example_plot.png"]
     targets = [OUTPUT_DIR / file for file in file_output]
 
     return {
         "actions": [
-            "python ./src/example_plot.py",
+            "python ./src/plots/example_plot.py",
         ],
         "targets": targets,
         "file_dep": file_dep,

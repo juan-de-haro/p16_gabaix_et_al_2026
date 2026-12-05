@@ -231,9 +231,10 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
   valuation benchmark.
 - `src/plots/`: every figure of the paper, one `plot_figure<N>.py` script per
   figure (3 to 13), and `style.py`, the style they share (see
-  [Paper figures and their style](#paper-figures-and-their-style)).
+  [Paper figures and their style](#paper-figures-and-their-style)); also
+  `example_plot.py`, the template's example plot.
 - `src/` examples, kept as starting points: `01_example_notebook_interactive.ipynb.py`
-  (a ChartBook notebook), and `example_plot.py`, `example_table.py` and
+  (a ChartBook notebook), and `plots/example_plot.py`, `example_table.py` and
   `pandas_to_latex_demo.py`, which write the figure and tables that the example
   reports include. They use synthetic data.
 - `design/`: design notes and handoff documents.
