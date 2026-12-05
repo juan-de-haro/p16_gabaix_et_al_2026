@@ -40,6 +40,14 @@ DOIT_CONFIG = {
         "firm_monthly",
         "return_comovement",
         "managed_portfolio",
+        # The data-comparison extension (src/data_comparison/). It pulls and
+        # cleans the S34 data it needs through its file dependencies.
+        "s12type5",
+        "overlap_audit",
+        "preprocess_s34",
+        "sample_comparison",
+        "rs_embeddings_s34",
+        "source_comparison",
         "figures",
         "text_embeddings",
         "tables",
@@ -346,6 +354,135 @@ def task_s34_clean():
             )
         ],
         "clean": [],
+    }
+
+
+def task_s12type5():
+    """Download the S12 fund-to-manager mapping around the paper's quarter (WRDS)."""
+    from doit.tools import config_changed
+
+    from holdings_pipeline.pull_s12type5 import (
+        raw_file,
+        snapshot_quarters,
+        snapshot_window,
+    )
+
+    return {
+        "actions": [[sys.executable, "src/holdings_pipeline/pull_s12type5.py"]],
+        "file_dep": ["src/holdings_pipeline/pull_s12type5.py"],
+        "targets": [raw_file(q) for q in snapshot_quarters()],
+        "uptodate": [config_changed({"window": snapshot_window()})],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_overlap_audit():
+    """Extension: 2022Q4 coverage and potential overlap of S12 and S34."""
+    from data_comparison.overlap_audit import OUT_DIR, OUTPUT_FILES, input_files
+
+    script = "src/data_comparison/overlap_audit.py"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            "src/holdings_pipeline/pull_s12type5.py",
+            *input_files().values(),
+        ],
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_preprocess_s34():
+    """Apply the common sample filters to the clean S34 tables of 2022Q4."""
+    from holdings_pipeline.preprocess import TABLES
+    from holdings_pipeline.preprocess_s34 import OUT_DIR, QUARTER, input_files
+
+    return {
+        "actions": [[sys.executable, "src/holdings_pipeline/preprocess_s34.py"]],
+        "file_dep": [
+            "src/holdings_pipeline/preprocess_s34.py",
+            "src/holdings_pipeline/preprocess.py",
+            *input_files().values(),
+        ],
+        "targets": [OUT_DIR / table / f"{QUARTER}.parquet" for table in TABLES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_sample_comparison():
+    """Extension: our S12 and S34 sample rules and counts next to the paper's."""
+    from data_comparison.sample_comparison import OUT_DIR, OUTPUT_FILES, log_files
+
+    script = "src/data_comparison/sample_comparison.py"
+    logs = [path for layers in log_files().values() for path in layers.values()]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [script, *logs],
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_rs_embeddings_s34():
+    """Extension: the RS embeddings of the S34-only sample, one quarter and variant."""
+    from data_comparison.s34_embeddings import IN_DIR, MODELS, output_paths
+    from holdings_pipeline.preprocess_s34 import QUARTERS
+
+    script = "src/data_comparison/s34_embeddings.py"
+    for q in QUARTERS:
+        for model in MODELS:
+            yield {
+                "name": f"{model}:{q}",
+                "actions": [[sys.executable, script, "--quarter", q, "--model", model]],
+                "file_dep": [
+                    script,
+                    "src/embeddings/make_rs_embeddings.py",
+                    IN_DIR / f"{q}.parquet",
+                ],
+                "targets": list(output_paths(q, model).values()),
+                "clean": True,
+            }
+
+
+def task_source_comparison():
+    """Extension: relative valuation with S12-only and S34-only embeddings."""
+    from benchmarks.relative_valuation.run_relative_valuation import input_paths
+    from data_comparison.source_comparison import (
+        OUT_DIR,
+        OUTPUT_FILES,
+        QUARTERS,
+        s34_input_paths,
+    )
+
+    script = "src/data_comparison/source_comparison.py"
+    code = [
+        script,
+        "src/data_comparison/s34_embeddings.py",
+        "src/benchmarks/relative_valuation/run_relative_valuation.py",
+        "src/benchmarks/relative_valuation/compare_embeddings.py",
+        "src/benchmarks/relative_valuation/relative_valuation.py",
+        "src/embeddings/make_rs_embeddings.py",
+    ]
+    inputs = []
+    for q in QUARTERS:
+        s12 = input_paths(q)
+        s34 = s34_input_paths(q)
+        inputs += [s12["firm_quarterly"], s12["holdings"]]
+        inputs += [*s12["embeddings"].values(), *s12["embedding_metadata"].values()]
+        inputs += [s34["firm_quarterly"], s34["holdings"]]
+        for files in s34["embeddings"].values():
+            inputs += [files["asset"], files["metadata"]]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": code + inputs,
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        "clean": True,
+        "verbosity": 2,
     }
 
 
