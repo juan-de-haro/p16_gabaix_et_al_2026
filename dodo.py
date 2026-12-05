@@ -1041,6 +1041,7 @@ def task_relative_valuation():
     from benchmarks.relative_valuation.run_relative_valuation import (
         check_text_quarter,
         text_input_paths,
+        text_names_path,
         text_stem,
     )
     from settings import PAPER_CROSS_SECTION_QUARTER
@@ -1065,8 +1066,11 @@ def task_relative_valuation():
             for files in text_input_paths(q, DATA_DIR).values()
             for path in files.values()
         ]
+        # The firm names the text embeddings must have embedded (load_text
+        # checks them), and text_embeddings.py, whose names_sha256 it uses.
+        + [text_names_path(q, DATA_DIR)]
         + code
-        + ["src/embeddings/pca.py"],
+        + ["src/embeddings/pca.py", "src/embeddings/text_embeddings.py"],
         "targets": [output_path(table, text_stem(q)) for table in TABLES]
         + [OUT_DIR / METADATA / f"{text_stem(q)}.json"],
         "clean": [],

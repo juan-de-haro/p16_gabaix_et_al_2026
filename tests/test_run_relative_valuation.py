@@ -165,3 +165,68 @@ def test_sample_quarters_are_whole_quarters(monkeypatch):
         lambda: (pd.Timestamp("2024-02-01"), pd.Timestamp("2025-06-30")),
     )
     assert rv.sample_quarters() == ["2024Q2", "2024Q3", "2024Q4", "2025Q1", "2025Q2"]
+
+
+# ---------------------------------------------------------------- text inputs
+
+
+def write_text(data_dir, quarter, permcos, m=8, seed=1):
+    """Synthetic firm names and text embeddings of one quarter, with the
+    metadata load_text checks."""
+    from embeddings.text_embeddings import names_sha256
+
+    rng = np.random.default_rng(seed)
+    date = pd.Period(quarter, freq="Q").end_time.normalize()
+    names = pd.DataFrame(
+        {"quarter": date, "permco": permcos, "name": [f"FIRM {p} INC" for p in permcos]}
+    )
+    names_path = rv.text_names_path(quarter, data_dir)
+    names_path.parent.mkdir(parents=True, exist_ok=True)
+    names.to_parquet(names_path)
+    paths = rv.text_input_paths(quarter, data_dir)
+    for model, files in paths.items():
+        emb = pd.DataFrame(
+            rng.normal(size=(len(permcos), m)), columns=[f"emb_{j}" for j in range(m)]
+        )
+        emb.insert(0, "permco", permcos)
+        emb.insert(0, "quarter", date)
+        for path in files.values():
+            path.parent.mkdir(parents=True, exist_ok=True)
+        emb.to_parquet(files["asset"])
+        files["metadata"].write_text(
+            json.dumps(
+                {
+                    "input": {"content_sha256": names_sha256(names)},
+                    "outputs": {"asset": {"sha256": sha(files["asset"])}},
+                }
+            )
+        )
+    return names_path, paths
+
+
+def test_text_embeddings_of_the_current_names_are_loaded(tmp_path):
+    permcos = np.arange(1, 21)
+    names_path, _ = write_text(tmp_path, "2022Q4", permcos)
+    vectors, hashes = rv.load_text("2022Q4", permcos, tmp_path)
+    assert set(vectors) == set(rv.TEXT_MODELS)
+    assert all(v.shape == (20, 8) for v in vectors.values())
+    assert hashes["firm_names"] == sha(names_path)
+
+
+def test_renamed_firm_with_the_same_permco_is_rejected(tmp_path):
+    permcos = np.arange(1, 21)
+    names_path, _ = write_text(tmp_path, "2022Q4", permcos)
+    names = pd.read_parquet(names_path)
+    names.loc[names.permco == 5, "name"] = "RENAMED CORP"
+    names.to_parquet(names_path)
+    with pytest.raises(ValueError, match="stale firm names"):
+        rv.load_text("2022Q4", permcos, tmp_path)
+
+
+def test_same_names_in_another_row_order_are_accepted(tmp_path):
+    # The check compares the (permco, name) pairs, not the bytes of the file.
+    permcos = np.arange(1, 21)
+    names_path, _ = write_text(tmp_path, "2022Q4", permcos)
+    names = pd.read_parquet(names_path)
+    names.iloc[::-1].to_parquet(names_path)
+    rv.load_text("2022Q4", permcos, tmp_path)

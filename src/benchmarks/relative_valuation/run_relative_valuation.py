@@ -61,6 +61,10 @@ first K principal components of each are scored too, as diagnostics
 (`cohere_pca`, `openai_pca`). The tables are those
 of a quarter, named text_YYYYQn, so the other quarters and the summary never
 see the text models: split/text_2022Q4.parquet, ..., metadata/text_2022Q4.json.
+The run rejects a text embedding whose metadata records other firm names
+(DATA_DIR/preprocessed/firm_names/YYYYQn.parquet) than the file on disk: a
+name can change while its permco stays the same, and the vector is that of
+the name.
 
 Usage, from the project root (or `uv run doit relative_valuation`):
 
@@ -92,6 +96,7 @@ from benchmarks.relative_valuation.compare_embeddings import compare
 from benchmarks.relative_valuation.relative_valuation import ALPHAS, CHARS, KEY
 from embeddings.make_rs_embeddings import file_sha256, git_state
 from embeddings.pca import principal_components
+from embeddings.text_embeddings import load_names, names_sha256
 from holdings_pipeline.pull_s12 import sample_dates
 from settings import PAPER_CROSS_SECTION_QUARTER, PAPER_SAMPLE_QUARTERS, config
 
@@ -211,6 +216,11 @@ def text_input_paths(quarter, data_dir=DATA_DIR):
         }
         for model in TEXT_MODELS
     }
+
+
+def text_names_path(quarter, data_dir=DATA_DIR):
+    """The firm names the text-based embeddings of a quarter embed."""
+    return Path(data_dir) / "preprocessed" / "firm_names" / f"{quarter}.parquet"
 
 
 def output_path(table, quarter, out_dir=OUT_DIR):
@@ -498,13 +508,24 @@ def load_text(quarter, permcos, data_dir=DATA_DIR):
     """Raw text-based vectors of each model (firms x M, in the order of
     permcos), and the hashes of their files.
 
-    Raises if an asset file changed since its metadata was written, or if a
-    model does not cover exactly the firms of the benchmark universe.
+    Raises if a model embedded other firm names than the preprocessed ones on
+    disk (a name can change while its permco stays the same), if an asset file
+    changed since its metadata was written, or if a model does not cover
+    exactly the firms of the benchmark universe.
     """
     permcos = np.asarray(permcos)
-    vectors, hashes = {}, {}
+    names_path = text_names_path(quarter, data_dir)
+    names_hash = names_sha256(load_names(quarter, names_path.parent))
+    vectors = {}
+    hashes = {"firm_names": file_sha256(names_path), "firm_names:content": names_hash}
     for model, paths in text_input_paths(quarter, data_dir).items():
         meta = json.loads(Path(paths["metadata"]).read_text())
+        if meta.get("input", {}).get("content_sha256") != names_hash:
+            raise ValueError(
+                f"{quarter} {model}: the text embeddings were made from other "
+                f"firm names than {names_path.name} on disk (stale firm names); "
+                "rerun `uv run doit text_embeddings`"
+            )
         asset_hash = file_sha256(paths["asset"])
         if meta["outputs"]["asset"]["sha256"] != asset_hash:
             raise ValueError(f"{quarter} {model}: asset output hash mismatch")
@@ -615,6 +636,11 @@ def run_text(
             "path": _shown(path, data_dir),
             "file_sha256": text_hashes[name],
         }
+    meta["input"]["firm_names"] = {
+        "path": _shown(text_names_path(quarter, data_dir), data_dir),
+        "file_sha256": text_hashes["firm_names"],
+        "content_sha256": text_hashes["firm_names:content"],
+    }
     meta["parameters"]["text_models"] = {
         name: {"source": model, "reduction": method}
         for name, (model, method) in TEXT_REDUCTIONS.items()
