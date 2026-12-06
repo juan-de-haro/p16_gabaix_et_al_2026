@@ -887,14 +887,21 @@ def clean(start=None, end=None, quarter=None, *, selected_cache=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--start-date")
-    parser.add_argument("--end-date")
-    parser.add_argument("--quarter")
+    parser.add_argument(
+        "--quarter", help="A quarter of the sample, such as 2022Q4 (default: the last)."
+    )
     parser.add_argument("--selected-cache", action="store_true")
     arguments = parser.parse_args()
-    clean(
-        arguments.start_date,
-        arguments.end_date,
-        arguments.quarter,
-        selected_cache=arguments.selected_cache,
-    )
+    # The sample is START_DATE to END_DATE in settings.py, never an argument.
+    start, end = sample_dates()
+    quarter = pd.Period(arguments.quarter or end, freq="Q")
+    if quarter.start_time < start or quarter.end_time.normalize() > end:
+        raise SystemExit(
+            f"{quarter} is not in the sample ({start:%Y-%m-%d} to {end:%Y-%m-%d}), "
+            "START_DATE to END_DATE in src/settings.py."
+        )
+    if arguments.selected_cache:
+        # s12_extract.py caches one calendar year at a time.
+        start = pd.Timestamp(quarter.year, 1, 1)
+        end = pd.Timestamp(quarter.year, 12, 31)
+    clean(start, end, str(quarter), selected_cache=arguments.selected_cache)
