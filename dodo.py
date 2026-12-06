@@ -34,9 +34,8 @@ DOIT_CONFIG = {
         "s12_preflight",
         "s12",
         "jkp",
-        "s34_pull",
-        "s34_clean",
-        "s34_history",
+        # The team uses only S12 holdings, so the S34 tasks (s34_pull,
+        # s34_clean, s34_history) are left out. Run them by name.
         "preprocess",
         "rs_embeddings",
         "placebo_embeddings",
@@ -1472,14 +1471,12 @@ def task_run_pytest():
     return {
         "actions": [run_pytest],
         "targets": [test_output],
-        # The validation tests read the JKP and S34 filter logs, so build them
-        # first; without them, those tests skip themselves.
+        # The validation tests read the JKP filter log, so build it first.
+        # The S34 validation tests skip themselves without the S34 filter log,
+        # which is built only when the S34 tasks are run by name.
         "file_dep": src_py_files
-        + [
-            DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet",
-            DATA_DIR / "clean" / "s34" / "filter_log_s34.parquet",
-        ],
-        "task_dep": ["jkp:clean", "s34_clean:log"],
+        + [DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet"],
+        "task_dep": ["jkp:clean"],
         "clean": True,
         "verbosity": 2,
     }
