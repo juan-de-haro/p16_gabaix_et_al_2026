@@ -5,7 +5,8 @@ needs the OpenAI embeddings (3,072 dimensions) at K = 4 and 10. Three ways to
 get them:
 
     API          ask text-embedding-3-large for K dimensions (the paper);
-                 saved by embeddings/check_openai_dimensions.py
+                 saved by embeddings/check_openai_dimensions.py, an opt-in
+                 task: without its files, the API is left out (api is None)
     Truncation   the first K of the saved 3,072 dimensions, rescaled to unit
                  length (run_relative_valuation.reduce_text, Figure 7)
     PCA          the first K principal components across the firms (the
@@ -30,25 +31,27 @@ def load_openai(quarter=PAPER_CROSS_SECTION_QUARTER):
 
     Returns firms, placebo (the benchmark's), names, saved (firms x 3,072,
     the vectors Figure 7 uses) and api ({K: firms x K}, the API's answers at
-    K = 4, 10 and 3,072, from one later session).
+    K = 4, 10 and 3,072, from one later session; None if the check of
+    check_openai_dimensions.py has not been run).
     """
     firms, vectors, _ = rv.load_inputs(quarter)
     permcos = np.sort(pd.to_numeric(firms["permco"]).unique())
     saved = rv.load_text(quarter, permcos)[0]["openai"]
-    api, api_permcos = check.load(quarter)
-    if not (api_permcos == permcos).all():
-        raise ValueError("The API check embedded other firms than the benchmark")
+    api = None
+    if check.available(quarter):
+        api, api_permcos = check.load(quarter)
+        if not np.array_equal(api_permcos, permcos):
+            raise ValueError("The API check embedded other firms than the benchmark")
     names = pd.read_parquet(rv.text_names_path(quarter)).set_index("permco")
     return firms, vectors["placebo"], names.loc[permcos, "name"], saved, api
 
 
 def reduce(saved, api, k):
-    """{method: firms x k} for the three ways of METHODS."""
-    return {
-        "API": api[k],
-        "Truncation": rv.reduce_text(saved, "truncate", k),
-        "PCA": rv.reduce_text(saved, "pca", k),
-    }
+    """{method: firms x k} for the ways of METHODS (without "API" if api is None)."""
+    reduced = {} if api is None else {"API": api[k]}
+    reduced["Truncation"] = rv.reduce_text(saved, "truncate", k)
+    reduced["PCA"] = rv.reduce_text(saved, "pca", k)
+    return reduced
 
 
 def one_minus_cosine(a, b):

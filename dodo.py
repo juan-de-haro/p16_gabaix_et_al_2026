@@ -846,10 +846,13 @@ def task_text_embeddings():
     A subtask fails with a clear message if that quarter is not in the sample
     period, or if its key (OPENAI_API_KEY, COHERE_API_KEY) is not in .env.
 
-    The subtask openai_dimension_check asks OpenAI for the same names at 4 and
-    10 dimensions (and at 3,072 again), for notebook 03, which checks that
-    Figure 7's truncation equals the API's `dimensions` option. Not an input
-    of any benchmark (src/embeddings/check_openai_dimensions.py).
+    The saved embeddings are never replaced on their own: if the firm names
+    change, a subtask stops with a message instead of downloading them again
+    (keep_saved in text_embeddings.py; --refresh on the script replaces them
+    on purpose).
+
+    The OpenAI dimension check of notebook 03 is a separate task, not run by
+    default: task_openai_dimension_check.
     """
     from doit.exceptions import TaskFailed
 
@@ -891,22 +894,42 @@ def task_text_embeddings():
             task["file_dep"] = []
         yield task
 
-    from embeddings.check_openai_dimensions import output_paths as check_paths
 
+def task_openai_dimension_check():
+    """Ask OpenAI for the firm names at 4 and 10 dimensions, 2022Q4. Opt-in.
+
+    Not in default_tasks: run it by name, `uv run doit openai_dimension_check`.
+    A one-off check for notebook 03, which shows that Figure 7's truncation of
+    the saved 3,072-dimensional vectors equals the API's `dimensions` option
+    (the paper's download). Not an input of any benchmark, and it never
+    touches the saved embeddings of task_text_embeddings: it writes
+    _data/embeddings/openai_dimension_check/YYYYQn/.
+
+    Needs OPENAI_API_KEY in .env. Three requests of every firm name (at 3,072,
+    4 and 10 dimensions): about 40,000 tokens, well under a cent, and about
+    four minutes at the Free tier limits. The API is called only if its files
+    are missing or the firm names changed (src/embeddings/check_openai_dimensions.py).
+
+    Notebook 03 reads its files if they exist; without them, it skips the
+    comparison with the API and says how to run this task.
+    """
+    from embeddings.check_openai_dimensions import output_paths
+    from settings import PAPER_CROSS_SECTION_QUARTER as quarter
+
+    names = Path(DATA_DIR) / "preprocessed" / "firm_names" / f"{quarter}.parquet"
     script = "src/embeddings/check_openai_dimensions.py"
-    tables, meta_path = check_paths(quarter)
-    task = {
-        "name": f"openai_dimension_check:{quarter}",
-        "doc": f"Download OpenAI embeddings at 4 and 10 dimensions for {quarter}",
+    tables, meta_path = output_paths(quarter)
+    return {
         "actions": [[sys.executable, script, "--quarter", quarter]],
-        "file_dep": [names, script, shared, "src/embeddings/make_openai_embeddings.py"],
+        "file_dep": [
+            names,
+            script,
+            "src/embeddings/text_embeddings.py",
+            "src/embeddings/make_openai_embeddings.py",
+        ],
         "targets": [*tables.values(), meta_path],
         "clean": [],
     }
-    if problem:
-        task["actions"] = [lambda problem=problem: TaskFailed(problem)]
-        task["file_dep"] = []
-    yield task
 
 
 def task_managed_portfolio():
@@ -1258,12 +1281,19 @@ def _text_notebook_deps(model):
     ]
 
 
-def _openai_check_deps():
+def _openai_check_state():
+    """The saved OpenAI dimension check, for notebook 03's `uptodate`.
+
+    Not a file_dep: its files are targets of task_openai_dimension_check, so
+    doit would run that task (and call the API) to build the notebook. With
+    config_changed, the notebook runs again when the check is run or deleted,
+    and never triggers it.
+    """
     from embeddings.check_openai_dimensions import output_paths
     from settings import PAPER_CROSS_SECTION_QUARTER as q
 
-    tables, meta_path = output_paths(q)
-    return [*tables.values(), meta_path, "src/embeddings/check_openai_dimensions.py"]
+    _, meta_path = output_paths(q)
+    return meta_path.read_text() if meta_path.exists() else "missing"
 
 
 # Notebooks: the source of each is a jupytext file in src/notebooks/
@@ -1283,12 +1313,18 @@ NOTEBOOK_DEPS = {
         "src/plots/text_reduction_figures.py",
     ],
     "03_openai_embedding_dimensions.ipynb.py": _text_notebook_deps("openai")
-    + _openai_check_deps()
     + [
+        "src/embeddings/check_openai_dimensions.py",
         "src/benchmarks/relative_valuation/openai_reductions.py",
         "src/benchmarks/relative_valuation/cohere_reductions.py",
         "src/plots/text_reduction_figures.py",
     ],
+}
+
+# Inputs that must not be file_deps (see _openai_check_state): the notebook
+# runs again when the value changes.
+NOTEBOOK_STATE = {
+    "03_openai_embedding_dimensions.ipynb.py": _openai_check_state,
 }
 
 notebook_tasks = {
@@ -1296,10 +1332,11 @@ notebook_tasks = {
         "path": path,
         "file_dep": NOTEBOOK_DEPS.get(path.name, []),
         "targets": [],
+        "state": NOTEBOOK_STATE.get(path.name),
     }
     for path in sorted(NOTEBOOKS_SRC_DIR.glob("*.ipynb.py"))
 }
-_unknown = set(NOTEBOOK_DEPS) - set(notebook_tasks)
+_unknown = (set(NOTEBOOK_DEPS) | set(NOTEBOOK_STATE)) - set(notebook_tasks)
 assert not _unknown, f"NOTEBOOK_DEPS: not in {NOTEBOOKS_SRC_DIR}: {_unknown}"
 
 
@@ -1308,10 +1345,13 @@ def task_run_notebooks():
     """Preps the notebooks for presentation format.
     Execute notebooks if the script version of it has been changed.
     """
+    from doit.tools import config_changed
+
     for notebook in notebook_tasks.keys():
         pyfile_path = Path(notebook_tasks[notebook]["path"])
         notebook_path = pyfile_path.with_suffix("")  # strips .py, leaves .ipynb
         notebook_name = notebook_path.stem  # e.g. "01_example_notebook_interactive"
+        state = notebook_tasks[notebook]["state"]
         yield {
             "name": notebook,
             "actions": [
@@ -1331,6 +1371,7 @@ def task_run_notebooks():
                 NOTEBOOKS_OUTPUT_DIR / f"{notebook_name}.html",
                 *notebook_tasks[notebook]["targets"],
             ],
+            "uptodate": [config_changed(state())] if state else [],
             "clean": True,
         }
 # fmt: on

@@ -22,12 +22,16 @@ DATA_DIR/embeddings/openai_dimension_check/YYYYQn/:
     k3072.parquet, k4.parquet, k10.parquet   quarter, permco, emb_*, as returned
     metadata.json                            names hash, usage, when
 
-These files are a check, not an input of any benchmark. The API is called only
-when they are missing or the firm names changed; --refresh calls it again.
-Needs OPENAI_API_KEY in .env.
+These files are a check, not an input of any benchmark, and the saved
+embeddings of make_openai_embeddings.py are never touched. The check is not
+part of the default build: run it by name. The API is called only when its
+files are missing or the firm names changed; --refresh calls it again.
+Needs OPENAI_API_KEY in .env. Notebook 03 reads these files if they exist,
+and skips the comparison with the API if not.
 
 Usage, from the project root:
 
+    uv run doit openai_dimension_check
     uv run python src/embeddings/check_openai_dimensions.py
 """
 
@@ -58,6 +62,12 @@ def output_paths(quarter, out_dir=OUT_DIR):
     return tables, folder / "metadata.json"
 
 
+def available(quarter, out_dir=OUT_DIR):
+    """True if the check of this quarter has been run (all its files exist)."""
+    tables, meta_path = output_paths(quarter, out_dir)
+    return meta_path.exists() and all(p.exists() for p in tables.values())
+
+
 def load(quarter, out_dir=OUT_DIR):
     """{K: firms x K array} and the permcos, in the order of the saved files."""
     tables, _ = output_paths(quarter, out_dir)
@@ -73,7 +83,7 @@ def load(quarter, out_dir=OUT_DIR):
 
 def is_up_to_date(quarter, names, out_dir=OUT_DIR):
     tables, meta_path = output_paths(quarter, out_dir)
-    if not meta_path.exists() or not all(p.exists() for p in tables.values()):
+    if not available(quarter, out_dir):
         return False
     meta = json.loads(meta_path.read_text())
     return meta["input"]["content_sha256"] == te.names_sha256(names) and all(

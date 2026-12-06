@@ -4,6 +4,9 @@ uv run pytest tests/test_check_openai_dimensions.py
 """
 
 import json
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -105,3 +108,53 @@ def test_load_rejects_files_with_other_firms(tmp_path):
         assert "k4.parquet" in str(error)
     else:
         raise AssertionError("load accepted files in another firm order")
+
+
+def test_available_only_when_every_file_exists(tmp_path):
+    out = tmp_path / "out"
+    assert not check.available(Q, out)
+    _run(tmp_path, _names(), MatryoshkaOpenAI())
+    assert check.available(Q, out)
+    tables, _ = check.output_paths(Q, out)
+    tables[10].unlink()
+    assert not check.available(Q, out)
+
+
+def test_reduce_leaves_out_the_api_without_the_check():
+    from benchmarks.relative_valuation import openai_reductions as oar
+
+    rng = np.random.default_rng(0)
+    saved = rng.normal(size=(30, oa.N_DIMENSIONS))
+    assert list(oar.reduce(saved, None, 4)) == ["Truncation", "PCA"]
+    api = {4: saved[:, :4]}
+    assert list(oar.reduce(saved, api, 4)) == ["API", "Truncation", "PCA"]
+
+
+def test_default_build_never_runs_the_check():
+    """Not a default task, and notebook 03 does not list its files as file_dep
+    (doit would run the check, and call the API, to build the notebook).
+
+    dodo.py is imported in a subprocess: it changes os.environ and reads paths
+    relative to the project root.
+    """
+    root = Path(__file__).resolve().parents[1]
+    code = """
+import dodo
+from embeddings.check_openai_dimensions import output_paths
+from settings import PAPER_CROSS_SECTION_QUARTER as q
+
+assert "openai_dimension_check" not in dodo.DOIT_CONFIG["default_tasks"]
+names = [t["name"] for t in dodo.task_text_embeddings()]
+assert not any("dimension_check" in n for n in names), names
+tables, meta_path = output_paths(q)
+outputs = {str(p) for p in [*tables.values(), meta_path]}
+for task in dodo.task_run_notebooks():
+    deps = {str(d) for d in task["file_dep"]}
+    assert not outputs & deps, task["name"]
+print("ok")
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", code], cwd=root, capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().endswith("ok")

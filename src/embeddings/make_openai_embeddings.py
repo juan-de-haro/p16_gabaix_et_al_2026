@@ -23,6 +23,10 @@ Reads DATA_DIR/preprocessed/firm_names/YYYYQn.parquet. Writes
 DATA_DIR/embeddings/openai/{asset,metadata}/YYYYQn.* (see text_embeddings.py).
 Needs OPENAI_API_KEY in .env.
 
+The saved embeddings are final: the script calls the API only when there are
+none. If they no longer match the firm names (or the parameters, or a file
+changed), it stops with a message and keeps them; --refresh replaces them.
+
 Usage, from the project root:
 
     uv run python src/embeddings/make_openai_embeddings.py  # 2022Q4, see settings.py
@@ -114,14 +118,18 @@ def run(
     out_dir=te.OUT_DIR,
     refresh=False,
 ):
-    """Embed the names of one quarter unless the saved output is up to date.
+    """Embed the names of one quarter if there are no saved embeddings.
 
-    Returns the asset table, or None if nothing had to be done.
+    Returns the asset table, or None if nothing had to be done. Raises
+    SetupError, without calling the API, if saved embeddings exist but are out
+    of date: they are replaced only with refresh=True.
     """
     names = te.load_names(quarter, names_dir)
     if not refresh and te.is_up_to_date(MODEL, quarter, names, PARAMETERS, out_dir):
         print(f"{MODEL} {quarter}: up to date, no API call (--refresh to redo)")
         return None
+    if not refresh:
+        te.keep_saved(MODEL, quarter, SCRIPT, out_dir)
     client = client or make_client()
     limiter = limiter or te.RateLimiter(RATE_LIMITS)
     start = time.perf_counter()

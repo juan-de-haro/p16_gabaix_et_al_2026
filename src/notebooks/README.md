@@ -98,7 +98,11 @@ Rules:
 - **Never call a paid or slow external API in a notebook.** Put the call in a
   script under `src/` with its own doit task, save its result in `_data/`, and
   have the notebook read it. `check_openai_dimensions.py` and notebook 03 are
-  the example.
+  the example. If the call is a one-off check, keep its task out of
+  `default_tasks` and do not list its files in `NOTEBOOK_DEPS`: doit would run
+  the task to build the notebook. Put a function in `NOTEBOOK_STATE` instead
+  (the notebook runs again when its value changes), and have the notebook
+  skip that part, saying how to run the task, when the files are missing.
 - **Make it reproducible:** fix every seed. Where the notebook recomputes a
   result of the pipeline, `assert` that it matches the saved one, so the
   notebook stops if the two ever diverge.

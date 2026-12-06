@@ -26,7 +26,7 @@ import warnings
 
 import pandas as pd
 import plotly.io as pio
-from IPython.display import display
+from IPython.display import Markdown, display
 
 from benchmarks.relative_valuation import openai_reductions as oar
 from benchmarks.relative_valuation import run_relative_valuation as rv
@@ -75,19 +75,39 @@ pd.Series(
 # (`reduce_text(..., "truncate", k)` in `run_relative_valuation.py`), with no
 # new request. To check that it is the same, we also asked the API for the
 # firm names at K = 4 and 10 (`check_openai_dimensions.py`). Each point below
-# is one coordinate of one firm:
+# is one coordinate of one firm.
+#
+# That request is a one-off check, not part of the default build (the
+# `openai_dimension_check` task). If its files are not in `_data/`, the cells
+# of this section say so and show nothing; the text describes what the check
+# found when we ran it.
 
 # %%
-truncated = {k: rv.reduce_text(saved, "truncate", k) for k in oar.K_VALUES}
-figures.api_vs_truncation({k: api[k] for k in oar.K_VALUES}, truncated, names)
+MISSING_CHECK = (
+    "**The API check has not been run here**, so this section is skipped. "
+    "To run it: `uv run doit openai_dimension_check` (needs `OPENAI_API_KEY` "
+    "in `.env`; about 40,000 tokens, well under a cent, and four minutes). It "
+    "does not touch the saved embeddings that Figure 7 uses."
+)
+SKIPPED = "*Skipped: the API check has not been run (see above).*"
+if api is None:
+    display(Markdown(MISSING_CHECK))
+else:
+    truncated = {k: rv.reduce_text(saved, "truncate", k) for k in oar.K_VALUES}
+    display(
+        figures.api_vs_truncation({k: api[k] for k in oar.K_VALUES}, truncated, names)
+    )
 
 # %% [markdown]
 # The points lie on the 45° line. Firm by firm (1 − cosine similarity: 0 for
 # identical vectors):
 
 # %%
-with pd.option_context("display.float_format", "{:.2g}".format):
-    display(oar.agreement(saved, api))
+if api is None:
+    display(Markdown(SKIPPED))
+else:
+    with pd.option_context("display.float_format", "{:.2g}".format):
+        display(oar.agreement(saved, api))
 
 # %% [markdown]
 # For about 95% of the firms, the two vectors are identical up to rounding.
@@ -98,9 +118,14 @@ with pd.option_context("display.float_format", "{:.2g}".format):
 
 # %%
 scores = oar.reduction_scores(saved, api, firms, placebo)
-scores.pivot(index="method", columns="K", values="rv").loc[["API", "Truncation"]].round(
-    4
-)
+if api is None:
+    display(Markdown(SKIPPED))
+else:
+    display(
+        scores.pivot(index="method", columns="K", values="rv")
+        .loc[["API", "Truncation"]]
+        .round(4)
+    )
 
 # %% [markdown]
 # So truncating the saved vectors **is** the paper's download. Figure 7 uses
@@ -118,7 +143,8 @@ scores.pivot(index="method", columns="K", values="rv").loc[["API", "Truncation"]
 figures.rv_by_reduction(
     scores,
     paper=OPENAI_PAPER,
-    paper_method="API",
+    # Without the API check, on the truncation, which equals it (section 1).
+    paper_method="API" if api is not None else "Truncation",
     title="OpenAI in the relative valuation benchmark, 2022Q4, by reduction",
 )
 
