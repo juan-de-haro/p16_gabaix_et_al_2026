@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(1, "./src/")
 
+import os
 import shutil
 from functools import partial
 from os import environ
@@ -33,9 +34,6 @@ DOIT_CONFIG = {
         "s12_preflight",
         "s12",
         "jkp",
-        "s34_pull",
-        "s34_clean",
-        "s34_history",
         "preprocess",
         "rs_embeddings",
         "placebo_embeddings",
@@ -46,6 +44,7 @@ DOIT_CONFIG = {
         "managed_portfolio",
         "figures",
         "text_embeddings",
+        "text_embeddings_k",
         "tables",
         # The provisional S12/S34 pilot (holdings_provisional,
         # firm_characteristics) is left out. Run it by name.
@@ -68,6 +67,11 @@ USER = config("USER")
 
 ## Helpers for handling Jupyter Notebook tasks
 environ["PYDEVD_DISABLE_FILE_VALIDATION"] = "1"
+# The notebooks run from src/notebooks/, and import the project's modules
+# (settings, embeddings, benchmarks, plots) from src/.
+environ["PYTHONPATH"] = os.pathsep.join(
+    p for p in (str(Path("./src").resolve()), environ.get("PYTHONPATH")) if p
+)
 
 
 # fmt: off
@@ -247,10 +251,6 @@ def task_s12_quarter():
                     sys.executable,
                     str(S12_SRC / "clean_s12.py"),
                     "--selected-cache",
-                    "--start-date",
-                    f"{year}-01-01",
-                    "--end-date",
-                    f"{year}-12-31",
                     "--quarter",
                     q,
                 ]
@@ -386,12 +386,7 @@ def task_jkp():
         "name": "pull",
         "doc": "Pull JKP characteristics from WRDS",
         "actions": [
-            [
-                sys.executable,
-                "src/holdings_pipeline/pull_jkp.py",
-                f"--JKP_START={start}",
-                f"--JKP_END={end}",
-            ]
+            [sys.executable, "src/holdings_pipeline/pull_jkp.py"],
         ],
         "file_dep": [
             "src/holdings_pipeline/pull_jkp.py",
@@ -657,22 +652,27 @@ def task_figures():
     Each subtask is named after its folder in _output/figures/ (such as
     figures:figure03_rs_variance_explained) and writes its files there.
     """
-    from embeddings import plot_figure3
+    from plots import plot_figure3
+
+    # Every figure draws with the colours and helpers of src/plots/style.py.
+    STYLE = "src/plots/style.py"
 
     # Figure 3: holdings variance explained by the RS embeddings. Averages the
-    # components tables of every quarter estimated by task_rs_embeddings.
-    script = "src/embeddings/plot_figure3.py"
+    # components tables estimated by task_rs_embeddings for the quarters of the
+    # paper's sample period (PAPER_SAMPLE_QUARTERS), as Figures 5, 6 and 9.
+    script = "src/plots/plot_figure3.py"
     components = [
         target
         for task in task_rs_embeddings()
         for target in task["targets"]
         if target.parent.name == "components"
+        and plot_figure3.in_paper_window(target.stem)
     ]
     yield {
         "name": plot_figure3.OUT_NAME,
         "doc": "Figure 3: holdings variance explained by the RS embeddings",
         "actions": [[sys.executable, script]],
-        "file_dep": components + [script],
+        "file_dep": components + [script, STYLE],
         "targets": [
             plot_figure3.FIGURE_DIR / f"{plot_figure3.OUT_NAME}.{ext}"
             for ext in ("png", "pdf", "csv")
@@ -683,10 +683,10 @@ def task_figures():
     # Figure 4: holdings, JKP characteristics and text embeddings explained by
     # one another. One cross section, PAPER_CROSS_SECTION_QUARTER, the only
     # quarter with text embeddings (task_text_embeddings).
-    from embeddings import plot_figure4
+    from plots import plot_figure4
     from settings import PAPER_CROSS_SECTION_QUARTER
 
-    script = "src/embeddings/plot_figure4.py"
+    script = "src/plots/plot_figure4.py"
     q = PAPER_CROSS_SECTION_QUARTER
     data = Path(DATA_DIR)
     models = (plot_figure4.HOLDINGS_MODEL, "placebo", "cohere", "openai")
@@ -702,6 +702,8 @@ def task_figures():
                 for model in models
             ),
             script,
+            "src/embeddings/pca.py",
+            STYLE,
         ],
         "targets": [
             plot_figure4.FIGURE_DIR / f"{plot_figure4.OUT_NAME}.{ext}"
@@ -712,21 +714,33 @@ def task_figures():
 
     # Figures 5 and 6: the relative valuation benchmark, from the summary table
     # of task_relative_valuation (the quarters of the paper's sample period
-    # that are in the sample).
-    from benchmarks import plot_figure5, plot_figure6
+    # that are in the sample), and its metadata, which lists the results left
+    # out (read by relative_valuation_bars.py, the bar logic of Figures 5-7).
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        summary_metadata_path as rv_summary_metadata_path,
+    )
     from benchmarks.relative_valuation.run_relative_valuation import (
         summary_path as rv_summary_path,
     )
+    from plots import plot_figure5, plot_figure6
+
+    RV_BARS = "src/plots/relative_valuation_bars.py"
 
     for module, doc in (
         (plot_figure5, "Figure 5: relative valuation benchmark, base and large"),
         (plot_figure6, "Figure 6: relative valuation, embeddings plus chars"),
     ):
-        script = f"src/benchmarks/{module.__name__.split('.')[-1]}.py"
-        file_dep = [rv_summary_path("results"), script]
+        script = f"src/plots/{module.__name__.split('.')[-1]}.py"
+        file_dep = [
+            rv_summary_path("results"),
+            rv_summary_metadata_path(),
+            script,
+            RV_BARS,
+            STYLE,
+        ]
         if module is not plot_figure5:
             # Figure 6 imports the style and loader of Figure 5.
-            file_dep.append("src/benchmarks/plot_figure5.py")
+            file_dep.append("src/plots/plot_figure5.py")
         yield {
             "name": module.OUT_NAME,
             "doc": doc,
@@ -739,22 +753,55 @@ def task_figures():
             "clean": True,
         }
 
+    # Figure 7: the text-based embeddings in the relative valuation benchmark,
+    # from the text-based run of task_relative_valuation (2022Q4 only), and
+    # its metadata, which lists the results left out.
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        metadata_path as rv_metadata_path,
+    )
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        output_path as rv_output_path,
+    )
+    from benchmarks.relative_valuation.run_relative_valuation import text_stem
+    from plots import plot_figure7
+
+    script = "src/plots/plot_figure7.py"
+    yield {
+        "name": plot_figure7.OUT_NAME,
+        "doc": "Figure 7: relative valuation, text-based embeddings (2022Q4)",
+        "actions": [[sys.executable, script]],
+        # Figure 7 imports the bars and labels of Figure 5.
+        "file_dep": [
+            rv_output_path("results", text_stem(q)),
+            rv_metadata_path(text_stem(q)),
+            script,
+            "src/plots/plot_figure5.py",
+            RV_BARS,
+            STYLE,
+        ],
+        "targets": [
+            plot_figure7.FIGURE_DIR / f"{plot_figure7.OUT_NAME}.{ext}"
+            for ext in ("png", "pdf", "csv")
+        ],
+        "clean": True,
+    }
+
     # Figures 9-11: the return comovement benchmark, from the summary table of
     # task_return_comovement (the return quarters of the paper's sample period
     # that are in the sample).
-    from benchmarks import plot_figure9, plot_figure10, plot_figure11
     from benchmarks.return_comovement import summary_path as rc_summary_path
+    from plots import plot_figure9, plot_figure10, plot_figure11
 
     for module, doc in (
         (plot_figure9, "Figure 9: return comovement benchmark, base and large"),
         (plot_figure10, "Figure 10: return comovement, embeddings plus chars"),
         (plot_figure11, "Figure 11: return comovement, high dimensions"),
     ):
-        script = f"src/benchmarks/{module.__name__.split('.')[-1]}.py"
-        file_dep = [rc_summary_path("results"), script]
+        script = f"src/plots/{module.__name__.split('.')[-1]}.py"
+        file_dep = [rc_summary_path("results"), script, STYLE]
         if module is not plot_figure9:
             # Figures 10 and 11 import the style and loader of Figure 9.
-            file_dep.append("src/benchmarks/plot_figure9.py")
+            file_dep.append("src/plots/plot_figure9.py")
         yield {
             "name": module.OUT_NAME,
             "doc": doc,
@@ -769,19 +816,19 @@ def task_figures():
 
     # Figures 12 and 13: the managed portfolio benchmark, from the results
     # table of task_managed_portfolio (PAPER_CROSS_SECTION_QUARTER only).
-    from benchmarks import plot_figure12, plot_figure13
     from benchmarks.managed_portfolio import output_path
+    from plots import plot_figure12, plot_figure13
 
     results = output_path("results", q)
     for module, doc in (
         (plot_figure12, "Figure 12: managed portfolio benchmark, base and large"),
         (plot_figure13, "Figure 13: managed portfolio benchmark, high dimensions"),
     ):
-        script = f"src/benchmarks/{module.__name__.split('.')[-1]}.py"
-        file_dep = [results, script]
+        script = f"src/plots/{module.__name__.split('.')[-1]}.py"
+        file_dep = [results, script, STYLE]
         if module is plot_figure13:
             # Figure 13 imports the style and loader of Figure 12.
-            file_dep.append("src/benchmarks/plot_figure12.py")
+            file_dep.append("src/plots/plot_figure12.py")
         yield {
             "name": module.OUT_NAME,
             "doc": doc,
@@ -807,6 +854,14 @@ def task_text_embeddings():
     current snapshots, and the paper uses them in 2022Q4 only (Section 5.2).
     A subtask fails with a clear message if that quarter is not in the sample
     period, or if its key (OPENAI_API_KEY, COHERE_API_KEY) is not in .env.
+
+    The saved embeddings are never replaced on their own: if the firm names
+    change, a subtask stops with a message instead of downloading them again
+    (keep_saved in text_embeddings.py; --refresh on the script replaces them
+    on purpose).
+
+    The OpenAI dimension check of notebook 03 is a separate task, not run by
+    default: task_openai_dimension_check.
     """
     from doit.exceptions import TaskFailed
 
@@ -847,6 +902,107 @@ def task_text_embeddings():
             task["actions"] = [lambda problem=problem: TaskFailed(problem)]
             task["file_dep"] = []
         yield task
+
+
+def task_text_embeddings_k():
+    """Reduce the text embeddings to K = 4 and 10 dimensions (Figure 7), 2022Q4.
+
+    One subtask per reduced model and K, text_embeddings_k:<source>:<method>_k<K>
+    (text_embeddings_k:cohere:umap_k4): OpenAI by its first K dimensions at
+    unit length, Cohere by UMAP, and each by its first K principal components
+    (diagnostics). No API call: reads the saved embeddings of
+    task_text_embeddings and _data/preprocessed/firm_names/YYYYQn.parquet, and
+    writes them next to the full-size vectors, in the folder of their source:
+    _data/embeddings/cohere/{umap,pca}_k{4,10}/ and
+    _data/embeddings/openai/{truncate,pca}_k{4,10}/, each with
+    {asset,metadata}/YYYYQn.* (src/embeddings/make_text_embeddings_k.py).
+    The relative valuation benchmark reads them (relative_valuation:text).
+
+    Only PAPER_CROSS_SECTION_QUARTER, the quarter of the text embeddings.
+    """
+    from embeddings.make_text_embeddings_k import (
+        DIMENSIONS,
+        REDUCTIONS,
+        model_name,
+        names_path,
+        output_paths,
+        source_paths,
+    )
+    from settings import PAPER_CROSS_SECTION_QUARTER as quarter
+
+    script = "src/embeddings/make_text_embeddings_k.py"
+    sources = source_paths(quarter, DATA_DIR)
+    code = [
+        script,
+        "src/embeddings/text_embeddings.py",
+        "src/embeddings/pca.py",
+        "src/embeddings/make_rs_embeddings.py",
+    ]
+    for k in DIMENSIONS:
+        for name, (source, _) in REDUCTIONS.items():
+            outputs = output_paths(name, k, quarter, DATA_DIR)
+            yield {
+                "name": model_name(name, k).replace("/", ":"),
+                "doc": f"Reduce the {source} embeddings to {model_name(name, k)}, "
+                f"{quarter}",
+                "actions": [
+                    [
+                        sys.executable,
+                        script,
+                        "--quarter",
+                        quarter,
+                        "--model",
+                        name,
+                        "--dimensions",
+                        str(k),
+                    ]
+                ],
+                "file_dep": [
+                    sources[source]["asset"],
+                    sources[source]["metadata"],
+                    names_path(quarter, DATA_DIR),
+                ]
+                + code,
+                "targets": list(outputs.values()),
+                "clean": True,
+            }
+
+
+def task_openai_dimension_check():
+    """Ask OpenAI for the firm names at 4 and 10 dimensions, 2022Q4. Opt-in.
+
+    Not in default_tasks: run it by name, `uv run doit openai_dimension_check`.
+    A one-off check for notebook 03, which shows that Figure 7's truncation of
+    the saved 3,072-dimensional vectors equals the API's `dimensions` option
+    (the paper's download). Not an input of any benchmark, and it never
+    touches the saved embeddings of task_text_embeddings: it writes
+    _data/embeddings/openai_dimension_check/YYYYQn/.
+
+    Needs OPENAI_API_KEY in .env. Three requests of every firm name (at 3,072,
+    4 and 10 dimensions): about 40,000 tokens, well under a cent, and about
+    four minutes at the Free tier limits. The API is called only if its files
+    are missing or the firm names changed (src/embeddings/check_openai_dimensions.py).
+
+    Notebook 03 reads its files if they exist; without them, it skips the
+    comparison with the API and says how to run this task.
+    """
+    from embeddings.check_openai_dimensions import output_paths
+    from settings import PAPER_CROSS_SECTION_QUARTER as quarter
+
+    names = Path(DATA_DIR) / "preprocessed" / "firm_names" / f"{quarter}.parquet"
+    script = "src/embeddings/check_openai_dimensions.py"
+    tables, meta_path = output_paths(quarter)
+    return {
+        "actions": [[sys.executable, script, "--quarter", quarter]],
+        "file_dep": [
+            names,
+            script,
+            "src/embeddings/text_embeddings.py",
+            "src/embeddings/make_openai_embeddings.py",
+        ],
+        "targets": [*tables.values(), meta_path],
+        "clean": [],
+    }
 
 
 def task_managed_portfolio():
@@ -1007,15 +1163,23 @@ def task_firm_characteristics():
 
 
 def task_relative_valuation():
-    """Run the relative valuation benchmark (Figures 5 and 6), one quarter each.
+    """Run the relative valuation benchmark (Figures 5-7), one quarter each.
 
     Subtask relative_valuation:<q> explains the valuation residual of quarter q
     (firm_quarterly) by the asset embeddings of q, for every quarter of the
-    sample; relative_valuation:summary pools them. Writes
+    sample; relative_valuation:summary pools them; relative_valuation:text
+    scores the text-based embeddings in PAPER_CROSS_SECTION_QUARTER (Figure 7). Writes
     _data/benchmarks/relative_valuation/<table>/<q>.* and summary/* (see
     src/benchmarks/relative_valuation/run_relative_valuation.py).
+
+    RS-L and Word2Vec are scored where their estimates are saved. They are not
+    file_dep, so this task never runs their estimation (it takes hours); a
+    quarter is run again when one of its estimates appears, changes or goes.
     """
+    import hashlib
+
     from doit.exceptions import TaskFailed
+    from doit.tools import config_changed
 
     from benchmarks.relative_valuation.run_relative_valuation import (
         METADATA,
@@ -1025,8 +1189,22 @@ def task_relative_valuation():
         input_paths,
         output_path,
         sample_quarters,
+        saved_per_k,
         summary_path,
     )
+
+    def saved_estimates(q):
+        # The per-K estimates of quarter q that are saved, by the hash of their
+        # metadata (which records the hash of the asset file): cheap to read
+        # each time dodo.py loads, and it changes with every new estimate.
+        return config_changed(
+            {
+                name: hashlib.sha256(files[METADATA].read_bytes()).hexdigest()
+                if files[METADATA].exists()
+                else None
+                for name, files in saved_per_k(q, DATA_DIR).items()
+            }
+        )
 
     folder = "src/benchmarks/relative_valuation"
     script = f"{folder}/run_relative_valuation.py"
@@ -1049,6 +1227,7 @@ def task_relative_valuation():
             + list(inputs["embeddings"].values())
             + list(inputs["embedding_metadata"].values())
             + code,
+            "uptodate": [saved_estimates(q)],
             "targets": [output_path(table, q) for table in TABLES]
             + [OUT_DIR / METADATA / f"{q}.json"],
             "clean": [],
@@ -1062,6 +1241,54 @@ def task_relative_valuation():
             "a whole quarter inside START_DATE to END_DATE in settings.py."
         )
         summary = [lambda problem=problem: TaskFailed(problem)]
+    # The text-based embeddings of Figure 7, in PAPER_CROSS_SECTION_QUARTER
+    # only (the quarter of task_text_embeddings), with the RS variants: the
+    # models reduced to K by task_text_embeddings_k.
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        check_text_quarter,
+        text_input_paths,
+        text_names_path,
+        text_source_paths,
+        text_stem,
+    )
+    from settings import PAPER_CROSS_SECTION_QUARTER
+
+    q = PAPER_CROSS_SECTION_QUARTER
+    try:
+        check_text_quarter(q, quarters)
+        text_action = [sys.executable, script, "--text"]
+    except ValueError as error:
+        # Fail when run, not when dodo.py loads, so other tasks still work.
+        text_action = lambda problem=str(error): TaskFailed(problem)  # noqa: E731
+    inputs = input_paths(q, DATA_DIR)
+    yield {
+        "name": "text",
+        "doc": f"Relative valuation benchmark, text-based embeddings, {q} (Figure 7)",
+        "actions": [text_action],
+        "file_dep": [inputs["firm_quarterly"], inputs["holdings"]]
+        + list(inputs["embeddings"].values())
+        + list(inputs["embedding_metadata"].values())
+        + [
+            path
+            for files in text_input_paths(q, DATA_DIR).values()
+            for path in files.values()
+        ]
+        # The firm names and the full-size text embeddings the reduced models
+        # must come from (load_text checks them), text_embeddings.py, whose
+        # names_sha256 it uses, and make_text_embeddings_k.py, whose paths
+        # and model names it imports.
+        + [text_names_path(q, DATA_DIR)]
+        + [files["asset"] for files in text_source_paths(q, DATA_DIR).values()]
+        + code
+        + [
+            "src/embeddings/text_embeddings.py",
+            "src/embeddings/make_text_embeddings_k.py",
+        ],
+        "uptodate": [saved_estimates(q)],
+        "targets": [output_path(table, text_stem(q)) for table in TABLES]
+        + [OUT_DIR / METADATA / f"{text_stem(q)}.json"],
+        "clean": [],
+    }
     yield {
         "name": "summary",
         "doc": "Relative valuation benchmark, pooled over the quarters (Figure 5)",
@@ -1095,13 +1322,13 @@ def task_summary_stats():
 
 def task_example_plot():
     """Example plots"""
-    file_dep = [Path("./src") / file for file in ["example_plot.py"]]
+    file_dep = [Path("./src/plots") / file for file in ["example_plot.py"]]
     file_output = ["example_plot.png"]
     targets = [OUTPUT_DIR / file for file in file_output]
 
     return {
         "actions": [
-            "python ./src/example_plot.py",
+            "python ./src/plots/example_plot.py",
         ],
         "targets": targets,
         "file_dep": file_dep,
@@ -1109,13 +1336,95 @@ def task_example_plot():
     }
 
 
-notebook_tasks = {
-    "01_example_notebook_interactive.ipynb.py": {
-        "path": "./src/01_example_notebook_interactive.ipynb.py",
-        "file_dep": [],
-        "targets": [],
-    },
+def _text_notebook_deps(model):
+    """Inputs of the notebooks on the Figure 7 text reductions (02, 03)."""
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        OUT_DIR as RV_DIR,
+    )
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        text_names_path,
+        text_source_paths,
+        text_stem,
+    )
+    from settings import PAPER_CROSS_SECTION_QUARTER as q
+
+    stem = text_stem(q)
+    return [
+        # The text run's results and split change with any of its inputs.
+        RV_DIR / "results" / f"{stem}.parquet",
+        RV_DIR / "split" / f"{stem}.parquet",
+        text_names_path(q),
+        # The full-size vectors and their metadata, which load_sources of
+        # make_text_embeddings_k.py checks against the firm names with
+        # text_embeddings.py.
+        text_source_paths(q)[model]["asset"],
+        text_source_paths(q)[model]["metadata"],
+        "src/benchmarks/relative_valuation/run_relative_valuation.py",
+        "src/benchmarks/relative_valuation/relative_valuation.py",
+        "src/embeddings/make_text_embeddings_k.py",
+        "src/embeddings/text_embeddings.py",
+        "src/embeddings/pca.py",
+        "src/plots/plot_figure7.py",
+    ]
+
+
+def _openai_check_state():
+    """The saved OpenAI dimension check, for notebook 03's `uptodate`.
+
+    Not a file_dep: its files are targets of task_openai_dimension_check, so
+    doit would run that task (and call the API) to build the notebook. With
+    config_changed, the notebook runs again when the check is run or deleted,
+    and never triggers it.
+    """
+    from embeddings.check_openai_dimensions import output_paths
+    from settings import PAPER_CROSS_SECTION_QUARTER as q
+
+    _, meta_path = output_paths(q)
+    return meta_path.read_text() if meta_path.exists() else "missing"
+
+
+# Notebooks: the source of each is a jupytext file in src/notebooks/
+# (NN_name.ipynb.py), and run_notebooks writes the executed notebook and its
+# HTML to _output/notebooks/ (NN_name.ipynb, NN_name.html). Every source in
+# the folder is built. Declare the .ipynb in chartbook.toml as
+# [notebooks.NN_name], path = "_output/notebooks/NN_name.ipynb".
+NOTEBOOKS_SRC_DIR = Path("./src/notebooks")
+NOTEBOOKS_OUTPUT_DIR = OUTPUT_DIR / "notebooks"
+
+# The inputs each notebook reads, by source file name, so it runs again when
+# they change. A notebook not listed here depends on its source only.
+NOTEBOOK_DEPS = {
+    "02_umap_cohere_embeddings.ipynb.py": _text_notebook_deps("cohere")
+    + [
+        "src/benchmarks/relative_valuation/cohere_reductions.py",
+        "src/plots/text_reduction_figures.py",
+    ],
+    "03_openai_embedding_dimensions.ipynb.py": _text_notebook_deps("openai")
+    + [
+        "src/embeddings/check_openai_dimensions.py",
+        "src/benchmarks/relative_valuation/openai_reductions.py",
+        "src/benchmarks/relative_valuation/cohere_reductions.py",
+        "src/plots/text_reduction_figures.py",
+    ],
 }
+
+# Inputs that must not be file_deps (see _openai_check_state): the notebook
+# runs again when the value changes.
+NOTEBOOK_STATE = {
+    "03_openai_embedding_dimensions.ipynb.py": _openai_check_state,
+}
+
+notebook_tasks = {
+    path.name: {
+        "path": path,
+        "file_dep": NOTEBOOK_DEPS.get(path.name, []),
+        "targets": [],
+        "state": NOTEBOOK_STATE.get(path.name),
+    }
+    for path in sorted(NOTEBOOKS_SRC_DIR.glob("*.ipynb.py"))
+}
+_unknown = (set(NOTEBOOK_DEPS) | set(NOTEBOOK_STATE)) - set(notebook_tasks)
+assert not _unknown, f"NOTEBOOK_DEPS: not in {NOTEBOOKS_SRC_DIR}: {_unknown}"
 
 
 # fmt: off
@@ -1123,18 +1432,21 @@ def task_run_notebooks():
     """Preps the notebooks for presentation format.
     Execute notebooks if the script version of it has been changed.
     """
+    from doit.tools import config_changed
+
     for notebook in notebook_tasks.keys():
         pyfile_path = Path(notebook_tasks[notebook]["path"])
         notebook_path = pyfile_path.with_suffix("")  # strips .py, leaves .ipynb
         notebook_name = notebook_path.stem  # e.g. "01_example_notebook_interactive"
+        state = notebook_tasks[notebook]["state"]
         yield {
             "name": notebook,
             "actions": [
                 log_timestamp("Start", notebook),
                 f"jupytext --to notebook --output {notebook_path} {pyfile_path}",
                 jupyter_execute_notebook(notebook_path),
-                jupyter_to_html(notebook_path),
-                mv(notebook_path, OUTPUT_DIR),
+                jupyter_to_html(notebook_path, NOTEBOOKS_OUTPUT_DIR),
+                mv(notebook_path, NOTEBOOKS_OUTPUT_DIR),
                 log_timestamp("End", notebook),
             ],
             "file_dep": [
@@ -1142,9 +1454,11 @@ def task_run_notebooks():
                 *notebook_tasks[notebook]["file_dep"],
             ],
             "targets": [
-                OUTPUT_DIR / f"{notebook_name}.html",
+                NOTEBOOKS_OUTPUT_DIR / f"{notebook_name}.ipynb",
+                NOTEBOOKS_OUTPUT_DIR / f"{notebook_name}.html",
                 *notebook_tasks[notebook]["targets"],
             ],
+            "uptodate": [config_changed(state())] if state else [],
             "clean": True,
         }
 # fmt: on
@@ -1245,14 +1559,9 @@ def task_run_pytest():
     return {
         "actions": [run_pytest],
         "targets": [test_output],
-        # The validation tests read the JKP and S34 filter logs, so build them
-        # first; without them, those tests skip themselves.
         "file_dep": src_py_files
-        + [
-            DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet",
-            DATA_DIR / "clean" / "s34" / "filter_log_s34.parquet",
-        ],
-        "task_dep": ["jkp:clean", "s34_clean:log"],
+        + [DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet"],
+        "task_dep": ["jkp:clean"],
         "clean": True,
         "verbosity": 2,
     }

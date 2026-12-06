@@ -27,7 +27,9 @@ again); the metadata records the range of their L2 norms.
 
 The APIs are called only when the saved output is missing or out of date (other
 names, another provider model or a changed file). Pass --refresh to call them
-again anyway.
+again anyway. Saved embeddings are never replaced on their own: if they are
+out of date, the script stops and keeps them (keep_saved), and only --refresh
+replaces them.
 """
 
 import hashlib
@@ -171,6 +173,29 @@ def output_paths(model, quarter, out_dir=OUT_DIR):
     model_dir = Path(out_dir) / model
     tables = {name: model_dir / name / f"{quarter}.parquet" for name in TABLES}
     return tables, model_dir / METADATA / f"{quarter}.json"
+
+
+def has_saved(model, quarter, out_dir=OUT_DIR):
+    """True if any file of a saved run of this model and quarter exists."""
+    tables, meta_path = output_paths(model, quarter, out_dir)
+    return meta_path.exists() or any(p.exists() for p in tables.values())
+
+
+def keep_saved(model, quarter, script, out_dir=OUT_DIR):
+    """Stop, without calling the API, if a saved run exists but is out of date.
+
+    The saved embeddings are final: only --refresh replaces them. Call it after
+    is_up_to_date returned False.
+    """
+    if not has_saved(model, quarter, out_dir):
+        return
+    _, meta_path = output_paths(model, quarter, out_dir)
+    raise SetupError(
+        f"the saved embeddings of {quarter} do not match the current firm "
+        f"names, parameters or files (see {meta_path}). They are kept and "
+        "not downloaded again. To replace them, run "
+        f"`uv run python {script} --quarter {quarter} --refresh`."
+    )
 
 
 def is_up_to_date(model, quarter, names, parameters, out_dir=OUT_DIR):

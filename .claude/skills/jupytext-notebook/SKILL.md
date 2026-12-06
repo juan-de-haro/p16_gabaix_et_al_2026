@@ -7,6 +7,10 @@ description: Write Python files in jupytext percent format for Jupyter notebook 
 
 Notebooks are authored as `*.ipynb.py` files using [jupytext's percent format](https://jupytext.readthedocs.io/), then converted to `.ipynb` and executed by the build system. This keeps notebooks version-control friendly and diff-able.
 
+## In this project
+
+Read `src/notebooks/README.md` first: it is the project's rule book for notebooks (sources in `src/notebooks/`, outputs in `_output/notebooks/`, `NOTEBOOK_DEPS` in `dodo.py`, the `chartbook.toml` entry, and how to write the script). Where it differs from this skill, it wins. The generic `dodo.py` snippets below predate that layout; `dodo.py` itself is the reference.
+
 ## YAML Header
 
 Every notebook file starts with this header:
