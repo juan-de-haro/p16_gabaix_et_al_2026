@@ -1,0 +1,538 @@
+{
+  "benchmark": "return_comovement",
+  "created_at": "2026-12-06T21:54:55+00:00",
+  "quarters": [
+    "2005Q2",
+    "2005Q3",
+    "2005Q4",
+    "2006Q1",
+    "2006Q2",
+    "2006Q3",
+    "2006Q4",
+    "2007Q1",
+    "2007Q2",
+    "2007Q3",
+    "2007Q4",
+    "2008Q1",
+    "2008Q2",
+    "2008Q3",
+    "2008Q4",
+    "2009Q1",
+    "2009Q2",
+    "2009Q3",
+    "2009Q4",
+    "2010Q1",
+    "2010Q2",
+    "2010Q3",
+    "2010Q4",
+    "2011Q1",
+    "2011Q2",
+    "2011Q3",
+    "2011Q4",
+    "2012Q1",
+    "2012Q2",
+    "2012Q3",
+    "2012Q4",
+    "2013Q1",
+    "2013Q2",
+    "2013Q3",
+    "2013Q4",
+    "2014Q1",
+    "2014Q2",
+    "2014Q3",
+    "2014Q4",
+    "2015Q1",
+    "2015Q2",
+    "2015Q3",
+    "2015Q4",
+    "2016Q1",
+    "2016Q2",
+    "2016Q3",
+    "2016Q4",
+    "2017Q1",
+    "2017Q2",
+    "2017Q3",
+    "2017Q4",
+    "2018Q1",
+    "2018Q2",
+    "2018Q3",
+    "2018Q4",
+    "2019Q1",
+    "2019Q2",
+    "2019Q3",
+    "2019Q4",
+    "2020Q1",
+    "2020Q2",
+    "2020Q3",
+    "2020Q4",
+    "2021Q1",
+    "2021Q2",
+    "2021Q3",
+    "2021Q4",
+    "2022Q1",
+    "2022Q2",
+    "2022Q3",
+    "2022Q4"
+  ],
+  "windows": {
+    "paper": [
+      "2005Q2",
+      "2005Q3",
+      "2005Q4",
+      "2006Q1",
+      "2006Q2",
+      "2006Q3",
+      "2006Q4",
+      "2007Q1",
+      "2007Q2",
+      "2007Q3",
+      "2007Q4",
+      "2008Q1",
+      "2008Q2",
+      "2008Q3",
+      "2008Q4",
+      "2009Q1",
+      "2009Q2",
+      "2009Q3",
+      "2009Q4",
+      "2010Q1",
+      "2010Q2",
+      "2010Q3",
+      "2010Q4",
+      "2011Q1",
+      "2011Q2",
+      "2011Q3",
+      "2011Q4",
+      "2012Q1",
+      "2012Q2",
+      "2012Q3",
+      "2012Q4",
+      "2013Q1",
+      "2013Q2",
+      "2013Q3",
+      "2013Q4",
+      "2014Q1",
+      "2014Q2",
+      "2014Q3",
+      "2014Q4",
+      "2015Q1",
+      "2015Q2",
+      "2015Q3",
+      "2015Q4",
+      "2016Q1",
+      "2016Q2",
+      "2016Q3",
+      "2016Q4",
+      "2017Q1",
+      "2017Q2",
+      "2017Q3",
+      "2017Q4",
+      "2018Q1",
+      "2018Q2",
+      "2018Q3",
+      "2018Q4",
+      "2019Q1",
+      "2019Q2",
+      "2019Q3",
+      "2019Q4",
+      "2020Q1",
+      "2020Q2",
+      "2020Q3",
+      "2020Q4",
+      "2021Q1",
+      "2021Q2",
+      "2021Q3",
+      "2021Q4",
+      "2022Q1",
+      "2022Q2",
+      "2022Q3",
+      "2022Q4"
+    ],
+    "sample": [
+      "2005Q2",
+      "2005Q3",
+      "2005Q4",
+      "2006Q1",
+      "2006Q2",
+      "2006Q3",
+      "2006Q4",
+      "2007Q1",
+      "2007Q2",
+      "2007Q3",
+      "2007Q4",
+      "2008Q1",
+      "2008Q2",
+      "2008Q3",
+      "2008Q4",
+      "2009Q1",
+      "2009Q2",
+      "2009Q3",
+      "2009Q4",
+      "2010Q1",
+      "2010Q2",
+      "2010Q3",
+      "2010Q4",
+      "2011Q1",
+      "2011Q2",
+      "2011Q3",
+      "2011Q4",
+      "2012Q1",
+      "2012Q2",
+      "2012Q3",
+      "2012Q4",
+      "2013Q1",
+      "2013Q2",
+      "2013Q3",
+      "2013Q4",
+      "2014Q1",
+      "2014Q2",
+      "2014Q3",
+      "2014Q4",
+      "2015Q1",
+      "2015Q2",
+      "2015Q3",
+      "2015Q4",
+      "2016Q1",
+      "2016Q2",
+      "2016Q3",
+      "2016Q4",
+      "2017Q1",
+      "2017Q2",
+      "2017Q3",
+      "2017Q4",
+      "2018Q1",
+      "2018Q2",
+      "2018Q3",
+      "2018Q4",
+      "2019Q1",
+      "2019Q2",
+      "2019Q3",
+      "2019Q4",
+      "2020Q1",
+      "2020Q2",
+      "2020Q3",
+      "2020Q4",
+      "2021Q1",
+      "2021Q2",
+      "2021Q3",
+      "2021Q4",
+      "2022Q1",
+      "2022Q2",
+      "2022Q3",
+      "2022Q4"
+    ]
+  },
+  "paper_sample_quarters": [
+    "2005Q1",
+    "2022Q4"
+  ],
+  "notes": {},
+  "inputs": {
+    "2005Q2": {
+      "monthly": "6425bf95223e717f70cdb90352b3d284a81e5669f652671ebfd975e460a67041",
+      "bootstrap": "342026c63b1dc3b45ee2b9428fe639b55bbe1a9942cd833216aa6b01c47a14b3"
+    },
+    "2005Q3": {
+      "monthly": "bfd8ed7949d53947d327f94b72bfdc99ba4a9681dc29727950af670557606c79",
+      "bootstrap": "09ce5a95c2a7b9e6d07aac38bb384c747f2484578c815a1c177d71242ad521fe"
+    },
+    "2005Q4": {
+      "monthly": "5e580cfa3150ff1925aeb95ff217ad6a747fb9922662d87c1d00479932bebcd0",
+      "bootstrap": "b8cfcd19df98774b9c8fd452cfc1dddcebe98d55fd05eadff97d6c8febbfe041"
+    },
+    "2006Q1": {
+      "monthly": "c3048dcc35351f820e0ade240b9fd610998410b06911f2a6a45aa667f2a781d1",
+      "bootstrap": "d867b29f9f87536b03ff3d3cf8de9219e9743762d3d17fa07993fc2d6ac3c8a3"
+    },
+    "2006Q2": {
+      "monthly": "a516f6e1d1a7d3cfb1c6467656a7d25dbc64e701ce34ad8b06449097953a0d75",
+      "bootstrap": "788bcb8c7f7a1babc8942d2f7c205044ddd8018d589492925e5676913bfbdba1"
+    },
+    "2006Q3": {
+      "monthly": "58469f5ff767d6410670552837fd07d5b0ef2fa4355a36ac18365fd077e0b008",
+      "bootstrap": "a588776e4135501d53c56284e3eeeb65f709ad3372bf4312b5413a52e9fd67e7"
+    },
+    "2006Q4": {
+      "monthly": "27ac1e6cecc9e659a303b56685dc78a58447c01b3d48a695729ea9ce65fff5f0",
+      "bootstrap": "464fb69e02193b5ab523c12665efec54278f6fd8ab2a55babe8ed7e2f20e714b"
+    },
+    "2007Q1": {
+      "monthly": "61d77434f231064e43cf5dfe82835705d58459b4f2ec7d2d8faba3422381e5c7",
+      "bootstrap": "cad4721052e858791840c55c02c8462464b674a44dd0a3625c6597560154167f"
+    },
+    "2007Q2": {
+      "monthly": "12fb84f56984fa47afccd3b62a37af612c3493e97a20fd0cb6c7d36b5f7ae4f1",
+      "bootstrap": "8800a594e40ad2d753ecb047a159fd41bce5451f1206dfa618d82a2333902b27"
+    },
+    "2007Q3": {
+      "monthly": "272f792ec0d8f940216da3d10f70b275f1f20b8ccbb0c97b642480e1f2ff57d0",
+      "bootstrap": "cddffadfba3adede731c2507c697d2f491669d35e442cc94c0e6b344282c80fa"
+    },
+    "2007Q4": {
+      "monthly": "5bdfbc8bcd85e69707b2e855cc06eb1405e4c352160e73c6a9618ce6a90359e1",
+      "bootstrap": "73cf52aded661f78aaa0a66d4782439cec64597475993261f74319f240fe3974"
+    },
+    "2008Q1": {
+      "monthly": "98aae5fe64b2aab318e4c2a69f24d068c14227b3aaf70b0c4f4f7c05706bd038",
+      "bootstrap": "ba674a7048fdf257b63a68eaed0544ed8f08f75522bcf2c03fce5a895dba8f0c"
+    },
+    "2008Q2": {
+      "monthly": "9ab4d09358b0f1d188b795a8d8e10d49257d16d3f5cd9f5a0f64761f5411ebf2",
+      "bootstrap": "d86f5d69db516d29ef69f05c8d4c8b96227a342a0153a0c9f7ee189f0f1b6fef"
+    },
+    "2008Q3": {
+      "monthly": "0dc56c369f0f32c758ed3a13b46e282ad115d75f070a21d907a40836c52c2cfe",
+      "bootstrap": "4ba7777f8651ac647ee688e3e71304966d0d8482b8ad71e35464419c9fbd156c"
+    },
+    "2008Q4": {
+      "monthly": "90c8e7a7cd581b1d2e2740491989c1f7cce5750cfa5c85287a1e4cb780fbb29e",
+      "bootstrap": "4996741d9ff63f3239cb115ced034419416e0572f20263486bba6c7b35d47e68"
+    },
+    "2009Q1": {
+      "monthly": "395082928e6a10d2f04732ec9d75c2987ad8515ca7e1308f13819ebb38623cfd",
+      "bootstrap": "67090e7b1e49e7853d65c8525620983473f5719472fbbb97b15ce64508df3a00"
+    },
+    "2009Q2": {
+      "monthly": "3cfbc106aaef4173e92f8b20809fc9de33f73dee24345242e3a3439716e49c2a",
+      "bootstrap": "6b1dd5a2b27473a74cd5499568afc580bc14196ec1d9be5c06b1fc3bd0985b5b"
+    },
+    "2009Q3": {
+      "monthly": "d0002d69811208cc75d6d6ab33c1b22b633595343f26f6e46e8f2406ecbc3f5c",
+      "bootstrap": "06bd34c16a3eb1c348e6064f357cb8d0f1a63779969a01a1d7dd2a836b4d6ca8"
+    },
+    "2009Q4": {
+      "monthly": "9c087b9a06e1c6b23b66881adb7790083dd45b1f050cb7028b8e3faaa77c4e04",
+      "bootstrap": "0ceacc62b75d86873fb3a4c4887609ffa90df044caa9d13dea0eb016b407929e"
+    },
+    "2010Q1": {
+      "monthly": "e2a2cec9240c341d463a75b91db0983a5fde2fbb69ba1424f6d22f929642f5a3",
+      "bootstrap": "a38fbc980e6a8a26c6d76b1e6d63907b9e30085dd57b22a0bc35b71cf8e5e467"
+    },
+    "2010Q2": {
+      "monthly": "68ddd53e1beaeaf22333b50d8b2d7dd557323d8996974917516fcac3439c27cc",
+      "bootstrap": "124fd24e6f6ff0ab6da475c72cca29eafa14239b6bc94769259f7ee5f48f1b80"
+    },
+    "2010Q3": {
+      "monthly": "9412fc87f94c452844d68db063d0f05bd81954fd4f09e3e1392e752df1f552f3",
+      "bootstrap": "8923b3ec2d0fd93402f3d1f6ba8d47d9e5b4d278f169a57667371103053bd8c3"
+    },
+    "2010Q4": {
+      "monthly": "68a5ac9126cbf9ac56c95490d4c69a2640fd941a519043ba28ad3e2643abfffe",
+      "bootstrap": "92af38065126548f64b3e6beb35b15db757f75e188056f38f75dd44171bbc091"
+    },
+    "2011Q1": {
+      "monthly": "b278c9cd6e92ae869f29a3bd74b1d0644e9965ae552d5a0fd9ed1df6f43a1e1d",
+      "bootstrap": "0fa201f261aa1e8d881751d0a343920f7688129d27c4055602970dd9a9763939"
+    },
+    "2011Q2": {
+      "monthly": "c9bb45e6dd51ddc880aed845533a5159da35b234933c2e6ed85eebc273f0a3ed",
+      "bootstrap": "adb2f81a8e6290a9eebb7b05df6b1121e7ae4e07db4c9d5518e800a772322c67"
+    },
+    "2011Q3": {
+      "monthly": "848c2f4970522841c90c3e790ddfff1024d15234a5b6b32f1cb2b256381258f8",
+      "bootstrap": "e8662e6db8d2feb122ad6b5d40de969663271f27d8a232e8d1e476c6713418c2"
+    },
+    "2011Q4": {
+      "monthly": "c86c11a6522671958258d3a1d9773a8dc53b836a63cb03f308e2cf806e8449cd",
+      "bootstrap": "f669b20e04c5391d6a9dab8af6fe4ed688dfb8522c823727ef5050a8341ed361"
+    },
+    "2012Q1": {
+      "monthly": "d04ffa968d9990fbb6b7c9f6523fa8bf8d00098ef72423f227d2f50781bd3c0c",
+      "bootstrap": "83c91aeb2078d760235ef09d80fb5f3fb03aa35bd80c1ed6c88265dc72416175"
+    },
+    "2012Q2": {
+      "monthly": "491a2aaec5c13a276df675571247a3f35e17065987b61a693ba2d2ebea90fb5f",
+      "bootstrap": "a4a224430fd33cb8da332e0f472849b92f082dec2fa5ae3f2b88e43a494a8268"
+    },
+    "2012Q3": {
+      "monthly": "784a9d01fe29cdc931b88e267ac59d511060c93918b8cc0f10453f38a13aef4b",
+      "bootstrap": "5469b720a279babe8529f10d7350f0931818cb9a1ece9867a0613abaf121e6da"
+    },
+    "2012Q4": {
+      "monthly": "213d3386a8111cc978981e6199248504c29498ad10d5daa76febce1749295779",
+      "bootstrap": "731b568fd859a95ce14477489117fe6e0bd3f0a8876b9682e7103d7f71dd4076"
+    },
+    "2013Q1": {
+      "monthly": "df95674cbc5503d4daf93a17aac28668afa015b2987f978c6a632730f869e545",
+      "bootstrap": "5aec71532d1e6a56f38d12ff2c769a1c712b7f224b484b5a07dbdd0dd67c8dbf"
+    },
+    "2013Q2": {
+      "monthly": "af3851489b01ec69b531ffbd22590b0c2cd55fd08866f7d154a6a567d906dda7",
+      "bootstrap": "24ad4a81e07d78518d07f5cd1cb1f0dbe040f78c31e6f60887938544c4cd5b52"
+    },
+    "2013Q3": {
+      "monthly": "bac17b614fb917aaca60cf0e7463a822125d7a4f9f91a9b4bdaddc932c9f851d",
+      "bootstrap": "ae1f91b463c5b7e6bce9c86c3e8dca1b141db11dd2ac1253e93936ecd150d94d"
+    },
+    "2013Q4": {
+      "monthly": "292034a8fc2d84f1d8c810478848d7a00e6521375864e4af3cd2801b23772b41",
+      "bootstrap": "21236e6ad3902a292a4e5b64bd66ac96aae117c625c2cb71920d85c65e861c66"
+    },
+    "2014Q1": {
+      "monthly": "d55d17662bb51ac880c89c667fc7d17853957b8f773ab6b2a08bff2f3682406f",
+      "bootstrap": "b3d7b59e79f3cafa30373a43647d56c14885c7ed55be421853fc98a309e199cd"
+    },
+    "2014Q2": {
+      "monthly": "b0570807ffe20092b85e57d61f56aa4d9ca59932b13e32e3ea87fb32aae6bbd0",
+      "bootstrap": "831f8c060ee9fb3cebef80aeca7a5a5fe31283f0c9b15063b643fd8ef03f8b51"
+    },
+    "2014Q3": {
+      "monthly": "0e972e8ee10811059f64503abbf4f5afb4e1ffab58ea987e70b7c59e7441a604",
+      "bootstrap": "faa19c8a376cc52a9e8d4226078de9c29a7a7a980c1c03abe9291ab60c923080"
+    },
+    "2014Q4": {
+      "monthly": "6cf8f7bce87027c43f927d16c62510a22ce7438664d0b35893266a8302c65539",
+      "bootstrap": "5c2f846d9863249264ef40a011a7175c6cac3c046a1bf65d7f4f5223d1d81013"
+    },
+    "2015Q1": {
+      "monthly": "24ad86db94d4a29e329e6bbbea933ce4edc499a438c07d8c3daa8673c4040e10",
+      "bootstrap": "db29587463821682f406936e2152c9d3d8caebe95fba52aa466947b82cccc3bb"
+    },
+    "2015Q2": {
+      "monthly": "ca99d0231a7713021246281525debd2adb2defab1c1baf7a5c327f449c6fb0e1",
+      "bootstrap": "6deabdd75b198ef29bd483db7e296f58e608e1352dc886a1a8591548561be120"
+    },
+    "2015Q3": {
+      "monthly": "d7fc99887204d0214b80ed0d99785289cce3e0ba7038cdf7eb0bb6c4d7cdff4b",
+      "bootstrap": "fce306ef86f4ec3ed8856dadf2336d977bfd01aa4a4b566f3ba3671e08cbc6f6"
+    },
+    "2015Q4": {
+      "monthly": "78551d2c8d344ced51d03ad6f2f385bee412d569a297f8fdbfb30d7e02c3295f",
+      "bootstrap": "a85480f8b8c746b14acb656646a4a61774183fcfdfefdb64d57867bd60fbf51b"
+    },
+    "2016Q1": {
+      "monthly": "a9c77bff1831e500ffabf61246c405d902b099be6b1faf2b206eec0f65c7bae7",
+      "bootstrap": "e30d88a92c33d9c93e25a7d7a63d3fa4147cf94431f8502bcf768fae4f882fd2"
+    },
+    "2016Q2": {
+      "monthly": "519635df7b111b0fe692309449b1d62cb7857055b8a12e719c58ffe3a010d64d",
+      "bootstrap": "a8db50da6e2fb055c52ee19ebcee6231990552cff61877401ae7bd5c825a9bbe"
+    },
+    "2016Q3": {
+      "monthly": "4044398983963404c4c53d9e7d3db5fcea88c9fe4d368ce0f0e2cd09da450763",
+      "bootstrap": "3d3480e630c4ec148bdf53a837108c9dfd109d0ba864580f613e6dff7176bc3f"
+    },
+    "2016Q4": {
+      "monthly": "b4f3f15fb5ec554685badf524e8b6c74f30ceb318b22c36d50e1f8cab312fe97",
+      "bootstrap": "39d4eed1bb90ad34a38e907c9e5515d39afc92325239ab3b232416b29a7321c0"
+    },
+    "2017Q1": {
+      "monthly": "deaa144e7bdb12962272dc07e78effaae147728733f32633945c389a2d7ca675",
+      "bootstrap": "8e01bf778cab7d3671ea3d64136627ae1df245cd07ed64ea5deb037f8c00b8a2"
+    },
+    "2017Q2": {
+      "monthly": "58b1c9d02be0f8a4dd97008938aac9d294bfe6c98ad2a965800b28cac43924ec",
+      "bootstrap": "86efd7a179a20701f9eca35cec665de9b7659b24757c9689448517c01cd864c8"
+    },
+    "2017Q3": {
+      "monthly": "bb3c3c4d97fc5b3e72e1c2e41041c9e9387b18984fc791afa9040b3f243ff33d",
+      "bootstrap": "abea1610c104b093cc8dea74004210eb1cc93730f25e701627f3b58baba789e4"
+    },
+    "2017Q4": {
+      "monthly": "7763866823c8793ae9d7e767f65ba918e10d614de2d3c17475122ae1cdadc537",
+      "bootstrap": "05e0511830325d4e3ab504200f2e7a3dfdce8599b408ae231f7a773afd82dc78"
+    },
+    "2018Q1": {
+      "monthly": "2fcafeab6341d6a2bf2d41b019d57597d720d1cd7a850d19575394849ba25698",
+      "bootstrap": "3e843043656f1e00ae0fb1fe4027e13743dd0deabbe75d6cdd74f3d1eaefbcf9"
+    },
+    "2018Q2": {
+      "monthly": "c29a9d8f3d571617980942652e0d1344a19f259631eccb0dc12931b8fc1a7dd3",
+      "bootstrap": "5cc85855ea601364bdab24d7a44c1f7a0b35ab00bf7c672d3b485408b1550192"
+    },
+    "2018Q3": {
+      "monthly": "056081e0ed8c133e5342ed3de6f90a54232e44c5b76559867b7e76322822e8d0",
+      "bootstrap": "bb77a1d49281a72e6aa5d8af8787e12f04b89073418aa600403a2b986a1ecd27"
+    },
+    "2018Q4": {
+      "monthly": "6172028ae9b3e748d0a9f87868d73a4444eed7a897225810e1f3aa1d5c1912eb",
+      "bootstrap": "54f52932f96424a1b3476c0603e6268397ace47ccc242c6ab2b3d41d5391ec81"
+    },
+    "2019Q1": {
+      "monthly": "2f81ff139bb1670830cf1f9d3e40b029724f4feec4638b023abea038db644a5c",
+      "bootstrap": "229abb26d44a10f7ccdf23f78e2fe5ab88fadf6f9da60d4214d7aff97ec2f3ef"
+    },
+    "2019Q2": {
+      "monthly": "ac4b1e494dfca8e1efaae0d966cb985e0fb69e526cec5b94ebecd1ba478a8060",
+      "bootstrap": "ac90bb7e3ec2070693d4e4f37d7f3dc506e08e0d59169a82ee44027758909527"
+    },
+    "2019Q3": {
+      "monthly": "d4a65ec80d327b41ea40602eb7b4bd76ed205e4c40d597651e6dc511c9e1e868",
+      "bootstrap": "ff1c408735123c6a1ab712ff90dc4c6b2e4764f0b8c5269306c2c7adec45c410"
+    },
+    "2019Q4": {
+      "monthly": "124bb5ccf4ec8a57eee64b1b136d53a040a51c98bc2d6ba562e5bf75fe759c78",
+      "bootstrap": "0ac3f7b1827ecafe9054430529830d0cb7cb7aae0d24dd0386df3ca34267a583"
+    },
+    "2020Q1": {
+      "monthly": "844e5994d9a70ca6e8643cf558ed62e4d0f70e22ccb03966233412013a8bb3dc",
+      "bootstrap": "f519a101c9e41ba112fd8cd01e1a92abfb2aefac94691c55e4d0d9b297fcd11d"
+    },
+    "2020Q2": {
+      "monthly": "2fbacc8bf03e7bb0e7f75d19b4b64190ca8c72a57975cf6b5af3f2c4d78bd162",
+      "bootstrap": "8f5b66ea0f334d4b23118cb2b71f2a63c72efe953fe5e8bcd5bf94da9ccd6570"
+    },
+    "2020Q3": {
+      "monthly": "4c00f8e4e5e2d06a1b8d16b7fa10342be4d13c3620340e0578112d0051416809",
+      "bootstrap": "b36be91e52c87776a72e810f2d01eb6487ffafd5cf9ee34106434457842ec3e8"
+    },
+    "2020Q4": {
+      "monthly": "38db63802e089b908d06eba54332b525cca09f2e169e37d8136ed9223b735bf9",
+      "bootstrap": "6b49ab3efb68fb608b98342c4e3bd83e2123283af999a4ec0c070cd4ffc5237c"
+    },
+    "2021Q1": {
+      "monthly": "7ab778b990e2d35e656ee9583108090a5dd0830b3239dc8ac11d72081f726487",
+      "bootstrap": "87603dcbd1273ce95bc85e0558e819b819bc1d8f2f6012081d3bb5b45e101b29"
+    },
+    "2021Q2": {
+      "monthly": "f9fc8a76a6afd795424ad9c7b84a08d7d64b05174e173edfc83c6c034d8a0498",
+      "bootstrap": "30231a2f69cd5ea95cca9a1c78c1c522d18c08ea675bbd69f26338850ffe996a"
+    },
+    "2021Q3": {
+      "monthly": "0fcb79fd0aeebce6c570b9bb180cec0e21351083967a54757a91d1199261e04e",
+      "bootstrap": "18668089591c4a0183c8a0d9f444a08e4b0bc441bcc1549f2ed7262567f84418"
+    },
+    "2021Q4": {
+      "monthly": "9f7d890d9a8969ba985a4147b345d2a29efb7ff99261b0a1d89bb579f8db06e7",
+      "bootstrap": "e12ffcbacb8494d0d3bc12ac3ceef8f179a4b2f8fd378d996b561f72cf901429"
+    },
+    "2022Q1": {
+      "monthly": "ea180a973ff531c0e7d4b7758fb2ec0271dedecaa53ca629876d6295d79d5a93",
+      "bootstrap": "3ad17c776c8e7762d1f5d6eda27d20223daeea7abcbfa2ff193fd2a0822921bd"
+    },
+    "2022Q2": {
+      "monthly": "fe82a579bb227da1aecaf699761f037ae091c4580d0dc3b26069aed216334917",
+      "bootstrap": "6f931944e4ce9aff296112436f172e065440142a1b3e58614b14cb0ad5f822ac"
+    },
+    "2022Q3": {
+      "monthly": "ff845994f08e47ed9e38f1425f522b0fed7e5fe7feebd0cb9909a214073f216e",
+      "bootstrap": "9fa590e31e5014faa164340f817bfef0db87b5f062c8c2c89007c16fa4417133"
+    },
+    "2022Q4": {
+      "monthly": "283e08ecb30e89df36c798826a82cab930aa12ab3a303bd20752a05ab6ae0be1",
+      "bootstrap": "c327511720ab430349bd2524c51e66c2df6cd63bfea034fd8b4df076719e8679"
+    }
+  },
+  "code": {
+    "script": "src/benchmarks/return_comovement.py",
+    "commit": "13d92b6c474fa4ea87c822f0e9d16455b84b4161",
+    "dirty": true
+  },
+  "versions": {
+    "python": "3.12.14",
+    "numpy": "1.26.4",
+    "pandas": "2.2.3",
+    "pyarrow": "19.0.1",
+    "scikit-learn": "1.5.2"
+  },
+  "outputs": {
+    "results": {
+      "file": "summary/results.parquet",
+      "sha256": "6c8000b1810c9abf6b9be610125c4755f6dd4b2daa91107dbeb9c16e2c0424f7"
+    },
+    "differences": {
+      "file": "summary/differences.parquet",
+      "sha256": "206f7610515117c258a6d2d9bc3f019d6c5e6e1e275f87438b391783de4bf5ea"
+    }
+  }
+}
