@@ -258,7 +258,7 @@ def plot(table):
         color=TEXT_PRIMARY,
     )
     ax.set_title(
-        f"S12 funds, {period_note(table)}; whiskers are 95% intervals."
+        f"Retrospective S12 sample, {period_note(table)}; whiskers: 95% intervals."
         f"{missing_note(table)}",
         loc="left",
         fontsize=8.5,
