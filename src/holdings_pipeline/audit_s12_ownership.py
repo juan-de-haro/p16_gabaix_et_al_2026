@@ -20,6 +20,10 @@ import polars as pl
 
 from settings import config
 
+# The quarter of the investigation, not a sample setting: the evidence in
+# design/s12_2022q4_ownership_evidence.json and _data/raw/s12/ is for 2022Q4.
+AUDIT_QUARTER = pd.Period("2022Q4", freq="Q")
+
 
 def verify_evidence_file(path, expected_url=None):
     """Refuse altered supplemental files instead of silently reusing evidence."""
@@ -39,10 +43,10 @@ def audit():
     evidence_path = root / "design" / "s12_2022q4_ownership_evidence.json"
     evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
     data = Path(config("DATA_DIR"))
-    output = Path(config("OUTPUT_DIR")) / "s12" / "2022Q4"
+    output = Path(config("OUTPUT_DIR")) / "s12" / str(AUDIT_QUARTER)
     target = output / "ownership_review"
     target.mkdir(parents=True, exist_ok=True)
-    raw = data / "raw" / "s12" / "ownership_review_2022Q4"
+    raw = data / "raw" / "s12" / f"ownership_review_{AUDIT_QUARTER}"
     rows = pd.read_parquet(output / "exceptions" / "ownership_security_review.parquet")
     reviewed = [case["permco"] for case in evidence["companies"]]
     if set(rows.permco) != set(reviewed):
@@ -50,13 +54,15 @@ def audit():
             "The exception population changed; reassess the evidence scope."
         )
 
+    year = AUDIT_QUARTER.year
+    annual_cache = data / "raw" / "s12" / f"{year}0101_{year}1231"
     source_metadata = verify_evidence_file(raw / "s12_four_cusips.parquet")
     source = pd.read_parquet(raw / "s12_four_cusips.parquet")
     cached = (
-        pl.scan_parquet(data / "raw/s12/20220101_20221231/raw_s12_holdings.parquet")
+        pl.scan_parquet(annual_cache / "raw_s12_holdings.parquet")
         .filter(
             pl.col("cusip").is_in(rows.cusip.unique().tolist())
-            & (pl.col("rdate") >= pd.Timestamp("2022-10-01").date())
+            & (pl.col("rdate") >= AUDIT_QUARTER.start_time.date())
         )
         .collect()
         .to_pandas()
@@ -156,7 +162,7 @@ def audit():
             }
         )
     result = {
-        "quarter": "2022Q4",
+        "quarter": str(AUDIT_QUARTER),
         "status": "unresolved_source_alignment",
         "clean_values_changed": False,
         "source_requery_equals_annual_cache": same_source,

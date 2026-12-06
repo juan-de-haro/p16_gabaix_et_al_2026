@@ -330,9 +330,8 @@ def pull(start=None, end=None, force=False, *, count_year=False):
 
 
 if __name__ == "__main__":
+    # The dates are START_DATE and END_DATE in settings.py, never arguments.
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--start-date")
-    parser.add_argument("--end-date")
     parser.add_argument("--force", action="store_true")
     arguments = parser.parse_args()
-    pull(arguments.start_date, arguments.end_date, arguments.force)
+    pull(force=arguments.force)

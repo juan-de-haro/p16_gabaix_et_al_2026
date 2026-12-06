@@ -247,10 +247,6 @@ def task_s12_quarter():
                     sys.executable,
                     str(S12_SRC / "clean_s12.py"),
                     "--selected-cache",
-                    "--start-date",
-                    f"{year}-01-01",
-                    "--end-date",
-                    f"{year}-12-31",
                     "--quarter",
                     q,
                 ]
@@ -386,12 +382,7 @@ def task_jkp():
         "name": "pull",
         "doc": "Pull JKP characteristics from WRDS",
         "actions": [
-            [
-                sys.executable,
-                "src/holdings_pipeline/pull_jkp.py",
-                f"--JKP_START={start}",
-                f"--JKP_END={end}",
-            ]
+            [sys.executable, "src/holdings_pipeline/pull_jkp.py"],
         ],
         "file_dep": [
             "src/holdings_pipeline/pull_jkp.py",
