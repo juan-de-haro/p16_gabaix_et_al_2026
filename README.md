@@ -241,9 +241,32 @@ pkill -f "doit --continue"                 # stop the run
 
 In the log, a line starting with `.  ` is a task that ran, and a line starting
 with `-- ` is a task that was up to date. The run is over when the last task,
-`run_pytest`, prints its summary. For reference, 2005Q1–2022Q4 (72 quarters)
-took about 2 h 45 min on a laptop: about 30 min for the WRDS pull and
-preprocessing, and about 1 min per quarter for the RS-L embeddings.
+`run_pytest`, prints its summary.
+
+For reference, a first run from scratch of 2005Q1–2022Q4 (72 quarters, nothing
+cached) took about 2 h 45 min on a laptop (December 2026). The times are
+approximate, read from the times the outputs were written, in the order doit
+ran the tasks:
+
+| Step (doit tasks) | Time | Per quarter |
+|---|---|---|
+| S12 pull from WRDS, one file per year, and CRSP (`s12_year`, `crsp`) | 22 min | — |
+| S12 cleaning and validation (`s12_quarter`, `s12`) | 4.5 min | 4 s |
+| JKP pull and cleaning (`jkp`) | 3 min | — |
+| Preprocessing (`preprocess`) | 2 min | 1.5 s |
+| RS embeddings, four models (`rs_embeddings`) | 8 min | 7 s |
+| Placebo embeddings (`placebo_embeddings`) | 30 s | < 1 s |
+| RS-L embeddings, K = 4, 6 and 10 (`rs_l_embeddings`) | 1 h 33 min | 75 s, more in the later quarters |
+| Relative valuation, with the text embeddings of 2022Q4 (`relative_valuation`, `text_embeddings`, `text_embeddings_k`) | 17 min | 14 s |
+| Monthly firm data and return comovement (`firm_monthly`, `return_comovement`) | 7 min | 5 s |
+| Managed portfolio, 2022Q4 (`managed_portfolio`) | 3 min | — |
+| Figures, tables and examples (`figures`, `tables`, `summary_stats`, `example_plot`) | 15 s | — |
+| Notebooks, LaTeX and the ChartBook site (`run_notebooks`, `compile_latex_docs`, `build_chartbook_site`) | 1.5 min | — |
+| Tests (`run_pytest`) | 2.5 min | — |
+
+The RS-L embeddings take more than half of the run. The WRDS pull depends on
+the connection and on the load on WRDS. A later run only does the tasks whose
+inputs changed, so it is much shorter.
 
 ## Setup
 
