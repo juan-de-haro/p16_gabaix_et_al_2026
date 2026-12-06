@@ -1223,6 +1223,13 @@ NOTEBOOK_DEPS = {
         "src/benchmarks/relative_valuation/cohere_reductions.py",
         "src/plots/text_reduction_figures.py",
     ],
+    "03_openai_embedding_dimensions.ipynb.py": _text_notebook_deps("openai")
+    + _openai_check_deps()
+    + [
+        "src/benchmarks/relative_valuation/openai_reductions.py",
+        "src/benchmarks/relative_valuation/cohere_reductions.py",
+        "src/plots/text_reduction_figures.py",
+    ],
 }
 
 notebook_tasks = {

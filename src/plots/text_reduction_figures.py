@@ -1,7 +1,9 @@
-"""Interactive (Plotly) figures on the UMAP reduction of the Cohere embeddings.
+"""Interactive (Plotly) figures on reducing the text embeddings of Figure 7.
 
-Used by src/notebooks/02_umap_cohere_embeddings.ipynb.py. The scores come from
-benchmarks/relative_valuation/cohere_reductions.py; the UMAP parameters from
+Used by the notebooks src/notebooks/02_umap_cohere_embeddings.ipynb.py
+(Cohere, UMAP) and 03_openai_embedding_dimensions.ipynb.py (OpenAI). The
+scores come from benchmarks/relative_valuation/cohere_reductions.py and
+openai_reductions.py; the UMAP parameters from
 run_relative_valuation.UMAP_PARAMS, the ones of Figure 7.
 """
 
@@ -12,7 +14,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from benchmarks.relative_valuation import run_relative_valuation as rv
-from benchmarks.relative_valuation.cohere_reductions import METHODS, fit_umap
+from benchmarks.relative_valuation.cohere_reductions import fit_umap
 from plots.plot_figure7 import PAPER
 
 # The paper's Cohere bars of Figure 7.
@@ -96,16 +98,23 @@ def three_views(cohere, names):
     return fig
 
 
-def rv_by_reduction(scores):
-    """RV of each reduction at K = 4 and 10, the paper's Cohere values on the
-    UMAP bars, and a ridge on all 1,024 dimensions as a line.
+def rv_by_reduction(
+    scores,
+    paper=TARGETS,
+    paper_method="UMAP",
+    title="Cohere in the relative valuation benchmark, 2022Q4, by reduction",
+):
+    """RV of each reduction at K = 4 and 10, the paper's values (`paper`, by
+    K) on the bars of `paper_method`, and, if scores has the method "All
+    dimensions", a ridge on all dimensions as a line.
 
-    scores: method, K, rv (cohere_reductions.reduction_scores).
+    scores: method, K, rv, with the methods in the order of the bars
+    (cohere_reductions.reduction_scores, openai_reductions.reduction_scores).
     """
-    methods = list(METHODS)
+    methods = [m for m in scores["method"].unique() if m != "All dimensions"]
     offset = {4: -0.2, 10: 0.2}
     fig = go.Figure()
-    for k in TARGETS:
+    for k in paper:
         part = scores[scores["K"].eq(k)].set_index("method").loc[methods]
         fig.add_trace(
             go.Bar(
@@ -124,26 +133,72 @@ def rv_by_reduction(scores):
         )
     fig.add_trace(
         go.Scatter(
-            x=[methods.index("UMAP") + offset[k] for k in TARGETS],
-            y=list(TARGETS.values()),
+            x=[methods.index(paper_method) + offset[k] for k in paper],
+            y=list(paper.values()),
             mode="markers",
             marker=dict(symbol="line-ew", size=26, line=dict(width=3, color=INK)),
             name="Paper",
             hovertemplate="paper %{y:.4f}<extra></extra>",
         )
     )
-    full = scores.query("method == 'All dimensions'").iloc[0]
-    fig.add_hline(
-        y=full["rv"],
-        line=dict(color=GREY, dash="dot"),
-        annotation_text=f"all {int(full['K']):,} dimensions: {full['rv']:.3f}",
-        annotation_position="top left",
-    )
+    full = scores.query("method == 'All dimensions'")
+    if len(full):
+        full = full.iloc[0]
+        fig.add_hline(
+            y=full["rv"],
+            line=dict(color=GREY, dash="dot"),
+            annotation_text=f"all {int(full['K']):,} dimensions: {full['rv']:.3f}",
+            annotation_position="top left",
+        )
     fig.update_layout(
         template=TEMPLATE,
-        title="Cohere in the relative valuation benchmark, 2022Q4, by reduction",
+        title=title,
         xaxis=dict(tickvals=list(range(len(methods))), ticktext=methods),
         yaxis=dict(title="RV (out-of-sample R²)", rangemode="tozero"),
         height=450,
+    )
+    return fig
+
+
+def api_vs_truncation(api, truncated, names):
+    """Every coordinate of every firm: the API's K-dimensional vector against
+    the truncated one, one colour per K, with the 45-degree line.
+
+    api, truncated: {K: firms x K}; names: the firms, in the same order.
+    """
+    names = np.asarray(names)
+    fig = go.Figure()
+    for k in api:
+        firm = np.repeat(names, k)
+        dim = np.tile(np.arange(k), len(names))
+        fig.add_trace(
+            go.Scattergl(
+                x=truncated[k].ravel(),
+                y=api[k].ravel(),
+                mode="markers",
+                marker=dict(size=3, color=K_COLORS[k], opacity=0.4),
+                customdata=np.column_stack([firm, dim]),
+                hovertemplate="%{customdata[0]}<br>dimension %{customdata[1]}<br>"
+                "truncation %{x:.4f}<br>API %{y:.4f}<extra></extra>",
+                name=f"K = {k}",
+            )
+        )
+    fig.add_trace(
+        go.Scatter(
+            x=[-1, 1],
+            y=[-1, 1],
+            mode="lines",
+            line=dict(color=INK, dash="dot", width=1),
+            name="45° line",
+            hoverinfo="skip",
+        )
+    )
+    fig.update_layout(
+        template=TEMPLATE,
+        title="Each coordinate of each firm: the API at K dimensions vs truncation",
+        xaxis=dict(title="truncation of the saved 3,072 dimensions", range=[-1, 1]),
+        yaxis=dict(title="API at K dimensions", range=[-1, 1], scaleanchor="x"),
+        height=600,
+        width=650,
     )
     return fig
