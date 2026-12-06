@@ -34,9 +34,6 @@ DOIT_CONFIG = {
         "s12_preflight",
         "s12",
         "jkp",
-        "s34_pull",
-        "s34_clean",
-        "s34_history",
         "preprocess",
         "rs_embeddings",
         "placebo_embeddings",
@@ -56,6 +53,7 @@ DOIT_CONFIG = {
         "coverage_history",
         "figures",
         "text_embeddings",
+        "text_embeddings_k",
         "tables",
         # The provisional S12/S34 pilot (holdings_provisional,
         # firm_characteristics) is left out. Run it by name.
@@ -262,10 +260,6 @@ def task_s12_quarter():
                     sys.executable,
                     str(S12_SRC / "clean_s12.py"),
                     "--selected-cache",
-                    "--start-date",
-                    f"{year}-01-01",
-                    "--end-date",
-                    f"{year}-12-31",
                     "--quarter",
                     q,
                 ]
@@ -583,12 +577,7 @@ def task_jkp():
         "name": "pull",
         "doc": "Pull JKP characteristics from WRDS",
         "actions": [
-            [
-                sys.executable,
-                "src/holdings_pipeline/pull_jkp.py",
-                f"--JKP_START={start}",
-                f"--JKP_END={end}",
-            ]
+            [sys.executable, "src/holdings_pipeline/pull_jkp.py"],
         ],
         "file_dep": [
             "src/holdings_pipeline/pull_jkp.py",
@@ -860,13 +849,15 @@ def task_figures():
     STYLE = "src/plots/style.py"
 
     # Figure 3: holdings variance explained by the RS embeddings. Averages the
-    # components tables of every quarter estimated by task_rs_embeddings.
+    # components tables estimated by task_rs_embeddings for the quarters of the
+    # paper's sample period (PAPER_SAMPLE_QUARTERS), as Figures 5, 6 and 9.
     script = "src/plots/plot_figure3.py"
     components = [
         target
         for task in task_rs_embeddings()
         for target in task["targets"]
         if target.parent.name == "components"
+        and plot_figure3.in_paper_window(target.stem)
     ]
     yield {
         "name": plot_figure3.OUT_NAME,
@@ -914,18 +905,30 @@ def task_figures():
 
     # Figures 5 and 6: the relative valuation benchmark, from the summary table
     # of task_relative_valuation (the quarters of the paper's sample period
-    # that are in the sample).
+    # that are in the sample), and its metadata, which lists the results left
+    # out (read by relative_valuation_bars.py, the bar logic of Figures 5-7).
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        summary_metadata_path as rv_summary_metadata_path,
+    )
     from benchmarks.relative_valuation.run_relative_valuation import (
         summary_path as rv_summary_path,
     )
     from plots import plot_figure5, plot_figure6
+
+    RV_BARS = "src/plots/relative_valuation_bars.py"
 
     for module, doc in (
         (plot_figure5, "Figure 5: relative valuation benchmark, base and large"),
         (plot_figure6, "Figure 6: relative valuation, embeddings plus chars"),
     ):
         script = f"src/plots/{module.__name__.split('.')[-1]}.py"
-        file_dep = [rv_summary_path("results"), script, STYLE]
+        file_dep = [
+            rv_summary_path("results"),
+            rv_summary_metadata_path(),
+            script,
+            RV_BARS,
+            STYLE,
+        ]
         if module is not plot_figure5:
             # Figure 6 imports the style and loader of Figure 5.
             file_dep.append("src/plots/plot_figure5.py")
@@ -942,7 +945,11 @@ def task_figures():
         }
 
     # Figure 7: the text-based embeddings in the relative valuation benchmark,
-    # from the text-based run of task_relative_valuation (2022Q4 only).
+    # from the text-based run of task_relative_valuation (2022Q4 only), and
+    # its metadata, which lists the results left out.
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        metadata_path as rv_metadata_path,
+    )
     from benchmarks.relative_valuation.run_relative_valuation import (
         output_path as rv_output_path,
     )
@@ -957,8 +964,10 @@ def task_figures():
         # Figure 7 imports the bars and labels of Figure 5.
         "file_dep": [
             rv_output_path("results", text_stem(q)),
+            rv_metadata_path(text_stem(q)),
             script,
             "src/plots/plot_figure5.py",
+            RV_BARS,
             STYLE,
         ],
         "targets": [
@@ -1084,6 +1093,70 @@ def task_text_embeddings():
             task["actions"] = [lambda problem=problem: TaskFailed(problem)]
             task["file_dep"] = []
         yield task
+
+
+def task_text_embeddings_k():
+    """Reduce the text embeddings to K = 4 and 10 dimensions (Figure 7), 2022Q4.
+
+    One subtask per reduced model and K, text_embeddings_k:<source>:<method>_k<K>
+    (text_embeddings_k:cohere:umap_k4): OpenAI by its first K dimensions at
+    unit length, Cohere by UMAP, and each by its first K principal components
+    (diagnostics). No API call: reads the saved embeddings of
+    task_text_embeddings and _data/preprocessed/firm_names/YYYYQn.parquet, and
+    writes them next to the full-size vectors, in the folder of their source:
+    _data/embeddings/cohere/{umap,pca}_k{4,10}/ and
+    _data/embeddings/openai/{truncate,pca}_k{4,10}/, each with
+    {asset,metadata}/YYYYQn.* (src/embeddings/make_text_embeddings_k.py).
+    The relative valuation benchmark reads them (relative_valuation:text).
+
+    Only PAPER_CROSS_SECTION_QUARTER, the quarter of the text embeddings.
+    """
+    from embeddings.make_text_embeddings_k import (
+        DIMENSIONS,
+        REDUCTIONS,
+        model_name,
+        names_path,
+        output_paths,
+        source_paths,
+    )
+    from settings import PAPER_CROSS_SECTION_QUARTER as quarter
+
+    script = "src/embeddings/make_text_embeddings_k.py"
+    sources = source_paths(quarter, DATA_DIR)
+    code = [
+        script,
+        "src/embeddings/text_embeddings.py",
+        "src/embeddings/pca.py",
+        "src/embeddings/make_rs_embeddings.py",
+    ]
+    for k in DIMENSIONS:
+        for name, (source, _) in REDUCTIONS.items():
+            outputs = output_paths(name, k, quarter, DATA_DIR)
+            yield {
+                "name": model_name(name, k).replace("/", ":"),
+                "doc": f"Reduce the {source} embeddings to {model_name(name, k)}, "
+                f"{quarter}",
+                "actions": [
+                    [
+                        sys.executable,
+                        script,
+                        "--quarter",
+                        quarter,
+                        "--model",
+                        name,
+                        "--dimensions",
+                        str(k),
+                    ]
+                ],
+                "file_dep": [
+                    sources[source]["asset"],
+                    sources[source]["metadata"],
+                    names_path(quarter, DATA_DIR),
+                ]
+                + code,
+                "targets": list(outputs.values()),
+                "clean": True,
+            }
 
 
 def task_openai_dimension_check():
@@ -1360,11 +1433,13 @@ def task_relative_valuation():
         )
         summary = [lambda problem=problem: TaskFailed(problem)]
     # The text-based embeddings of Figure 7, in PAPER_CROSS_SECTION_QUARTER
-    # only (the quarter of task_text_embeddings), with the RS variants.
+    # only (the quarter of task_text_embeddings), with the RS variants: the
+    # models reduced to K by task_text_embeddings_k.
     from benchmarks.relative_valuation.run_relative_valuation import (
         check_text_quarter,
         text_input_paths,
         text_names_path,
+        text_source_paths,
         text_stem,
     )
     from settings import PAPER_CROSS_SECTION_QUARTER
@@ -1389,11 +1464,17 @@ def task_relative_valuation():
             for files in text_input_paths(q, DATA_DIR).values()
             for path in files.values()
         ]
-        # The firm names the text embeddings must have embedded (load_text
-        # checks them), and text_embeddings.py, whose names_sha256 it uses.
+        # The firm names and the full-size text embeddings the reduced models
+        # must come from (load_text checks them), text_embeddings.py, whose
+        # names_sha256 it uses, and make_text_embeddings_k.py, whose paths
+        # and model names it imports.
         + [text_names_path(q, DATA_DIR)]
+        + [files["asset"] for files in text_source_paths(q, DATA_DIR).values()]
         + code
-        + ["src/embeddings/pca.py", "src/embeddings/text_embeddings.py"],
+        + [
+            "src/embeddings/text_embeddings.py",
+            "src/embeddings/make_text_embeddings_k.py",
+        ],
         "uptodate": [saved_estimates(q)],
         "targets": [output_path(table, text_stem(q)) for table in TABLES]
         + [OUT_DIR / METADATA / f"{text_stem(q)}.json"],
@@ -1452,8 +1533,8 @@ def _text_notebook_deps(model):
         OUT_DIR as RV_DIR,
     )
     from benchmarks.relative_valuation.run_relative_valuation import (
-        text_input_paths,
         text_names_path,
+        text_source_paths,
         text_stem,
     )
     from settings import PAPER_CROSS_SECTION_QUARTER as q
@@ -1464,9 +1545,15 @@ def _text_notebook_deps(model):
         RV_DIR / "results" / f"{stem}.parquet",
         RV_DIR / "split" / f"{stem}.parquet",
         text_names_path(q),
-        text_input_paths(q)[model]["asset"],
+        # The full-size vectors and their metadata, which load_sources of
+        # make_text_embeddings_k.py checks against the firm names with
+        # text_embeddings.py.
+        text_source_paths(q)[model]["asset"],
+        text_source_paths(q)[model]["metadata"],
         "src/benchmarks/relative_valuation/run_relative_valuation.py",
         "src/benchmarks/relative_valuation/relative_valuation.py",
+        "src/embeddings/make_text_embeddings_k.py",
+        "src/embeddings/text_embeddings.py",
         "src/embeddings/pca.py",
         "src/plots/plot_figure7.py",
     ]
@@ -1663,14 +1750,9 @@ def task_run_pytest():
     return {
         "actions": [run_pytest],
         "targets": [test_output],
-        # The validation tests read the JKP and S34 filter logs, so build them
-        # first; without them, those tests skip themselves.
         "file_dep": src_py_files
-        + [
-            DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet",
-            DATA_DIR / "clean" / "s34" / "filter_log_s34.parquet",
-        ],
-        "task_dep": ["jkp:clean", "s34_clean:log"],
+        + [DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet"],
+        "task_dep": ["jkp:clean"],
         "clean": True,
         "verbosity": 2,
     }

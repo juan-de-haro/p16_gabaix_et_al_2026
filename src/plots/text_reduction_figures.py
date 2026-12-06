@@ -4,7 +4,7 @@ Used by the notebooks src/notebooks/02_umap_cohere_embeddings.ipynb.py
 (Cohere, UMAP) and 03_openai_embedding_dimensions.ipynb.py (OpenAI). The
 scores come from benchmarks/relative_valuation/cohere_reductions.py and
 openai_reductions.py; the UMAP parameters from
-run_relative_valuation.UMAP_PARAMS, the ones of Figure 7.
+embeddings.make_text_embeddings_k.UMAP_PARAMS, the ones of Figure 7.
 """
 
 import re
@@ -13,8 +13,8 @@ import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from benchmarks.relative_valuation import run_relative_valuation as rv
 from benchmarks.relative_valuation.cohere_reductions import fit_umap
+from embeddings.make_text_embeddings_k import reduce_text
 from plots.plot_figure7 import PAPER
 
 # The paper's Cohere bars of Figure 7.
@@ -59,7 +59,7 @@ def three_views(cohere, names):
     names = np.asarray(names)
     views = {
         "Truncation: first 2 coordinates": cohere[:, :2],
-        "PCA: first 2 components": rv.reduce_text(cohere, "pca", 2),
+        "PCA: first 2 components": reduce_text(cohere, "pca", 2),
         "UMAP: 2 dimensions": fit_umap(cohere, 2),
     }
     fig = make_subplots(

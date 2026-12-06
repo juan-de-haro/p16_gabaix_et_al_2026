@@ -58,9 +58,9 @@ def test_models_share_intersection_split_and_external_placebo():
     b = b[b.permco != 1].copy()
     placebo.loc[placebo.permco.eq(2), "emb_0"] = np.nan
     with pytest.raises(ValueError, match="common intersection"):
-        compare(firms, {"a": a, "b": b}, placebo)
+        compare(firms, {"a": a, "b": b}, placebo, "2022Q4")
     metrics, preds, meta = compare(
-        firms, {"a": a, "b": b}, placebo, allow_intersection=True
+        firms, {"a": a, "b": b}, placebo, "2022Q4", allow_intersection=True
     )
     assert meta["excluded_permcos"] == [1, 2]
     assert meta["coverage"]["b"]["missing_or_nonfinite_permcos"] == [1]
@@ -78,13 +78,13 @@ def test_duplicate_keys_rejected_before_comparison():
     firms = sample_firms()
     data = vectors(firms)
     with pytest.raises(ValueError, match="duplicate keys"):
-        compare(firms, {"rs": pd.concat([data, data.iloc[[0]]])}, data)
+        compare(firms, {"rs": pd.concat([data, data.iloc[[0]]])}, data, "2022Q4")
 
 
 def test_placebo_matches_requested_model_dimension():
     firms = sample_firms()
     inputs = vectors(firms)
-    metrics, _, meta = compare(firms, {"rs": inputs}, inputs, dimensions=10)
+    metrics, _, meta = compare(firms, {"rs": inputs}, inputs, "2022Q4", dimensions=10)
     counts = metrics.set_index("model").n_features
     assert counts["placebo_10"] == counts["embeddings"] == 10
     assert meta["placebo_dimensions"] == 10

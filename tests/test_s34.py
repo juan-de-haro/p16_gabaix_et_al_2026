@@ -403,7 +403,9 @@ def test_sample_quarters_are_the_full_quarters_of_the_sample():
     assert quarter_rdate("2022Q4") == "2022-12-31"
 
 
-def test_quarters_from_the_command_line():
+def test_quarters_from_the_command_line(monkeypatch):
+    sample = ["2022Q1", "2022Q2", "2022Q3", "2022Q4"]
+    monkeypatch.setattr(pull_module, "sample_quarters", lambda: sample)
     parser = argparse.ArgumentParser()
     pull_module.add_quarter_args(parser)
 
@@ -411,10 +413,12 @@ def test_quarters_from_the_command_line():
         return quarters_from_args(parser.parse_args(argv))
 
     assert parse("--quarter", "2022Q4", "--quarter", "2022Q3") == ["2022Q4", "2022Q3"]
-    assert len(parse("--start", "2005Q1", "--end", "2025Q4")) == 84
-    assert parse() == sample_quarters()
+    assert parse() == sample
+    # The sample is fixed in settings.py: no other quarter, and no other range.
+    with pytest.raises(SystemExit, match="not in the sample"):
+        parse("--quarter", "2021Q4")
     with pytest.raises(SystemExit):
-        parse("--start", "2005Q1")
+        parse("--start", "2005Q1", "--end", "2025Q4")
 
 
 class ClosingFakeDB(FakeDB):

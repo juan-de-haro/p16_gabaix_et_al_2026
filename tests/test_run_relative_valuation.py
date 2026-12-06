@@ -165,6 +165,10 @@ def test_missing_per_k_models_are_reported_not_required(tmp_path):
     expected = ["rs_l_k4", "rs_l_k10", "word2vec_k4", "word2vec_k10"]
     assert meta["models"]["not_saved"] == expected
     assert "rs_l" not in meta["models"]["scored"]
+    # One entry per result left out, for the figures.
+    assert {
+        (e["model"], e["spec"], e["n_dimensions"]) for e in meta["models"]["left_out"]
+    } == {(m, s, k) for m in rv.PER_K for k in (4, 10) for s in rv.SPECS}
     assert any("not saved, left out: rs_l_k4" in line for line in logged)
     # The benchmark reports what is missing; it does not tell to run anything.
     assert not any("doit" in line for line in logged)
@@ -196,6 +200,15 @@ def test_only_the_saved_k_of_a_per_k_model_is_scored(tmp_path):
     tables, _ = rv.run("2022Q4", tmp_path, tmp_path / "out", DIMS, log=lambda *_: None)
     rows = tables["results"].query("model == 'rs_l'")
     assert set(rows.n_dimensions) == {4}
+    meta = json.loads(rv.metadata_path("2022Q4", tmp_path / "out").read_text())
+    left_out = {
+        (e["model"], e["n_dimensions"]): e["reason"] for e in meta["models"]["left_out"]
+    }
+    assert left_out == {
+        ("rs_l", 10): "not saved",
+        ("word2vec", 4): "not saved",
+        ("word2vec", 10): "not saved",
+    }
 
 
 def test_stale_per_k_estimate_is_rejected(tmp_path):
@@ -245,6 +258,29 @@ def test_summary_averages_quarters_by_window(tmp_path):
     assert (out / "summary" / "metadata.json").is_file()
 
 
+def test_summary_lists_the_results_left_out_by_window(tmp_path):
+    out = tmp_path / "out"
+    quarters = ("2022Q3", "2022Q4")
+    for i, q in enumerate(quarters):
+        write_quarter(tmp_path, q, seed=i)
+    # RS-L at K = 4 in one quarter of two; never at K = 10.
+    write_per_k(tmp_path, "2022Q4", "rs_l_k4", 4)
+    for q in quarters:
+        rv.run(q, tmp_path, out, DIMS, log=lambda *_: None)
+    with pytest.warns(UserWarning, match="rs_l embeddings K=4"):
+        summary = rv.summarize(list(quarters), out, log=lambda *_: None)
+    assert not summary.model.eq("rs_l").any()
+    meta = json.loads(rv.summary_metadata_path(out).read_text())
+    left_out = {
+        (e["model"], e["spec"], e["n_dimensions"]): e["reason"]
+        for e in meta["left_out"]["paper"]
+    }
+    assert left_out[("rs_l", "embeddings", 4)] == "scored in 1 of 2 quarters"
+    assert left_out[("rs_l", "plus_chars", 10)] == "not saved in any quarter"
+    assert left_out[("word2vec", "embeddings", 10)] == "not saved in any quarter"
+    assert len(left_out) == len(rv.PER_K) * 2 * len(rv.SPECS)
+
+
 def test_summary_needs_every_quarter(tmp_path):
     with pytest.raises(FileNotFoundError, match="2022Q4"):
         rv.summarize(["2022Q4"], tmp_path, log=lambda *_: None)
@@ -262,9 +298,9 @@ def test_sample_quarters_are_whole_quarters(monkeypatch):
 # ---------------------------------------------------------------- text inputs
 
 
-def write_text(data_dir, quarter, permcos, m=8, seed=1):
-    """Synthetic firm names and text embeddings of one quarter, with the
-    metadata load_text checks."""
+def write_sources(data_dir, quarter, permcos, m=8, seed=1):
+    """Synthetic firm names and full-size text embeddings of one quarter, with
+    the metadata make_text_embeddings_k.load_sources checks."""
     from embeddings.text_embeddings import names_sha256
 
     rng = np.random.default_rng(seed)
@@ -275,8 +311,8 @@ def write_text(data_dir, quarter, permcos, m=8, seed=1):
     names_path = rv.text_names_path(quarter, data_dir)
     names_path.parent.mkdir(parents=True, exist_ok=True)
     names.to_parquet(names_path)
-    paths = rv.text_input_paths(quarter, data_dir)
-    for model, files in paths.items():
+    paths = rv.text_source_paths(quarter, data_dir)
+    for files in paths.values():
         emb = pd.DataFrame(
             rng.normal(size=(len(permcos), m)), columns=[f"emb_{j}" for j in range(m)]
         )
@@ -296,13 +332,48 @@ def write_text(data_dir, quarter, permcos, m=8, seed=1):
     return names_path, paths
 
 
-def test_text_embeddings_of_the_current_names_are_loaded(tmp_path):
+def write_text(data_dir, quarter, permcos, m=8, seed=1):
+    """write_sources, and the reduced models the --text run reads, saved as
+    make_text_embeddings_k.py saves them (random vectors: no UMAP fit), in
+    reversed permco order."""
+    from embeddings import make_text_embeddings_k as text_k
+
+    names_path, sources = write_sources(data_dir, quarter, permcos, m, seed)
+    _, _, hashes = text_k.load_sources(quarter, data_dir=data_dir)
+    rng = np.random.default_rng(seed + 1)
+    date = pd.Period(quarter, freq="Q").end_time.normalize()
+    rows = np.asarray(permcos)[::-1]
+    for k in rv.TEXT_DIMENSIONS:
+        for name in rv.TEXT_MODELS:
+            table = text_k.embedding_table(
+                "permco", rows, rng.normal(size=(len(rows), k)), date
+            )
+            text_k.save(quarter, name, k, table, hashes, data_dir)
+    return names_path, sources
+
+
+def test_reduced_text_models_are_loaded_by_k_in_permco_order(tmp_path):
     permcos = np.arange(1, 21)
     names_path, _ = write_text(tmp_path, "2022Q4", permcos)
-    vectors, hashes = rv.load_text("2022Q4", permcos, tmp_path)
-    assert set(vectors) == set(rv.TEXT_MODELS)
-    assert all(v.shape == (20, 8) for v in vectors.values())
+    models, hashes = rv.load_text("2022Q4", permcos, tmp_path)
+    assert set(models) == set(rv.TEXT_DIMENSIONS)
+    for k, tables in models.items():
+        assert set(tables) == set(rv.TEXT_MODELS)
+        for table in tables.values():
+            assert table["permco"].tolist() == permcos.tolist()
+            assert list(table.filter(like="emb_").columns) == [
+                f"emb_{i}" for i in range(k)
+            ]
     assert hashes["firm_names"] == sha(names_path)
+    assert "cohere/umap_k4:asset" in hashes and "openai/pca_k10:metadata" in hashes
+
+
+def test_missing_reduced_model_says_how_to_make_it(tmp_path):
+    permcos = np.arange(1, 21)
+    write_text(tmp_path, "2022Q4", permcos)
+    rv.text_input_paths("2022Q4", tmp_path)["cohere/umap_k10"]["asset"].unlink()
+    with pytest.raises(FileNotFoundError, match="doit text_embeddings_k"):
+        rv.load_text("2022Q4", permcos, tmp_path)
 
 
 def test_renamed_firm_with_the_same_permco_is_rejected(tmp_path):
@@ -322,3 +393,41 @@ def test_same_names_in_another_row_order_are_accepted(tmp_path):
     names = pd.read_parquet(names_path)
     names.iloc[::-1].to_parquet(names_path)
     rv.load_text("2022Q4", permcos, tmp_path)
+
+
+def test_model_reduced_from_another_source_file_is_rejected(tmp_path):
+    permcos = np.arange(1, 21)
+    _, sources = write_text(tmp_path, "2022Q4", permcos)
+    table = pd.read_parquet(sources["openai"]["asset"])
+    table["emb_0"] += 1.0
+    table.to_parquet(sources["openai"]["asset"])
+    with pytest.raises(ValueError, match="stale source"):
+        rv.load_text("2022Q4", permcos, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "attr, value",
+    [
+        ("UMAP_PARAMS", {"n_neighbors": 50, "min_dist": 0.0, "metric": "euclidean"}),
+        ("SEED", 1),
+    ],
+)
+def test_model_reduced_with_other_settings_is_rejected(
+    tmp_path, monkeypatch, attr, value
+):
+    # Saved with the settings of make_text_embeddings_k.py, then the settings
+    # change: the saved UMAP reduction is stale and must not be scored.
+    from embeddings import make_text_embeddings_k as text_k
+
+    permcos = np.arange(1, 21)
+    write_text(tmp_path, "2022Q4", permcos)
+    monkeypatch.setattr(text_k, attr, value)
+    with pytest.raises(ValueError, match="stale settings"):
+        rv.load_text("2022Q4", permcos, tmp_path)
+
+
+def test_reduced_model_of_other_firms_is_rejected(tmp_path):
+    permcos = np.arange(1, 21)
+    write_text(tmp_path, "2022Q4", permcos)
+    with pytest.raises(ValueError, match="covers other firms"):
+        rv.load_text("2022Q4", np.arange(1, 22), tmp_path)

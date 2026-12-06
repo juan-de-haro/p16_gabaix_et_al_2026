@@ -3,7 +3,7 @@
 Used to reduce a firms x M data matrix to its first K factors: the JKP
 characteristics and the text embeddings of Figure 4 (src/plots/plot_figure4.py),
 and the diagnostic PCA reduction of the text embeddings in the relative
-valuation benchmark (Figure 7, run_relative_valuation.reduce_text).
+valuation benchmark (Figure 7, make_text_embeddings_k.reduce_text).
 """
 
 import os

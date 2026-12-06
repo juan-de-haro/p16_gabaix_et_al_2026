@@ -31,9 +31,9 @@ Usage (from the project root), outside doit:
     uv run python src/holdings_pipeline/pull_s34.py --quarter 2022Q4
     uv run python src/holdings_pipeline/pull_s34.py           # every sample quarter
 
---start and --end pull another range of quarters, such as the full history
-behind design/s34_history/ (--start 2005Q1 --end 2025Q4); the pipeline itself
-always uses the sample. CRSP currently ends in 2025-12.
+--quarter accepts only quarters of the sample. To pull another range, such as
+the full history behind design/s34_history/, change START_DATE and END_DATE in
+settings.py. CRSP currently ends in 2025-12.
 """
 
 import argparse
@@ -71,26 +71,30 @@ def quarter_rdate(quarter):
 
 
 def add_quarter_args(parser):
-    """The --quarter, --start and --end options, shared with clean_s34.py."""
+    """The --quarter option, shared with clean_s34.py and s34_history.py."""
     parser.add_argument(
-        "--quarter", action="append", help="A quarter such as 2022Q4; repeatable."
+        "--quarter",
+        action="append",
+        help="A quarter of the sample, such as 2022Q4; repeatable.",
     )
-    parser.add_argument("--start", help="First quarter of a range, such as 2005Q1.")
-    parser.add_argument("--end", help="Last quarter of a range, such as 2025Q4.")
 
 
 def quarters_from_args(args):
-    """--quarter if given, else --start to --end, else the sample quarters."""
-    if args.quarter:
-        return [str(pd.Period(q, freq="Q")) for q in args.quarter]
-    if bool(args.start) != bool(args.end):
-        raise SystemExit("--start and --end must be given together")
-    if args.start:
-        return sample_quarters(
-            pd.Period(args.start, freq="Q").start_time,
-            pd.Period(args.end, freq="Q").end_time.normalize(),
+    """--quarter if given, else every sample quarter.
+
+    The sample is fixed in settings.py, so a quarter outside it is an error.
+    """
+    sample = sample_quarters()
+    if not args.quarter:
+        return sample
+    quarters = [str(pd.Period(q, freq="Q")) for q in args.quarter]
+    outside = [q for q in quarters if q not in sample]
+    if outside:
+        raise SystemExit(
+            f"{', '.join(outside)} not in the sample ({sample[0]} to {sample[-1]}). "
+            "The sample is START_DATE to END_DATE in src/settings.py."
         )
-    return sample_quarters()
+    return quarters
 
 
 def raw_quarter_dir(rdate, raw_dir=RAW_DIR):
@@ -176,6 +180,8 @@ def main(argv=None, connect=None):
     )
     add_quarter_args(parser)
     args = parser.parse_args(argv)
+    # Check the quarters before connecting to WRDS.
+    rdates = [] if args.names else [quarter_rdate(q) for q in quarters_from_args(args)]
     if connect is None:
         import wrds
 
@@ -187,7 +193,6 @@ def main(argv=None, connect=None):
         NAMES_PATH.parent.mkdir(parents=True, exist_ok=True)
         pull_names(db).to_parquet(NAMES_PATH, index=False)
     else:
-        rdates = [quarter_rdate(q) for q in quarters_from_args(args)]
         pull_s34(db, rdates, raw_dir=RAW_DIR)
     db.close()
 

@@ -2,7 +2,7 @@
 
 Figure 7 reduces the 3,072-dimensional OpenAI vectors to K = 4 and 10 by
 keeping their first K dimensions and rescaling them to unit length
-(run_relative_valuation.reduce_text). The paper instead asks the API for K
+(make_text_embeddings_k.reduce_text). The paper instead asks the API for K
 dimensions (Appendix D.2). This script makes the paper's request, so that
 src/notebooks/03_openai_embedding_dimensions.ipynb.py can compare the two.
 

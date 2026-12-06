@@ -5,14 +5,17 @@ summary of run_relative_valuation.py. For each large (10-dimensional) embedding
 model, the first bar repeats its RV of Figure 5 and the second is the RV of the
 combined model, its embeddings and the four characteristics in one ridge
 regression (`spec` = `plus_chars`). Placebo, Beta and Chars are single bars, as
-in the paper: the placebo at 10 dimensions, Beta and Chars alone. Models with
-no results (RS-L and Word2Vec, until they are estimated) are left out, with a
-warning, and the subtitle names them. With more than one quarter, the whiskers
-are +/- 1.96 standard errors of the mean over quarters. The short dark marks
-are the paper's values (2005Q1-2022Q4), read from the coordinates of its bars
-in the PDF. The style is that of src/plots/style.py.
+in the paper: the placebo at 10 dimensions, Beta and Chars alone. Bars with no
+result are left out, with a warning, and the subtitle names them, if the
+summary's metadata reports them as left out (RS-L and Word2Vec, until they are
+estimated at K = 10); otherwise they raise, as in Figure 5. With more than
+one quarter, the whiskers are +/- 1.96 standard errors of the mean over
+quarters. The short dark marks are the paper's values (2005Q1-2022Q4), read
+from the coordinates of its bars in the PDF. The style is that of
+src/plots/style.py.
 
-Reads DATA_DIR/benchmarks/relative_valuation/summary/results.parquet. Writes,
+Reads DATA_DIR/benchmarks/relative_valuation/summary/{results.parquet,
+metadata.json}. Writes,
 in FIGURE_DIR = OUTPUT_DIR/figures/figure06_relative_valuation_emb_plus_chars/:
 
     figure06_relative_valuation_emb_plus_chars.{png,pdf,csv}
@@ -28,8 +31,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import pandas as pd
-
 from benchmarks.relative_valuation.relative_valuation import CHARS
 from benchmarks.relative_valuation.run_relative_valuation import LARGE_K, OUT_DIR
 from plots import style
@@ -38,14 +39,14 @@ from plots.plot_figure5 import (
     PAPER_PERIOD,
     SINGLE,
     WINDOW,
-    bar_row,
     draw_bars,
+    load_left_out,
     load_results,
-    missing_models,
-    one_result,
     period_note,
     subtitle,
+    summary_table,
 )
+from plots.relative_valuation_bars import Bar
 from settings import config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
@@ -74,22 +75,31 @@ PAPER = {
 }
 
 
-def figure_table(results):
-    """One row per bar of the figure."""
-    missing = missing_models(results)
-    rows = []
-    for model in BARS:
-        if model in missing:
-            continue
+# How the notes name a bar of a model whose other bar is drawn.
+PARTS = {"embeddings": "alone", "plus_chars": "with chars"}
+
+
+def figure_bars(models=BARS):
+    """Placebo (at the large K), Beta and Chars single; every other model at
+    the large K, alone and with the characteristics."""
+    bars = []
+    for model in models:
         if model in SINGLE:
             k = LARGE_K if model == "placebo" else None
-            row = one_result(results, model, "embeddings", k)
-            rows.append(bar_row(model, "single", row, PAPER))
-            continue
-        for spec in ("embeddings", "plus_chars"):
-            row = one_result(results, model, spec, LARGE_K)
-            rows.append(bar_row(model, spec, row, PAPER))
-    return pd.DataFrame(rows)
+            bars.append(Bar(model, "single", "embeddings", k))
+        else:
+            for spec in ("embeddings", "plus_chars"):
+                bars.append(Bar(model, spec, spec, LARGE_K))
+    return tuple(bars)
+
+
+FIGURE_BARS = figure_bars()
+
+
+def figure_table(results, left_out=None):
+    """One row per bar of the figure. left_out (load_left_out) lists the
+    results that may be missing; without it, every bar must have a result."""
+    return summary_table(results, left_out, FIGURE_BARS, PAPER, "Figure 6")
 
 
 def plot(table):
@@ -108,13 +118,13 @@ def plot(table):
         fig,
         ax,
         "Relative valuation benchmark: embeddings combined with characteristics",
-        subtitle(table),
+        subtitle(table, FIGURE_BARS, parts=PARTS),
     )
     return fig
 
 
 def run(out_dir=OUT_DIR, output_dir=FIGURE_DIR, window=WINDOW):
-    table = figure_table(load_results(out_dir, window))
+    table = figure_table(load_results(out_dir, window), load_left_out(out_dir, window))
     table.insert(0, "window", window)
     style.save_figure(plot(table), table, output_dir, OUT_NAME)
     return table
