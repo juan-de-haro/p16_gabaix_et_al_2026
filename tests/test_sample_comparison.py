@@ -1,4 +1,4 @@
-"""Tests for sample_comparison.py on small hand-made filter logs (no WRDS needed)."""
+"""Tests for sample_comparison.py on small hand-made filter logs."""
 
 import re
 
@@ -99,7 +99,7 @@ def test_main_writes_the_six_outputs(tmp_path):
             path.parent.mkdir(parents=True, exist_ok=True)
             logs[source][layer].to_parquet(path, index=False)
     out = tmp_path / "out"
-    sc.main("2022Q4", data_dir=tmp_path, out_dir=out)
+    sc.main(["2022Q4"], data_dir=tmp_path, out_dir=out)
     assert sorted(f.name for f in out.iterdir()) == sorted(sc.OUTPUT_FILES)
 
     rules_md = (out / "sample_rules.md").read_text(encoding="utf-8")

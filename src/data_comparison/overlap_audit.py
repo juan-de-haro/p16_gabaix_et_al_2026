@@ -1,10 +1,11 @@
-"""Extension: 2022Q4 coverage and potential overlap of S12 and S34.
+"""Extension: coverage and potential overlap of S12 and S34, quarter by quarter.
 
 Thomson Reuters' S12TYPE5 mapping links each S12 fund to the 13F manager that
 files for it. If S12 and S34 are stacked, a fund's holdings can appear twice:
 once as the fund's holdings in S12 and once inside its manager's 13F holdings in
-S34. This module measures how far the two sources can overlap in the paper's
-cross section (PAPER_CROSS_SECTION_QUARTER, 2022Q4), in five groups:
+S34. This module measures how far the two sources can overlap in every sample
+quarter that has a mapping snapshot (QUARTERS, 2022Q1-2022Q4 by default), in
+five groups:
 
 - Mapping snapshot: funds and managers in S12TYPE5, and how many of the
   managers are in the clean S34 data.
@@ -50,7 +51,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-from holdings_pipeline.pull_s12type5 import load_s12type5
+from holdings_pipeline.preprocess_s34 import QUARTERS as SAMPLE_QUARTERS
+from holdings_pipeline.pull_s12type5 import load_s12type5, snapshot_quarters
 from holdings_pipeline.pull_s12type5 import raw_file as mapping_file
 from settings import PAPER_CROSS_SECTION_QUARTER, config
 
@@ -58,6 +60,8 @@ DATA_DIR = Path(config("DATA_DIR"))
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 OUT_DIR = OUTPUT_DIR / "data_comparison"
 OUTPUT_FILES = ("overlap_audit.parquet", "overlap_audit.md", "overlap_audit.tex")
+PAPER_QUARTER = str(pd.Period(PAPER_CROSS_SECTION_QUARTER, freq="Q"))
+QUARTERS = tuple(q for q in SAMPLE_QUARTERS if q in set(snapshot_quarters()))
 HOLDING_COLUMNS = ["investor_id", "permco", "dollar_holding"]
 # A manager-firm group counts as larger in S12 than in S34 only beyond 1%, to
 # leave room for rounding and pricing differences (as in the exploratory audit).
@@ -278,13 +282,21 @@ def display_table(stats):
 
 
 def to_markdown(stats):
-    """Markdown table with one header row per section."""
-    lines = ["| Statistic | Value | Out of | Share |", "|---|---:|---:|---:|"]
-    for section, rows in display_table(stats).groupby("section", sort=False):
-        lines.append(f"| **{section}** | | | |")
-        for r in rows.itertuples(index=False):
-            lines.append(f"| {r.statistic} | {r.value} | {r.out_of} | {r.share} |")
-    lines += ["", f"*{NOTE}*"]
+    """Markdown tables, one per quarter, with one header row per section."""
+    lines = []
+    for quarter, table in stats.groupby("quarter", sort=True):
+        lines += [
+            f"### {quarter}",
+            "",
+            "| Statistic | Value | Out of | Share |",
+            "|---|---:|---:|---:|",
+        ]
+        for section, rows in display_table(table).groupby("section", sort=False):
+            lines.append(f"| **{section}** | | | |")
+            for r in rows.itertuples(index=False):
+                lines.append(f"| {r.statistic} | {r.value} | {r.out_of} | {r.share} |")
+        lines.append("")
+    lines.append(f"*{NOTE}*")
     return "\n".join(lines) + "\n"
 
 
@@ -320,25 +332,40 @@ def to_latex(stats):
     return "\n".join(lines) + "\n"
 
 
-def write_outputs(stats, out_dir=OUT_DIR):
-    """Write the statistics as Parquet, Markdown and LaTeX."""
+def write_outputs(stats, out_dir=OUT_DIR, latex_quarter=PAPER_QUARTER):
+    """Write the statistics as Parquet, Markdown and LaTeX.
+
+    Parquet and Markdown cover every quarter; the LaTeX table shows latex_quarter,
+    or the last quarter if the statistics do not include it.
+    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     stats.to_parquet(out_dir / "overlap_audit.parquet", index=False)
     (out_dir / "overlap_audit.md").write_text(to_markdown(stats), encoding="utf-8")
-    (out_dir / "overlap_audit.tex").write_text(to_latex(stats), encoding="utf-8")
+    if latex_quarter not in set(stats["quarter"]):
+        latex_quarter = max(stats["quarter"])
+    one_quarter = stats[stats["quarter"].eq(latex_quarter)]
+    (out_dir / "overlap_audit.tex").write_text(to_latex(one_quarter), encoding="utf-8")
 
 
-def main(quarter=PAPER_CROSS_SECTION_QUARTER, data_dir=DATA_DIR, out_dir=OUT_DIR):
-    """Run the audit for one quarter, write the outputs and print the table."""
+def audit_quarter(quarter, data_dir=DATA_DIR):
+    """The statistics of one quarter, after the input checks."""
     inputs = load_inputs(quarter, data_dir)
     check_inputs(**inputs, quarter=quarter)
     stats = overlap_statistics(**inputs)
     stats.insert(0, "quarter", str(pd.Period(quarter, freq="Q")))
+    return stats
+
+
+def main(quarters=QUARTERS, data_dir=DATA_DIR, out_dir=OUT_DIR):
+    """Run the audit for the quarters, write the outputs and print the tables."""
+    stats = pd.concat([audit_quarter(q, data_dir) for q in quarters], ignore_index=True)
     write_outputs(stats, out_dir)
-    table = display_table(stats).drop(columns="section")
-    table.columns = ["Statistic", "Value", "Out of", "Share"]
-    print(table.to_string(index=False))
+    for quarter, table in stats.groupby("quarter", sort=True):
+        shown = display_table(table).drop(columns="section")
+        shown.columns = ["Statistic", "Value", "Out of", "Share"]
+        print(f"{quarter}:")
+        print(shown.to_string(index=False))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """Extension, part 1: our S12 and S34 samples next to the paper's FactSet sample.
 
-Two tables for the paper's cross section (PAPER_CROSS_SECTION_QUARTER, 2022Q4):
+Two tables, for the sample quarters of the comparison:
 
 - Rules: every data source and sample rule the paper discloses (Section 5.1
   and Appendix D), what we do with S12 and with S34, and whether we apply the
@@ -15,7 +15,9 @@ Two tables for the paper's cross section (PAPER_CROSS_SECTION_QUARTER, 2022Q4):
       DATA_DIR/preprocessed/filter_log/<YYYYQn>.parquet      (preprocess.py)
       DATA_DIR/preprocessed_s34/filter_log/<YYYYQn>.parquet  (preprocess_s34.py)
   A step that a source does not have is left blank; a step missing from a log
-  stops the run, so a renamed step cannot silently empty a row.
+  stops the run, so a renamed step cannot silently empty a row. The counts
+  cover every sample quarter; the LaTeX table shows the paper's cross section
+  (PAPER_CROSS_SECTION_QUARTER, 2022Q4).
 
 Outputs, in OUTPUT_DIR/data_comparison/:
     sample_rules.parquet, sample_rules.md   all the rules
@@ -23,7 +25,8 @@ Outputs, in OUTPUT_DIR/data_comparison/:
     sample_rules_filters.tex                firm universe, sample filters, data
                                             issues (two LaTeX tables, so each
                                             fits on a page)
-    sample_counts.parquet, sample_counts.md, sample_counts.tex
+    sample_counts.parquet, sample_counts.md  every sample quarter
+    sample_counts.tex                        the paper's cross section
 
 Usage (from the project root):
 
@@ -39,6 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
+from holdings_pipeline.preprocess_s34 import QUARTERS
 from settings import PAPER_CROSS_SECTION_QUARTER, config
 
 DATA_DIR = Path(config("DATA_DIR"))
@@ -431,18 +435,23 @@ def _count(x):
 
 
 def counts_markdown(counts):
-    """Markdown table of the counts, one header row per section."""
+    """Markdown tables of the counts, one per quarter, one header row per section."""
     header = [f"{s.upper()} {c}" for s in SOURCES for c in COUNTS]
-    lines = [
-        "| Step | " + " | ".join(header) + " |",
-        "|---|" + "---:|" * len(header),
-    ]
-    for section, rows in counts.groupby("section", sort=False):
-        lines.append(f"| **{section}** |" + " |" * len(header))
-        for r in rows.to_dict("records"):
-            cells = [_count(r[f"{s}_{c}"]) for s in SOURCES for c in COUNTS]
-            lines.append(f"| {r['step']} | " + " | ".join(cells) + " |")
-    return "\n".join(lines) + "\n"
+    lines = []
+    for quarter, table in counts.groupby("quarter", sort=True):
+        lines += [
+            f"### {quarter}",
+            "",
+            "| Step | " + " | ".join(header) + " |",
+            "|---|" + "---:|" * len(header),
+        ]
+        for section, rows in table.groupby("section", sort=False):
+            lines.append(f"| **{section}** |" + " |" * len(header))
+            for r in rows.to_dict("records"):
+                cells = [_count(r[f"{s}_{c}"]) for s in SOURCES for c in COUNTS]
+                lines.append(f"| {r['step']} | " + " | ".join(cells) + " |")
+        lines.append("")
+    return "\n".join(lines)
 
 
 def counts_latex(counts):
@@ -466,8 +475,12 @@ def counts_latex(counts):
     return "\n".join(lines) + "\n"
 
 
-def write_outputs(rules, counts, out_dir=OUT_DIR):
-    """Write both tables as Parquet, Markdown and LaTeX."""
+def write_outputs(rules, counts, out_dir=OUT_DIR, latex_quarter=QUARTER):
+    """Write both tables as Parquet, Markdown and LaTeX.
+
+    The LaTeX counts table shows latex_quarter, or the last quarter if the counts
+    do not include it.
+    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     rules.to_parquet(out_dir / "sample_rules.parquet", index=False)
@@ -477,17 +490,28 @@ def write_outputs(rules, counts, out_dir=OUT_DIR):
         (out_dir / f"{name}.tex").write_text(rules_latex(part), encoding="utf-8")
     counts.to_parquet(out_dir / "sample_counts.parquet", index=False)
     (out_dir / "sample_counts.md").write_text(counts_markdown(counts), encoding="utf-8")
-    (out_dir / "sample_counts.tex").write_text(counts_latex(counts), encoding="utf-8")
+    if latex_quarter not in set(counts["quarter"]):
+        latex_quarter = max(counts["quarter"])
+    one_quarter = counts[counts["quarter"].eq(latex_quarter)]
+    (out_dir / "sample_counts.tex").write_text(
+        counts_latex(one_quarter), encoding="utf-8"
+    )
 
 
-def main(quarter=QUARTER, data_dir=DATA_DIR, out_dir=OUT_DIR):
-    """Build both tables for one quarter, write them and print the counts."""
+def main(quarters=QUARTERS, data_dir=DATA_DIR, out_dir=OUT_DIR):
+    """Build both tables for the quarters, write them and print the counts."""
     rules = rules_table()
-    counts = counts_table(load_logs(quarter, data_dir))
-    counts.insert(0, "quarter", str(pd.Period(quarter, freq="Q")))
+    counts = []
+    for quarter in quarters:
+        table = counts_table(load_logs(quarter, data_dir))
+        table.insert(0, "quarter", str(pd.Period(quarter, freq="Q")))
+        counts.append(table)
+    counts = pd.concat(counts, ignore_index=True)
     write_outputs(rules, counts, out_dir)
-    shown = counts.drop(columns=["quarter", "section"]).set_index("step")
-    print(shown.map(_count).to_string())
+    for quarter, table in counts.groupby("quarter", sort=True):
+        shown = table.drop(columns=["quarter", "section"]).set_index("step")
+        print(f"{quarter}:")
+        print(shown.map(_count).to_string())
 
 
 if __name__ == "__main__":

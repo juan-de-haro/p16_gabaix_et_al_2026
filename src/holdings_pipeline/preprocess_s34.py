@@ -10,8 +10,8 @@ writes the same six tables to a parallel folder:
         holdings, investors, firm_quarterly, firm_quarterly_jkp_full,
         firm_names, filter_log
 
-It builds only the paper's cross section (PAPER_CROSS_SECTION_QUARTER, 2022Q4),
-the one quarter the S34 pull downloads. Two inputs differ from S12:
+It builds every sample quarter, START_DATE to END_DATE in settings.py, as
+preprocess.py does for S12. Two inputs differ from S12:
 
 - log_h, the log dollar holding, is added to the holdings: the S12 cleaning
   writes it, the S34 cleaning does not, and the RS embeddings need it.
@@ -21,9 +21,11 @@ the one quarter the S34 pull downloads. Two inputs differ from S12:
 
 Usage (from the project root):
 
-    uv run python src/holdings_pipeline/preprocess_s34.py
+    uv run python src/holdings_pipeline/preprocess_s34.py --quarter 2022Q4
+    uv run python src/holdings_pipeline/preprocess_s34.py      # every sample quarter
 """
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -39,18 +41,16 @@ from holdings_pipeline.preprocess import (
     quarter_end,
     save_quarter,
 )
-from settings import PAPER_CROSS_SECTION_QUARTER, config
+from holdings_pipeline.pull_s34 import sample_quarters
+from settings import config
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUT_DIR = DATA_DIR / "preprocessed_s34"
-QUARTER = str(pd.Period(PAPER_CROSS_SECTION_QUARTER, freq="Q"))
 # The quarters this module builds, and so the quarters of the S12/S34 comparison.
-# For now only the paper's cross section; every sample quarter once S34 follows
-# the sample period in settings.py.
-QUARTERS = (QUARTER,)
+QUARTERS = tuple(sample_quarters())
 
 
-def input_files(quarter=QUARTER, data_dir=DATA_DIR):
+def input_files(quarter, data_dir=DATA_DIR):
     """Paths of the clean S34 and JKP inputs for one quarter."""
     clean = Path(data_dir) / "clean"
     s34 = clean / "s34" / str(pd.Period(quarter, freq="Q"))
@@ -62,7 +62,7 @@ def input_files(quarter=QUARTER, data_dir=DATA_DIR):
     }
 
 
-def load_quarter(quarter=QUARTER, data_dir=DATA_DIR):
+def load_quarter(quarter, data_dir=DATA_DIR):
     """The inputs of preprocess_quarter, built from the clean S34 tables."""
     files = input_files(quarter, data_dir)
     holdings = pd.read_parquet(files["holdings"])
@@ -79,7 +79,7 @@ def load_quarter(quarter=QUARTER, data_dir=DATA_DIR):
     }
 
 
-def run(quarter=QUARTER, data_dir=DATA_DIR, out_dir=OUT_DIR, min_degree=MIN_DEGREE):
+def run(quarter, data_dir=DATA_DIR, out_dir=OUT_DIR, min_degree=MIN_DEGREE):
     """Preprocess one S34 quarter and save its tables; returns them."""
     quarter = str(pd.Period(quarter, freq="Q"))
     inputs = load_quarter(quarter, data_dir)
@@ -88,7 +88,16 @@ def run(quarter=QUARTER, data_dir=DATA_DIR, out_dir=OUT_DIR, min_degree=MIN_DEGR
     return tables
 
 
+def main(argv=None):
+    """Preprocess one quarter (--quarter) or every sample quarter."""
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--quarter", help="A quarter such as 2022Q4.")
+    args = parser.parse_args(argv)
+    for quarter in [args.quarter] if args.quarter else QUARTERS:
+        log = run(quarter)["filter_log"].set_index("step")
+        print(f"S34 {quarter}:")
+        print(log[["n_obs", "n_investors", "n_firms"]].to_string())
+
+
 if __name__ == "__main__":
-    log = run()["filter_log"].set_index("step")
-    print(f"S34 {QUARTER}:")
-    print(log[["n_obs", "n_investors", "n_firms"]].to_string())
+    main()

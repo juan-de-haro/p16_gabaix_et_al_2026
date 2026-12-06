@@ -399,7 +399,12 @@ def task_s12type5():
 
 def task_overlap_audit():
     """Extension: 2022Q4 coverage and potential overlap of S12 and S34."""
-    from data_comparison.overlap_audit import OUT_DIR, OUTPUT_FILES, input_files
+    from data_comparison.overlap_audit import (
+        OUT_DIR,
+        OUTPUT_FILES,
+        QUARTERS,
+        input_files,
+    )
 
     script = "src/data_comparison/overlap_audit.py"
     return {
@@ -407,7 +412,7 @@ def task_overlap_audit():
         "file_dep": [
             script,
             "src/holdings_pipeline/pull_s12type5.py",
-            *input_files().values(),
+            *(path for q in QUARTERS for path in input_files(q).values()),
         ],
         "targets": [OUT_DIR / name for name in OUTPUT_FILES],
         "clean": True,
@@ -416,29 +421,42 @@ def task_overlap_audit():
 
 
 def task_preprocess_s34():
-    """Apply the common sample filters to the clean S34 tables of 2022Q4."""
+    """Apply the common sample filters to the clean S34 tables, one quarter each."""
     from holdings_pipeline.preprocess import TABLES
-    from holdings_pipeline.preprocess_s34 import OUT_DIR, QUARTER, input_files
+    from holdings_pipeline.preprocess_s34 import OUT_DIR, QUARTERS, input_files
 
-    return {
-        "actions": [[sys.executable, "src/holdings_pipeline/preprocess_s34.py"]],
-        "file_dep": [
-            "src/holdings_pipeline/preprocess_s34.py",
-            "src/holdings_pipeline/preprocess.py",
-            *input_files().values(),
-        ],
-        "targets": [OUT_DIR / table / f"{QUARTER}.parquet" for table in TABLES],
-        "clean": True,
-        "verbosity": 2,
-    }
+    script = "src/holdings_pipeline/preprocess_s34.py"
+    for q in QUARTERS:
+        yield {
+            "name": q,
+            "actions": [[sys.executable, script, "--quarter", q]],
+            "file_dep": [
+                script,
+                "src/holdings_pipeline/preprocess.py",
+                *input_files(q).values(),
+            ],
+            "targets": [OUT_DIR / table / f"{q}.parquet" for table in TABLES],
+            "clean": True,
+            "verbosity": 2,
+        }
 
 
 def task_sample_comparison():
     """Extension: our S12 and S34 sample rules and counts next to the paper's."""
-    from data_comparison.sample_comparison import OUT_DIR, OUTPUT_FILES, log_files
+    from data_comparison.sample_comparison import (
+        OUT_DIR,
+        OUTPUT_FILES,
+        QUARTERS,
+        log_files,
+    )
 
     script = "src/data_comparison/sample_comparison.py"
-    logs = [path for layers in log_files().values() for path in layers.values()]
+    logs = [
+        path
+        for q in QUARTERS
+        for layers in log_files(q).values()
+        for path in layers.values()
+    ]
     return {
         "actions": [[sys.executable, script]],
         "file_dep": [script, *logs],

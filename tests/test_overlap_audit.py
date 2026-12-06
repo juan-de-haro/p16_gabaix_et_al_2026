@@ -1,4 +1,4 @@
-"""Tests for overlap_audit.py on small hand-made data (no WRDS needed).
+"""Tests for overlap_audit.py on small hand-made data.
 
 Five mapped funds: 11 and 12 file through manager 1, 13 through manager 2, 16
 through manager 3, and 14 through manager 9, which is not in S34. Fund 15 holds
@@ -141,7 +141,7 @@ def test_main_writes_the_three_outputs(tmp_path):
         path.parent.mkdir(parents=True, exist_ok=True)
         data[name].to_parquet(path, index=False)
     out = tmp_path / "out"
-    oa.main("2022Q4", data_dir=tmp_path, out_dir=out)
+    oa.main(["2022Q4"], data_dir=tmp_path, out_dir=out)
 
     stats = pd.read_parquet(out / "overlap_audit.parquet")
     assert len(stats) == len(EXPECTED) + 3  # plus the three ratio quantiles

@@ -98,14 +98,15 @@ def test_firm_names_list_the_firms_without_names(out):
     assert names["name"].isna().all()
 
 
-SAVED = {table: p.OUT_DIR / table / f"{p.QUARTER}.parquet" for table in TABLES}
+def _saved(quarter):
+    return {table: p.OUT_DIR / table / f"{quarter}.parquet" for table in TABLES}
 
 
-@pytest.mark.skipif(
-    not all(path.exists() for path in SAVED.values()),
-    reason="requires the S34 preprocessed tables built from WRDS data",
-)
-def test_saved_tables_meet_the_layer_3_guarantees():
-    tables = {table: pd.read_parquet(path) for table, path in SAVED.items()}
+@pytest.mark.parametrize("quarter", p.QUARTERS)
+def test_saved_tables_meet_the_layer_3_guarantees(quarter):
+    saved = _saved(quarter)
+    if not all(path.exists() for path in saved.values()):
+        pytest.skip("requires the S34 preprocessed tables built from WRDS data")
+    tables = {table: pd.read_parquet(path) for table, path in saved.items()}
     check_alignment(tables)
     check_holdings(tables["holdings"])  # the paper's 20x20 minimum degree
