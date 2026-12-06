@@ -41,8 +41,9 @@ tests, and this handoff are intended to be shared through the repository.
 
 1. Set up the repository's Python dependencies from `uv.lock`, and activate the
    project environment. Create a local, Git-ignored `.env` from `.env.example`.
-   Set your WRDS username and `S34_HISTORICAL_FALLBACK=False` (the 2022 sample
-   dates are set in `src/settings.py`). Configure WRDS authentication locally.
+   Set your WRDS username (the 2022 sample dates are set in `src/settings.py`,
+   and S34 runs without the historical-CUSIP fallback by default). Configure
+   WRDS authentication locally.
 2. From the repository root, run:
 
    ```bash

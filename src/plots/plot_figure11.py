@@ -120,7 +120,7 @@ def plot(table):
         fig,
         ax,
         "Return comovement benchmark: RS-L-Min at high dimensions",
-        f"S12 funds, {period_note(table)}; the band is the 95% interval.",
+        f"Retrospective S12 sample, {period_note(table)}; band: 95% interval.",
         kind="lines",
     )
     return fig

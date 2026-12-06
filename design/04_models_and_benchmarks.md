@@ -1,6 +1,26 @@
 # Layer 4: Models and Benchmarks
 
-> **Status:** The relative valuation benchmark is implemented (`uv run doit relative_valuation`). The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`), and so are the text-based embeddings of the firm names (`uv run doit -n 2 -P thread text_embeddings`). The placebo embeddings are implemented (`uv run doit placebo_embeddings`), and so are the return comovement benchmark with Figures 9, 10 and 11 (`uv run doit return_comovement`) and the managed portfolio benchmark with Figures 12 and 13 (`uv run doit managed_portfolio`), except for RS-L and Word2Vec, which the return comovement benchmark scores once their embeddings are saved. The other layer 4 interfaces remain to be designed.
+> **Status:** The relative valuation benchmark is implemented (`uv run doit relative_valuation`). The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`), and so are the RS-L embeddings (`uv run doit rs_l_embeddings`) and the text-based embeddings of the firm names (`uv run doit -n 2 -P thread text_embeddings`). The placebo embeddings are implemented (`uv run doit placebo_embeddings`), and so are the return comovement benchmark with Figures 9, 10 and 11 (`uv run doit return_comovement`) and the managed portfolio benchmark with Figures 12 and 13 (`uv run doit managed_portfolio`), except for RS-L and Word2Vec, which the return comovement benchmark scores once their embeddings are saved. The other layer 4 interfaces remain to be designed.
+
+Return comovement is a retrospective association, not a point-in-time trading
+backtest. The runner verifies embedding metadata against current holdings and
+asset files, and records retained S12 investor FDATE coverage and late vintages.
+FDATE is not a verified public release date. A point-in-time sensitivity requires
+rebuilding preprocessing and embeddings using a justified as-of information
+set; filtering after fitting full-sample embeddings would not remove leakage.
+See [Timing: a retrospective benchmark](#timing-a-retrospective-benchmark).
+
+The return benchmark uses a deterministic 80/20 split of sorted firm IDs;
+sharing the identical split with relative valuation is optional, not assumed
+to be a paper requirement. It selects one ridge penalty per model and quarter
+using the mean cross-validated score over the three months; this is an
+interpretation of the paper's quarterly wording. Its primary score uses the
+variance ratio of equation (17), while SSE R² is a separate diagnostic, as in
+the relative valuation benchmark. Only return quarters with both t and t-1
+inside the configured sample are included: a 2022-only run covers Q2–Q4,
+not the paper's full historical interval. Figure period labels show the
+actual included window.
+
 
 **Goal:** estimate the models and run the benchmarks on the layer 3 preprocessed tables. This layer is analysis, not cleaning. It reads only layer 3 tables (and model outputs); the one exception is `firm_monthly`, read from layer 2 because the comovement benchmark needs every CRSP firm. The preprocessed tables are already the input of every model and benchmark, so there is no separate folder of application inputs (no `_data/app/`). The steps used by only some models or benchmarks run in memory, inside their own script: centered log holdings for the RS-L models, winsorizing firm characteristics, and train/test splits (see [03_preprocessing.md](03_preprocessing.md#what-this-layer-does-not-do)).
 
@@ -23,7 +43,7 @@
 | Application | Built from | Input |
 |---|---|---|
 | Recommender system (RS), PCA variants | `holdings` | Investor × firm matrix built in memory; see [Recommender system embeddings](#recommender-system-embeddings) |
-| Recommender system, RS-L | `holdings` | TBD (regularized, ten-fold cross-validation) |
+| Recommender system, RS-L | `holdings` | Held positions only, as sparse matrices built in memory; see [RS-L embeddings](#rs-l-embeddings) |
 | Word2Vec, PS-BERT | `holdings` | TBD |
 | OS-BERT | `holdings` | TBD |
 | Text embeddings (OpenAI, Cohere) | `firm_names` | CRSP company name of each firm, 2022Q4 only; see [Text-based embeddings](#text-based-embeddings) |
@@ -42,7 +62,7 @@ Every embedding model writes the same three tables and a metadata file, one file
 
 - Keys are unique and non-null, and every `emb_*` value is finite.
 - `asset_embeddings` has exactly the firms of `_data/preprocessed/holdings/YYYYQn.parquet`, and `investor_embeddings` exactly its investors. The relative valuation benchmark already accepts `asset_embeddings` as is ([handoff §5](q4_firm_matching_valuation_handoff.md#5-interface-for-asset-embeddings)).
-- `emb_0` is the first (most important) dimension. For nested models (PCA), a model with K dimensions is the first K columns.
+- `emb_0` is the first (most important) dimension. For nested models (PCA, placebo), a model with K dimensions is the first K columns. A model that is not nested (RS-L) is estimated separately for each K, and each K is its own `{model}`, such as `rs_l_k4`, so every model keeps this format.
 - `components` is written only by models that have one (the PCA variants). `k` is the dimension number (1 = `emb_0`), so `cumulative_explained_variance` at `k` is the share explained by a model with `k` dimensions. It produces Figure 3 directly.
 - Embeddings from different quarters are **not comparable** without alignment: each quarter is estimated separately, and the embeddings are identified only up to rotation and sign.
 
@@ -61,7 +81,7 @@ Each run writes a JSON file recording what it used and what it wrote, so anyone 
 
 To compare your run with a colleague's: equal `content_sha256` means the same input data; equal output hashes (with the versions pinned in `uv.lock`) mean the same embeddings. The saved-output tests fail if the preprocessed holdings changed after the embeddings were estimated.
 
-`{model}` is one of `rs_binary`, `rs_ranks`, `rs_l_0`, `rs_l_min` (implemented first), `openai`, `cohere` (text-based, asset table only), `placebo`, later `rs_l`, `word2vec`, `ps_bert`, `os_bert`.
+`{model}` is one of `rs_binary`, `rs_ranks`, `rs_l_0`, `rs_l_min` (implemented first), `rs_l_k4`, `rs_l_k6`, `rs_l_k10` (RS-L, one per K), `openai`, `cohere` (text-based, asset table only), `placebo`, later `word2vec`, `ps_bert`, `os_bert`.
 
 ## Recommender system embeddings
 
@@ -74,7 +94,7 @@ PCA variants of the recommender system: RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min
 - **Reads:** `_data/preprocessed/holdings/YYYYQn.parquet` only
 - **Writes:** the three tables of [Model outputs](#model-outputs-common-format)
 - **Paper reference:** Section 3.2 (pp. 12–13), equation (7); Table 1; Appendix B, step 4 (normalization); Appendix D.1.3 (centered log holdings); Section 6.1 and Figure 3 (explained variance)
-- **Not covered here:** RS-L, which estimates equation (7) on positive positions only, with regularization chosen by ten-fold cross-validation. It is not nested in K, so it needs a separate estimate for each dimension. It will be specified separately.
+- **Not covered here:** RS-L, which is not a PCA; see [RS-L embeddings](#rs-l-embeddings).
 
 ### Input
 
@@ -137,6 +157,60 @@ Share of the variance of the holdings explained (`cumulative_explained_variance`
 ### Open points
 
 - **Investor fixed effect in RS-Ranks.** The paper sets δ_i = 0 explicitly only for RS-Binary. For RS-Ranks it says only "PCA". We use plain PCA (columns centered only) for both. If Figure 3 does not match the paper for RS-Ranks, try also removing row means.
+
+## RS-L embeddings
+
+The last recommender system variant (Section 3.2, p. 13; Table 1): equation (7) on log dollar holdings, summed over **held positions only** (the intensive margin), estimated by alternating least squares (Appendix B) with the regularization chosen by ten-fold cross-validation. It is used in the benchmarks (Figures 5–7, 9, 10, 12), not in Figure 3.
+
+- **Script:** `src/embeddings/make_rs_l_embeddings.py`. It imports the shared steps (input checks, centered log holdings, the RS-L-0 PCA, the metadata helpers) from `make_rs_embeddings.py`.
+- **Run:** `uv run python src/embeddings/make_rs_l_embeddings.py --quarter 2022Q4 --dimensions 4`. One quarter and one K per run: about 20 s for K = 4, 35 s for K = 6 and 75–95 s for K = 10 in the quarters of 2022, about 2 minutes a quarter for the three. Other jobs on the machine slow it down a lot: a 2022Q4 run with K = 10 took 308 s while another project's jobs held the load average near 50. A run uses every core, so run them one at a time: `uv run doit rs_l_embeddings` runs every quarter × K as subtasks (`rs_l_embeddings:k4:2022Q4`, …).
+- **Tests:** `uv run pytest tests/test_rs_l_embeddings.py`
+- **Reads:** `_data/preprocessed/holdings/YYYYQn.parquet` only, with the same input checks as the PCA variants
+- **Writes:** `asset`, `investor` and `metadata` of [Model outputs](#model-outputs-common-format) to `_data/embeddings/rs_l_k{K}/`, for K = 4, 6, 10. No `components` table: RS-L is not a PCA.
+- **Paper reference:** Section 3.2 (pp. 12–13), equation (7); Table 1; Appendix B, equations (B1)–(B9); Appendix D.1.3
+
+### Objective
+
+Equation (B1) without the target task (ϕ = 0):
+
+ϕ_h Σ_i Σ_{a ∈ N_i} (h_ia − λ_iᵀx_a − δ_i − δ_a)² + η_λ/(IK) Σ_i λ_iᵀλ_i + η_x/(AK) Σ_a x_aᵀx_a,
+
+with ϕ_h = 1/(N_h σ_h²), N_h the number of held positions and σ_h² the variance of h over them. The first term is the mean squared error as a share of the variance of h. The fixed effects are not regularized.
+
+### Steps
+
+1. **Input h:** the centered, winsorized log holdings ĥ of Appendix D.1.3 on the held positions, exactly as for RS-L-0 and RS-L-Min ([step 2 above](#steps)). Appendix D.1.3 applies to the whole sample, and the ALS still estimates δ_i and δ_a.
+2. **Start at RS-L-0** (Appendix B): the K-dimensional PCA of ĥ with zeros at the positions not held, its asset fixed effect (the column means, which are zero on the full sample because ĥ has firm means zero) and δ_i = 0. Only K singular vectors are needed, so a truncated SVD (`scipy.sparse.linalg.svds`, ARPACK, fixed start vector) of the sparse matrix with its column means removed replaces the full dense SVD of the PCA script; a test checks that the two agree to 10⁻¹⁰.
+3. **Iterate** the investor step (B4), which solves for (λ_i, δ_i) given (x_a, δ_a), and the asset step, which solves for (x_a, δ_a) given (λ_i, δ_i). Each is a ridge regression per investor or firm, with a (K + 1) × (K + 1) system (solved by Cholesky) and no penalty on the fixed effect. **(B8) as printed has a typo:** it writes λ̄ᵀλ̄ over every investor, but the first-order condition (B7) multiplies the whole residual by 1(a ∈ N_i), so its solution sums λ̄_i λ̄_iᵀ only over the investors that hold a. We solve (B7); a test checks both first-order conditions at the converged fit. The two steps are compiled with numba and run in parallel over investors or firms; each system is solved on its own, so the result does not depend on the number of threads. Dividing the first-order conditions by ϕ_h turns the penalties into ridges of η_λ N_h σ_h²/(IK) and η_x N_h σ_h²/(AK). Stop when the objective falls by less than `TOL` = 10⁻⁶ of its value in one iteration (at most `MAX_ITER` = 1,000 iterations).
+4. **Cross-validate (η_λ, η_x)** over ten folds of the held positions, **stratified by investor**: each investor's positions are shuffled and dealt to the folds in turn, so every investor keeps at least 90% of its positions (rounded down, so at least 18) for training. Each fold is held out in turn; the model is estimated on the other positions, starting from RS-L-0 on those same positions, and predicts the held-out ĥ. The chosen η minimizes the mean squared error averaged over the folds. The folds are seeded with `np.random.SeedSequence(32800, spawn_key=(year, quarter))`, the same for every K, so a quarter's folds do not depend on what else was run.
+5. **One η, not two.** Scaling λ by c and x by 1/c leaves the fit unchanged, and the penalty is then minimized at a c that makes it depend on η_λ and η_x only through their product. Every pair with the same product gives the same predictions as η_λ = η_x = √(product), so the search is over η_λ = η_x = η, on the grid `ETA_GRID` = {0.01, 0.03, 0.1, 0.3, 1, 3, 10}. A test checks the invariance numerically. The run warns if the chosen η is on the edge of the grid; 0.01 was added because 2022Q3 with K = 4 chose 0.03 when the grid started there.
+6. **Re-estimate** on all held positions at the chosen η, from RS-L-0.
+7. **Normalize** (Appendix B, step 4): scale and rotate so that (1/A) xᵀx = I_K, keeping λxᵀ unchanged. Of the rotations that keep this, take the one that makes λᵀλ diagonal with decreasing elements, so `emb_0` is the dimension that explains the most variance, as in PCA.
+8. **Fix the sign** of each dimension as for the PCA variants (largest asset embedding in absolute value positive).
+
+### Choices the paper does not state
+
+- **Fold unit:** held positions, stratified by investor, as is usual for recommender systems (a held-out investor or firm would have no embedding to predict with).
+- **Grid, and per quarter:** the paper gives neither. η is chosen separately for each quarter and K, like the estimation itself. η = 0 is left out: on 2022Q4 with K = 10 the unregularized fit has a held-out error about 40 times the variance of ĥ, because an investor keeps as few as 18 training positions for K + 1 parameters.
+- **Every fit starts from RS-L-0**, as Appendix B says, including each η of the cross-validation. Starting each η from the solution of the previous (larger) η halves the iterations but changes the result: on 2022Q4 with K = 4, η = 10 shrinks the embeddings to zero, and the fits at η = 3 and η = 1 that start there stay stuck (held-out error 0.491 instead of 0.416 and 0.332).
+- **Speed:** each half-step is one ridge regression per investor or firm, run in parallel with numba (capped at 10 threads: the efficiency cores of Apple Silicon slow the others down). The layouts by investor and by firm are built once per sample and shared by the RS-L-0 start and the seven η. The kernels are limited by memory, so what is left is the number of iterations, about 10,000 a quarter for the three K.
+- **Convergence:** relative fall in the objective. The cross-validation fits use `CV_TOL` = 10⁻⁵: on one fold of 2022Q4 with K = 10, 10⁻⁶ moved the held-out errors by at most 0.3% of the variance of ĥ, did not change their ranking, and took 2 to 3 times longer.
+
+### Run metadata
+
+As for the PCA variants, plus `n_folds`, `folds`, `eta_grid`, `root_seed`, `tol`, `cv_tol` and `max_iter` under `parameters`, scipy under `versions`, and an `estimation` key: the chosen `eta_lambda` and `eta_x`, the mean held-out error (and its standard deviation across folds, and the mean number of iterations) for every η, whether every fit converged, and the final fit's iterations, objective and in-sample R² of ĥ.
+
+### First run (2022Q4)
+
+10,662 investors × 2,088 firms, 1.43 million held positions, variance of ĥ 0.567. Held-out mean squared error of ĥ, mean of the 10 folds (chosen η in bold):
+
+| K | η = 0.01 | 0.03 | 0.1 | 0.3 | 1 | 3 | 10 | Final fit: iterations, in-sample R² |
+|---|---|---|---|---|---|---|---|---|
+| 4 | 0.2986 | 0.2973 | **0.2969** | 0.3024 | 0.3315 | 0.4156 | 0.4914 | 128, 0.522 |
+| 6 | 0.2863 | 0.2832 | **0.2811** | 0.2831 | 0.3033 | 0.3756 | 0.4913 | 201, 0.569 |
+| 10 | 0.2845 | 0.2746 | 0.2673 | **0.2642** | 0.2727 | 0.3219 | 0.4434 | 136, 0.621 |
+
+The chosen η is inside the grid for every K, and in every quarter of 2022: 0.1 for K = 4 and 6 (0.03 for K = 4 in 2022Q3, by 0.0002, well below the standard deviation across folds of about 0.002), 0.3 for K = 10. The first version (numpy and scipy.sparse, one core) took 14 minutes for K = 4 and gave the same embeddings to 10⁻¹³. The four quarters of 2022 took 7 minutes with the six-point grid (14–16 s for K = 4, 20–26 s for K = 6, 50–65 s for K = 10, more for the larger quarters); η = 0.01 adds about 30%. The check against the paper (relative valuation R² of 0.545 at K = 4 in Figure 5 and 0.620 in Figure 7 for 2022Q4, issue #19) needs the benchmarks to read `_data/embeddings/rs_l_k*/`.
 
 ## Text-based embeddings
 
@@ -208,7 +282,7 @@ Do firms that are close in embedding space move together? The return comovement 
 - **Run:** `uv run doit firm_monthly return_comovement figures:figure09_return_comovement figures:figure10_return_comovement_emb_plus_chars figures:figure11_return_comovement_high_dim`. One subtask per return quarter (`return_comovement:2022Q4`, about 5 seconds each) and `return_comovement:summary`, which pools them. By hand: `uv run python src/benchmarks/return_comovement.py --quarter 2022Q4`, then `--summary`, then the plot scripts.
 - **Tests:** `uv run pytest tests/test_firm_monthly.py tests/test_return_comovement.py tests/test_plot_figure9_11.py`
 - **Quarters:** every return quarter t with t − 1 and t in the sample (2022Q2–2022Q4 for the 2022 sample: 9 months). The summary has two windows: `paper`, the return quarters of the paper's sample, `PAPER_SAMPLE_QUARTERS` in `settings.py` (t − 1 and t in 2005Q1–2022Q4), which Figure 9 draws; and `sample`, every quarter scored. They are equal while the sample is inside 2005–2022.
-- **Reads:** `_data/clean/crsp/firm_monthly.parquet` (the months of t), `_data/preprocessed/firm_quarterly/` (t − 1: the universe and the characteristics), and the saved asset embeddings of t − 1 in `_data/embeddings/`: `placebo`, the four RS variants, and, when they exist, `rs_l_k{K}` and `word2vec_k{K}` (one estimate per K)
+- **Reads:** `_data/clean/crsp/firm_monthly.parquet` (the months of t), `_data/preprocessed/firm_quarterly/` (t − 1: the universe and the characteristics), `_data/preprocessed/holdings/` and `investors/` of t − 1 (the embeddings' provenance check and the `fdate` diagnostic), and the saved asset embeddings of t − 1 in `_data/embeddings/`: `placebo`, the four RS variants, and, when they exist, `rs_l_k{K}` and `word2vec_k{K}` (one estimate per K)
 - **Scope:** Placebo, Beta, Chars, RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min, at K = 6 and 10; RS-L-Min also at 4, 8, 16, 32, 64, 128 (Figure 11); every large model plus the six characteristics (Figure 10). RS-L and Word2Vec are left out (with a warning) until their embeddings are saved. OS-BERT (Figure 11) is not replicated.
 
 ### `firm_monthly`
@@ -232,6 +306,14 @@ One row per month × firm (`permco`): `ret`, `me` (millions of USD), `n_securiti
 - **Var, not sums of squares.** Eq. (17) divides variances, so an error in δ_m does not count. `rc_sse` (1 − Σe² / Σ(r − r̄)²) is in the results as a diagnostic. Under Var, a fully shrunk placebo scores exactly 0; the paper's −0.004 is closer to our `rc_sse` for the placebo (−0.002), which may be how the authors computed it.
 - **Returns are not winsorized**, and firms are weighted equally, as eq. (17) states.
 - **The paper's window:** its embeddings start in 2005Q1 (Appendix D.1.3), so its first return quarter is 2005Q2. We read "2005.Q1 to 2022.Q4" as t − 1 and t both inside it.
+
+### Timing: a retrospective benchmark
+
+**Context.** The benchmark asks whether firms with similar investors move together in the stock market. It builds the embeddings from the fund holdings at the end of quarter t − 1 and uses them to explain the monthly returns of quarter t. Each S12 report has two dates: `rdate`, the date of the portfolio snapshot, and `fdate`, the database vintage in which the report first appears. The five-day rule (Appendix D.1.1) only requires `rdate` to fall in the last five days of the quarter. It says nothing about when the report was made public.
+
+**The problem.** Neither date says when the public could see the holdings. A fund may report holdings after the portfolio snapshot date, potentially during the quarter whose returns the benchmark explains. In a few cases the report enters the database months later: 16 of the 10,198 retained 2022Q3 funds have an `fdate` after 2022Q4. The available dates do not establish that all holdings were publicly available at the start of the quarter. The result is a retrospective association, not a verified real-time strategy. The paper may face a similar timing limitation. It uses FactSet, selects reports by report date (filing date only breaks ties, Appendix D.1.1), presents the benchmark as *explaining* comovement (Sections 4.2 and 7.2), and discusses look-ahead bias only for the text-based embeddings (Section 5.2).
+
+**What the pipeline does.** For the replication this timing limitation is documented, not corrected. Figures 9–11 are labelled "Retrospective S12 sample". Each run's metadata records how many retained funds have a missing `fdate` or one after the embedding or return quarter (`vintage_diagnostic`). A warning is raised for missing dates or when more than 1% of retained funds have an `fdate` after the return quarter; this is an operational threshold, not a point-in-time validity test. The run also checks that the saved embeddings were built from the current holdings (`validate_embedding_provenance`). Dropping the late funds after estimating the embeddings would not remove the bias, because those funds already shape every firm's vector. A true point-in-time version needs a justified availability rule, for example verified report-specific publication dates, and then a rebuild of the preprocessing and every embedding from only the reports public by then. That would be an extension of the paper, not part of the replication.
 
 ### Outputs
 

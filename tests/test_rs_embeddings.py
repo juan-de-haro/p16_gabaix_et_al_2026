@@ -258,7 +258,13 @@ def test_run_writes_metadata(tmp_path):
 # ---------------------------------------------------------------- saved outputs
 
 DATA_DIR = Path(config("DATA_DIR"))
-SAVED = sorted(DATA_DIR.glob("embeddings/rs_*/asset/*.parquet"))
+# Only the PCA variants: RS-L (rs_l_k*) has no components table and is checked
+# in tests/test_rs_l_embeddings.py.
+SAVED = sorted(
+    path
+    for model in MODELS
+    for path in DATA_DIR.glob(f"embeddings/{model}/asset/*.parquet")
+)
 
 
 @pytest.mark.skipif(not SAVED, reason="no saved RS embeddings")

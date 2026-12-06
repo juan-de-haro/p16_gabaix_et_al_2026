@@ -23,7 +23,7 @@ from holdings_pipeline import pull_crsp
 from holdings_pipeline import s12_extract as s12_source
 from holdings_pipeline.s12_history import OUTPUT_FILES, QUARTERS, YEARS, summarize
 from holdings_pipeline.s12_reporter import S12Reporter
-from settings import config
+from settings import PAPER_CROSS_SECTION_QUARTER, config
 
 DOIT_CONFIG = {
     "backend": "sqlite3",
@@ -34,9 +34,13 @@ DOIT_CONFIG = {
         "s12_preflight",
         "s12",
         "jkp",
+        "s34_pull",
+        "s34_clean",
+        "s34_history",
         "preprocess",
         "rs_embeddings",
         "placebo_embeddings",
+        "rs_l_embeddings",
         "relative_valuation",
         "firm_monthly",
         "return_comovement",
@@ -44,9 +48,8 @@ DOIT_CONFIG = {
         "figures",
         "text_embeddings",
         "tables",
-        # The S34 pilot (s34_pull, s34_clean, holdings_provisional,
-        # firm_characteristics) is left out while the team works with S12
-        # only. Run it by name.
+        # The provisional S12/S34 pilot (holdings_provisional,
+        # firm_characteristics) is left out. Run it by name.
         "summary_stats",
         "example_plot",
         "run_notebooks",
@@ -278,80 +281,97 @@ def task_s12_quarter():
 
 
 def _pipeline_quarter_end():
-    """Keep the existing joint S12/S34/JKP pilot at 2022Q4."""
-    return "2022-12-31"
+    """The joint S12/S34/JKP pilot quarter: the paper's cross section (settings.py)."""
+    return f"{pd.Period(PAPER_CROSS_SECTION_QUARTER, freq='Q').end_time:%Y-%m-%d}"
 
 
 def task_s34_pull():
-    """Download the raw S34 tables for the same quarter as the S12 task (WRDS)."""
-    from doit.tools import config_changed
+    """Download the raw S34 tables of every sample quarter and the CRSP names (WRDS)."""
+    from holdings_pipeline.pull_s34 import (
+        NAMES_PATH,
+        RAW_TABLES,
+        quarter_rdate,
+        raw_file,
+        sample_quarters,
+    )
 
-    q = _pipeline_quarter_end()
-    raw_dir = DATA_DIR / "raw" / "s34" / str(pd.Period(q, freq="Q"))
-    return {
-        "actions": [
-            [
-                sys.executable,
+    script = "src/holdings_pipeline/pull_s34.py"
+    yield {
+        "name": "names",
+        "actions": [[sys.executable, script, "--names"]],
+        "file_dep": [script],
+        "targets": [NAMES_PATH],
+        "clean": [],
+    }
+    for q in sample_quarters():
+        yield {
+            "name": q,
+            "actions": [[sys.executable, script, "--quarter", q]],
+            "file_dep": [script],
+            "targets": [raw_file(quarter_rdate(q), table) for table in RAW_TABLES],
+            "clean": [],
+        }
+
+
+def task_s34_clean():
+    """Clean the raw S34 tables of every sample quarter (no WRDS connection needed)."""
+    from holdings_pipeline.clean_s34 import LOG_PATH, quarter_file
+    from holdings_pipeline.pull_s34 import (
+        NAMES_PATH,
+        RAW_TABLES,
+        quarter_rdate,
+        raw_file,
+        sample_quarters,
+    )
+
+    script = "src/holdings_pipeline/clean_s34.py"
+    logs = []
+    for q in sample_quarters():
+        rdate = quarter_rdate(q)
+        logs.append(quarter_file(rdate, "log"))
+        yield {
+            "name": q,
+            "actions": [[sys.executable, script, "--quarter", q]],
+            "file_dep": [
+                script,
                 "src/holdings_pipeline/pull_s34.py",
-                f"--S34_START={q}",
-                f"--S34_END={q}",
-            ]
-        ],
-        "file_dep": ["src/holdings_pipeline/pull_s34.py"],
-        "targets": [
-            raw_dir / "s34type1.parquet",
-            raw_dir / "s34type3.parquet",
-            raw_dir / "msf_v2.parquet",
-            DATA_DIR / "raw" / "crsp" / "stocknames_v2.parquet",
-        ],
-        "uptodate": [config_changed({"quarter": q})],
+                NAMES_PATH,
+                *(raw_file(rdate, table) for table in RAW_TABLES),
+            ],
+            "targets": [
+                quarter_file(rdate, kind)
+                for kind in ("holdings", "investors", "security", "log")
+            ],
+            "clean": [],
+        }
+    # The sample quarters' logs stacked, for the S34 validation tests.
+    yield {
+        "name": "log",
+        "actions": [[sys.executable, script, "--combined-log"]],
+        "file_dep": [script, *logs],
+        "targets": [LOG_PATH],
         "clean": [],
     }
 
 
-def task_s34_clean():
-    """Clean the raw S34 tables (no WRDS connection needed)."""
-    from doit.tools import config_changed
+def task_s34_history():
+    """Summarize the clean S34 data of every sample quarter (as task_s12 does)."""
+    from holdings_pipeline.clean_s34 import quarter_file
+    from holdings_pipeline.pull_s34 import quarter_rdate, sample_quarters
+    from holdings_pipeline.s34_history import OUT_DIR, OUTPUT_FILE
 
-    q = _pipeline_quarter_end()
-    period = str(pd.Period(q, freq="Q"))
-    raw_dir = DATA_DIR / "raw" / "s34" / period
-    s34_dir = DATA_DIR / "clean" / "s34" / period
+    script = "src/holdings_pipeline/s34_history.py"
+    inputs = [
+        quarter_file(quarter_rdate(q), kind)
+        for q in sample_quarters()
+        for kind in ("log", "holdings")
+    ]
     return {
-        "actions": [
-            [
-                sys.executable,
-                "src/holdings_pipeline/clean_s34.py",
-                f"--S34_START={q}",
-                f"--S34_END={q}",
-            ]
-        ],
-        "file_dep": [
-            "src/holdings_pipeline/clean_s34.py",
-            "src/holdings_pipeline/pull_s34.py",
-            raw_dir / "s34type1.parquet",
-            raw_dir / "s34type3.parquet",
-            raw_dir / "msf_v2.parquet",
-            DATA_DIR / "raw" / "crsp" / "stocknames_v2.parquet",
-        ],
-        "targets": [
-            s34_dir / "holdings_s34.parquet",
-            s34_dir / "investors_s34.parquet",
-            s34_dir / "filter_log_s34.parquet",
-            s34_dir / "holdings_s34_security.parquet",
-            DATA_DIR / "clean" / "s34" / "filter_log_s34.parquet",
-        ],
-        "uptodate": [
-            config_changed(
-                {
-                    "quarter": q,
-                    "historical_fallback": config(
-                        "S34_HISTORICAL_FALLBACK", default="False", cast=str
-                    ),
-                }
-            )
-        ],
-        "clean": [],
+        "actions": [[sys.executable, script]],
+        "file_dep": [script, *inputs],
+        "targets": [OUT_DIR / OUTPUT_FILE],
+        "clean": True,
+        "verbosity": 2,
     }
 
 
@@ -475,6 +495,39 @@ def task_rs_embeddings():
             }
 
 
+def task_rs_l_embeddings():
+    """Estimate the RS-L recommender system embeddings, one quarter and dimension each.
+
+    Reads _data/preprocessed/holdings/YYYYQn.parquet and writes the asset and
+    investor tables of design/04_application_inputs.md to
+    _data/embeddings/rs_l_k{K}/<table>/YYYYQn.parquet, one model per K because
+    RS-L is not nested in K. Each run already uses every core (numba), so run
+    the subtasks one at a time: about 20 s (K = 4) to 90 s (K = 10) a quarter.
+    """
+    from embeddings.make_rs_l_embeddings import DIMENSIONS, METADATA, TABLES, model_name
+
+    script = "src/embeddings/make_rs_l_embeddings.py"
+    # It imports the shared steps (centered log holdings, RS-L-0 PCA) from here.
+    shared = "src/embeddings/make_rs_embeddings.py"
+    # Same quarters as task_preprocess, like task_rs_embeddings.
+    quarters = [task["name"] for task in task_preprocess()]
+    for q in quarters:
+        holdings = Path(DATA_DIR) / "preprocessed" / "holdings" / f"{q}.parquet"
+        for k in DIMENSIONS:
+            out = Path(DATA_DIR) / "embeddings" / model_name(k)
+            yield {
+                "name": f"k{k}:{q}",
+                "doc": f"Estimate RS-L embeddings with K = {k} for {q}",
+                "actions": [
+                    [sys.executable, script, "--quarter", q, "--dimensions", str(k)]
+                ],
+                "file_dep": [holdings, script, shared],
+                "targets": [out / table / f"{q}.parquet" for table in TABLES]
+                + [out / METADATA / f"{q}.json"],
+                "clean": [],
+            }
+
+
 def task_placebo_embeddings():
     """Draw the placebo asset embeddings (random N(0, 1)), one quarter each.
 
@@ -565,8 +618,14 @@ def task_return_comovement():
             "doc": f"Return comovement benchmark, returns {q}",
             "actions": [[sys.executable, script, "--quarter", q]],
             "task_dep": ["firm_monthly"],
-            "file_dep": [inputs["firm_monthly"], inputs["firm_quarterly"]]
+            "file_dep": [
+                inputs["firm_monthly"],
+                inputs["firm_quarterly"],
+                inputs["holdings"],
+                inputs["investors"],
+            ]
             + embeddings
+            + [p.parent.parent / "metadata" / (p.stem + ".json") for p in embeddings]
             + [script],
             "targets": [output_path(table, q) for table in TABLES]
             + [OUT_DIR / METADATA / f"{q}.json"],
@@ -1372,11 +1431,14 @@ def task_run_pytest():
     return {
         "actions": [run_pytest],
         "targets": [test_output],
-        # Not s34_clean: the S34 pilot is out of the default run, and the S34
-        # tests skip themselves when there are no saved S34 outputs.
+        # The validation tests read the JKP and S34 filter logs, so build them
+        # first; without them, those tests skip themselves.
         "file_dep": src_py_files
-        + [DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet"],
-        "task_dep": ["jkp:clean"],
+        + [
+            DATA_DIR / "clean" / "jkp" / "filter_log_jkp.parquet",
+            DATA_DIR / "clean" / "s34" / "filter_log_s34.parquet",
+        ],
+        "task_dep": ["jkp:clean", "s34_clean:log"],
         "clean": True,
         "verbosity": 2,
     }
