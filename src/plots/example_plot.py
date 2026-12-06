@@ -1,4 +1,17 @@
+"""Example plot of the project template, on simulated data.
+
+Writes OUTPUT_DIR/example_plot.png, which the example reports in reports/
+include. Not a figure of the paper, so it does not use style.py.
+
+Usage, from the project root (or `uv run doit example_plot`):
+
+    uv run python src/plots/example_plot.py
+"""
+
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import pandas as pd

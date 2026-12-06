@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from embeddings.make_rs_embeddings import MODELS
-from embeddings.plot_figure3 import OUT_NAME, average_curves, load_components, run
+from plots.plot_figure3 import OUT_NAME, average_curves, load_components, run
 
 
 def _write_components(root, quarters, models=MODELS, n=8):

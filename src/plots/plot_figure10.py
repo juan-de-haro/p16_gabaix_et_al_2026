@@ -11,8 +11,8 @@ characteristics, a check that the combination adds nothing by itself, is in
 the CSV but not drawn, as in the paper. Models with no results (RS-L and
 Word2Vec, until their embeddings are saved) are left out, with a warning, and
 the subtitle names them. Whiskers: +/- 1.96 bootstrap SEs across test firms.
-The short dark marks are the paper's values, measured from the pixels of its
-figure (approximate).
+The short dark marks are the paper's values, read from the coordinates of its
+bars in the PDF. The style is that of src/plots/style.py.
 
 Reads DATA_DIR/benchmarks/return_comovement/summary/results.parquet. Writes,
 in FIGURE_DIR = OUTPUT_DIR/figures/figure10_return_comovement_emb_plus_chars/:
@@ -21,7 +21,7 @@ in FIGURE_DIR = OUTPUT_DIR/figures/figure10_return_comovement_emb_plus_chars/:
 
 Usage, from the project root:
 
-    uv run python src/benchmarks/plot_figure10.py
+    uv run python src/plots/plot_figure10.py
 """
 
 import argparse
@@ -31,24 +31,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from benchmarks.plot_figure9 import (
-    BARS,
-    GRID,
-    TEXT_PRIMARY,
-    TEXT_SECONDARY,
-    WINDOW,
-    load_results,
-    missing_note,
-    period_note,
-)
 from benchmarks.return_comovement import LABELS, LARGE_K, OUT_DIR
+from plots import style
+from plots.plot_figure9 import (
+    BARS,
+    PAPER_PERIOD,
+    WINDOW,
+    Y_LABEL,
+    load_results,
+    period_note,
+    subtitle,
+)
 from settings import config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
@@ -56,29 +52,26 @@ OUT_NAME = "figure10_return_comovement_emb_plus_chars"
 FIGURE_DIR = OUTPUT_DIR / "figures" / OUT_NAME
 
 SINGLE = ("placebo", "beta", "chars")
-# The paper's Figure 10 (2005Q1-2022Q4), measured from the pixels of the bars
-# in the rendered figure (0.01 = 63 pixels at 220 dpi): within about 0.0005.
-# The embeddings-only bars equal those of the large models of Figure 9.
+# The paper's Figure 10 (2005Q1-2022Q4), read from the coordinates of its bars
+# in the PDF of the paper, calibrated on the gridlines: within 0.0001. The
+# embeddings-only bars are the large ones of Figure 9.
 PAPER = {
-    ("placebo", "single"): -0.004,
-    ("beta", "single"): 0.020,
-    ("chars", "single"): 0.053,
-    ("rs_binary", "embeddings"): 0.030,
-    ("rs_binary", "plus_chars"): 0.0605,
-    ("rs_ranks", "embeddings"): 0.0285,
-    ("rs_ranks", "plus_chars"): 0.0605,
-    ("rs_l_0", "embeddings"): 0.018,
-    ("rs_l_0", "plus_chars"): 0.056,
-    ("rs_l_min", "embeddings"): 0.035,
-    ("rs_l_min", "plus_chars"): 0.0625,
-    ("rs_l", "embeddings"): 0.033,
+    ("placebo", "single"): -0.0041,
+    ("beta", "single"): 0.0204,
+    ("chars", "single"): 0.0531,
+    ("rs_binary", "embeddings"): 0.0303,
+    ("rs_binary", "plus_chars"): 0.0607,
+    ("rs_ranks", "embeddings"): 0.0286,
+    ("rs_ranks", "plus_chars"): 0.0607,
+    ("rs_l_0", "embeddings"): 0.0182,
+    ("rs_l_0", "plus_chars"): 0.0561,
+    ("rs_l_min", "embeddings"): 0.0349,
+    ("rs_l_min", "plus_chars"): 0.0628,
+    ("rs_l", "embeddings"): 0.0329,
     ("rs_l", "plus_chars"): 0.0615,
-    ("word2vec", "embeddings"): 0.027,
-    ("word2vec", "plus_chars"): 0.058,
+    ("word2vec", "embeddings"): 0.0269,
+    ("word2vec", "plus_chars"): 0.0581,
 }
-# The paper's colours: blue for the single bars, red for the embeddings only,
-# green for the embeddings plus characteristics.
-COLORS = {"single": "#0000ff", "embeddings": "#ff0000", "plus_chars": "#008000"}
 
 
 def _one(results, model, spec, k=None):
@@ -138,98 +131,31 @@ def figure_table(results):
 
 def plot(table):
     drawn = table[table["drawn"]]
-    fig, ax = plt.subplots(figsize=(8.2, 4.4), dpi=200)
-    width = 0.38
-    models = list(dict.fromkeys(drawn["model"]))
-    centers = np.arange(len(models))
-    for j, model in enumerate(models):
-        bars = drawn[drawn["model"].eq(model)]
-        offsets = [0.0] if len(bars) == 1 else [-width / 2 - 0.01, width / 2 + 0.01]
-        for offset, (_, row) in zip(offsets, bars.iterrows()):
-            x = centers[j] + offset
-            ax.bar(x, row["rc"], width, color=COLORS[row["bar"]], linewidth=0)
-            ax.errorbar(
-                x,
-                row["rc"],
-                yerr=1.96 * row["rc_se"],
-                fmt="none",
-                ecolor=TEXT_SECONDARY,
-                elinewidth=0.8,
-                capsize=0,
-            )
-            if np.isfinite(row["paper_approx"]):
-                ax.hlines(
-                    row["paper_approx"],
-                    x - width * 0.42,
-                    x + width * 0.42,
-                    color=TEXT_PRIMARY,
-                    linewidth=1.6,
-                )
-
-    ax.set_xticks(centers, [LABELS[m] for m in models])
-    ax.set_xlim(-0.6, len(models) - 0.4)
-    top = np.nanmax(
-        np.concatenate(
-            [drawn["rc"] + 1.96 * drawn["rc_se"], drawn["paper_approx"].dropna()]
-        )
-    )
-    ax.set_ylim(min(-0.006, drawn["rc"].min() - 0.004), top * 1.12)
-    ax.axhline(0, color=TEXT_SECONDARY, linewidth=0.8)
-    ax.set_ylabel("RC benchmark (out-of-sample R²)", color=TEXT_SECONDARY, fontsize=9)
-    ax.grid(axis="y", color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
-    for side in ("top", "right", "left", "bottom"):
-        ax.spines[side].set_visible(False)
-    ax.tick_params(colors=TEXT_SECONDARY, labelsize=8, length=0)
-    for label in ax.get_xticklabels():
-        label.set_color(TEXT_PRIMARY)
-
-    handles = [
-        plt.Rectangle((0, 0), 1, 1, color=COLORS["embeddings"]),
-        plt.Rectangle((0, 0), 1, 1, color=COLORS["plus_chars"]),
-        plt.Line2D([], [], color=TEXT_PRIMARY, linewidth=1.6),
-    ]
-    ax.legend(
-        handles,
-        [
+    fig, ax = style.new_figure("bars")
+    style.draw_bars(ax, drawn, "rc", "bar", LABELS, se="rc_se")
+    style.axis_labels(ax, ylabel=Y_LABEL)
+    style.bar_legend(
+        ax,
+        ("embeddings", "plus_chars"),
+        (
             f"Embeddings only ({LARGE_K} dimensions)",
             "Embeddings + 6 characteristics",
-            "Paper, 2005-2022 (approx.)",
-        ],
-        loc="upper left",
-        frameon=False,
-        fontsize=8,
-        labelcolor=TEXT_PRIMARY,
-        handlelength=1.4,
+        ),
+        PAPER_PERIOD,
     )
-    fig.suptitle(
+    style.titles(
+        fig,
+        ax,
         "Return comovement benchmark: embeddings combined with characteristics",
-        x=0.07,
-        ha="left",
-        fontsize=11,
-        color=TEXT_PRIMARY,
+        subtitle(table),
     )
-    ax.set_title(
-        f"Retrospective S12 sample, {period_note(table)}; whiskers: 95% intervals."
-        f"{missing_note(table)}",
-        loc="left",
-        fontsize=8.5,
-        color=TEXT_SECONDARY,
-    )
-    fig.subplots_adjust(left=0.09, right=0.98, top=0.85, bottom=0.1)
     return fig
 
 
 def run(out_dir=OUT_DIR, output_dir=FIGURE_DIR, window=WINDOW):
     table = figure_table(load_results(out_dir, window))
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
     table.insert(0, "window", window)
-    table.to_csv(output_dir / f"{OUT_NAME}.csv", index=False)
-    fig = plot(table)
-    for ext in ("png", "pdf"):
-        fig.savefig(output_dir / f"{OUT_NAME}.{ext}")
-    plt.close(fig)
+    style.save_figure(plot(table), table, output_dir, OUT_NAME)
     return table
 
 
