@@ -1,29 +1,68 @@
 """Extension: compare our Thomson Reuters S12/S34 data with the paper's FactSet data.
 
-The paper uses FactSet holdings: fund-level for mutual funds, ETFs and other
-funds, and 13F filings for hedge funds (Section 5.1). We have Thomson Reuters
-S12 (funds) and S34 (13F filers) instead. The extension has three parts.
+Why: the paper uses FactSet holdings, fund by fund for mutual funds, ETFs and
+other funds, and from 13F filings for hedge funds (Section 5.1). We have Thomson
+Reuters instead, in two sources: S12, the holdings of mutual funds, fund by
+fund, and S34, the holdings of every 13F institution (banks, insurers, pension
+funds and hedge funds as well as fund managers), filer by filer. The extension
+asks how far these two sources stand in for the paper's data.
 
-Part 1, the samples: how our S12 and S34 samples differ from the paper's.
-    sample_comparison.py   Table A (sample_rules), the data rules next to the
-                           paper's, and Table B (sample_counts), the holdings,
-                           investors and firms that each step leaves
+Quarters: every part uses the sample period in settings.py (START_DATE to
+END_DATE, 2022Q1-2022Q4 as committed), with two exceptions.
+- The coverage figure spans the full history, 2002Q1-2025Q4 for S12 and
+  2005Q1-2025Q4 for S34, from the history tables committed to design/.
+- The overlap audit covers only the sample quarters inside the S12TYPE5 mapping
+  window, 2021Q1-2023Q4.
+
+Part 1, the samples: how do our S12 and S34 samples differ from the paper's?
+    sample_comparison.py   Table A (sample_rules): every data rule the paper
+                           discloses, next to what we do with S12 and S34.
+                           Table B (sample_counts): the holdings, investors and
+                           firms left after each cleaning and preprocessing
+                           step, by source and quarter.
     coverage_history.py    S12 and S34 coverage by quarter over the full
-                           history, with the two Thomson Reuters breaks
+                           history (investors, firms and match rates), with the
+                           two Thomson Reuters breaks, 2011Q1 and 2017Q4.
 
-Part 2, the overlap: how far S12 and S34 could overlap if they were stacked
-(a potential overlap, not a duplication rate).
-    overlap_audit.py       the audit, with the S12TYPE5 fund-to-manager mapping
-                           of holdings_pipeline/pull_s12type5.py
+Part 2, the overlap: if S12 and S34 were stacked, how much could the same
+holdings appear in both?
+    overlap_audit.py       links each S12 fund to the 13F manager that files
+                           for it, with the S12TYPE5 mapping that
+                           holdings_pipeline/pull_s12type5.py downloads, and
+                           compares their holdings. The result is a potential
+                           overlap, a mechanical statistic, not a duplication
+                           rate.
 
-Part 3, the valuation benchmark: footnote 10, fund versus 13F holdings.
-    s34_embeddings.py      the RS embeddings of the S34-only sample
-    source_comparison.py   relative valuation with S12-only and S34-only
-                           embeddings, averaged and quarter by quarter
+Part 3, the valuation benchmark: do fund-level holdings give better embeddings
+than 13F holdings, as footnote 10 of the paper reports?
+    s34_embeddings.py      the RS embeddings estimated on S34 alone, with the
+                           team's code.
+    source_comparison.py   the relative valuation benchmark (Section 4.1) with
+                           S12-only and S34-only embeddings, on the same firms,
+                           target, split and placebo, averaged over the
+                           quarters and quarter by quarter. Besides
+                           granularity, the sources differ in coverage, so the
+                           result is the effect of the source as a whole.
 
-Parts 1 and 3 read the S34 tables of holdings_pipeline/preprocess_s34.py. Build
-the whole extension with `uv run doit data_comparison`, then check it with its
-four validation files: tests/test_validation_sample_counts.py,
-test_validation_coverage_history.py, test_validation_overlap.py and
-test_validation_source_comparison.py.
+Data and outputs: holdings_pipeline/preprocess_s34.py puts S34 through the same
+preprocessing as S12 (DATA_DIR/preprocessed_s34/), and parts 1 and 3 read its
+tables. The S12TYPE5 snapshots go to DATA_DIR/raw/s12type5/, the S34 embeddings
+to DATA_DIR/embeddings_s34/, and every table and figure to
+OUTPUT_DIR/data_comparison/.
+
+Run and check: `uv run doit data_comparison` builds the extension and the team's
+relative valuation that its checks read. The validation tests skip without the
+WRDS outputs, as in CI.
+- tests/test_validation_sample_counts.py: in Table B, the counts never rise
+  within a section, and the cleaning and preprocessing layers agree.
+- tests/test_validation_coverage_history.py: every quarter is there, no quarter
+  moves more than the limits outside the two known breaks, the known breaks
+  still do, and the committed history tables match the pipeline in the sample
+  quarters.
+- tests/test_validation_overlap.py: the 2022Q4 snapshot matches the exploratory
+  pull, each fund has one manager per snapshot, the audit shares lie between 0
+  and 1, and the audit covers every quarter it should.
+- tests/test_validation_source_comparison.py: every quarter, model and K was
+  compared, the standard errors are finite and positive, and the S12 scores
+  match the team's relative valuation at every K.
 """

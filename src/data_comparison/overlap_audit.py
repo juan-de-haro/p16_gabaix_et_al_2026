@@ -3,9 +3,12 @@
 Thomson Reuters' S12TYPE5 mapping links each S12 fund to the 13F manager that
 files for it. If S12 and S34 are stacked, a fund's holdings can appear twice:
 once as the fund's holdings in S12 and once inside its manager's 13F holdings in
-S34. This module measures how far the two sources can overlap in every sample
-quarter that has a mapping snapshot (QUARTERS, 2022Q1-2022Q4 by default), in
-five groups:
+S34. This module measures how far the two sources can overlap, in the sample
+quarters inside the S12TYPE5 mapping window (QUARTERS). The mapping is downloaded
+only from the year before to the year after the paper's cross section
+(2021Q1-2023Q4, pull_s12type5.py), so with our sample the audit covers
+2022Q1-2022Q4. It does not cover the full historical sample: a longer sample in
+settings.py would add only the quarters inside the window. The five groups:
 
 - Mapping snapshot: funds and managers in S12TYPE5, and how many of the
   managers are in the clean S34 data.
@@ -61,15 +64,18 @@ OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 OUT_DIR = OUTPUT_DIR / "data_comparison"
 OUTPUT_FILES = ("overlap_audit.parquet", "overlap_audit.md", "overlap_audit.tex")
 PAPER_QUARTER = str(pd.Period(PAPER_CROSS_SECTION_QUARTER, freq="Q"))
-QUARTERS = tuple(q for q in SAMPLE_QUARTERS if q in set(snapshot_quarters()))
+WINDOW = snapshot_quarters()
+QUARTERS = tuple(q for q in SAMPLE_QUARTERS if q in set(WINDOW))
 HOLDING_COLUMNS = ["investor_id", "permco", "dollar_holding"]
 # A manager-firm group counts as larger in S12 than in S34 only beyond 1%, to
 # leave room for rounding and pricing differences (as in the exploratory audit).
 EXCESS_TOLERANCE = 0.01
 NOTE = (
-    "The smaller-value rows are a mechanical comparable-value statistic, not an "
-    "estimate or a bound of actual duplication: the mapping, the 13F filing scope "
-    "and the timing of the two sources have not been independently validated."
+    "The audit covers only the sample quarters inside the S12TYPE5 mapping window "
+    f"({WINDOW[0]}-{WINDOW[-1]}), not the full historical sample. The smaller-value "
+    "rows are a mechanical comparable-value statistic, not an estimate or a bound "
+    "of actual duplication: the mapping, the 13F filing scope and the timing of "
+    "the two sources have not been independently validated."
 )
 
 
