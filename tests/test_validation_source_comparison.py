@@ -7,9 +7,7 @@ import pandas as pd
 import pytest
 
 from benchmarks.relative_valuation.run_relative_valuation import (
-    BASE_K,
     DIMENSIONS,
-    LARGE_K,
     RS_VARIANTS,
     output_path,
 )
@@ -33,7 +31,7 @@ def test_s12_scores_reconcile_with_the_team_benchmark():
         team = pd.read_parquet(path)
         team = team[team["spec"].eq("embeddings")].set_index(["model", "n_dimensions"])
         rows = ours[ours["quarter"].eq(quarter) & ours["model"].isin(RS_VARIANTS)]
-        for r in rows[rows["n_dimensions"].isin([BASE_K, LARGE_K])].itertuples():
+        for r in rows[rows["n_dimensions"].isin(DIMENSIONS)].itertuples():
             gap = abs(r.s12_rv - team.loc[(r.model, r.n_dimensions), "rv"])
             assert gap <= TEAM_TOLERANCE, (quarter, r.model, r.n_dimensions, gap)
 

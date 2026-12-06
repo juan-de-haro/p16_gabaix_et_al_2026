@@ -48,6 +48,8 @@ from settings import PAPER_CROSS_SECTION_QUARTER, config
 DATA_DIR = Path(config("DATA_DIR"))
 OUT_DIR = Path(config("OUTPUT_DIR")) / "data_comparison"
 QUARTER = str(pd.Period(PAPER_CROSS_SECTION_QUARTER, freq="Q"))
+# Our sample, START_DATE to END_DATE in settings.py, for the rules that name it.
+SAMPLE = QUARTERS[0] if len(QUARTERS) == 1 else f"{QUARTERS[0]}-{QUARTERS[-1]}"
 # The rules go into two LaTeX tables, so that each one fits on a page.
 RULE_TABLES = {
     "sample_rules_data": ("Data sources", "Reports and securities"),
@@ -68,6 +70,11 @@ OUTPUT_FILES = (
 STATUSES = ("Applied", "Adapted", "Not possible", "Our choice")
 SOURCES = ("s12", "s34")
 COUNTS = ("holdings", "investors", "firms")
+
+
+def _where(first, last):
+    """Whether a period of Thomson Reuters data overlaps our sample."""
+    return "inside" if first <= QUARTERS[-1] and last >= QUARTERS[0] else "outside"
 
 
 def _rule(section, rule, paper, s12, s34):
@@ -238,17 +245,21 @@ RULES = [
         "2005Q1-2022Q4; 2022Q4 for the single-cross-section results (Sec. 5.1, 7)",
         (
             "Adapted",
-            "2022 only (START_DATE to END_DATE in settings.py); 2022Q4 for the "
+            f"{SAMPLE} (START_DATE to END_DATE in settings.py); {QUARTER} for the "
             "single-cross-section results",
         ),
-        ("Adapted", "2022Q4 only"),
+        ("Adapted", f"{SAMPLE}, as for S12"),
     ),
     _rule(
         "Thomson Reuters data issues",
         "Regenerated data, 2011Q1-2017Q3",
         "Does not apply (FactSet)",
-        (None, "Also affected; outside our 2022 sample"),
-        (None, "Some widely held firms are missing; outside our 2022 sample"),
+        (None, f"Also affected; {_where('2011Q1', '2017Q3')} our {SAMPLE} sample"),
+        (
+            None,
+            "Some widely held firms are missing; "
+            f"{_where('2011Q1', '2017Q3')} our {SAMPLE} sample",
+        ),
     ),
     _rule(
         "Thomson Reuters data issues",

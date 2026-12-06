@@ -25,6 +25,9 @@ code (KNOWN_BREAKS):
   later, so the match rate and the number of firms fall in both sources, and S12
   adds many funds, mostly holding non-US securities.
 
+The caption ends with where our sample (START_DATE to END_DATE in settings.py)
+lies relative to these changes, with its match rates read from the tables.
+
 Outside these quarters, the number of firms changes by less than FIRM_LIMIT and
 the match rate by less than MATCH_LIMIT from one quarter to the next in both
 sources (tests/test_validation_coverage_history.py). S12 fund counts alternate
@@ -90,6 +93,10 @@ KNOWN_BREAKS = {
 FIRM_LIMIT = 0.10  # largest change in the number of firms, as a share
 MATCH_LIMIT = 3.0  # largest change in the match rate, in percentage points
 MEASURES = ("investors", "firms", "match")
+# Our sample, START_DATE to END_DATE in settings.py: the caption says where it lies.
+SAMPLE = tuple(
+    str(q) for q in pd.period_range(config("START_DATE"), config("END_DATE"), freq="Q")
+)
 
 
 def load_history(source, path=None):
@@ -163,7 +170,28 @@ def _value(measure, x):
 LABELS = {"investors": "Investors", "firms": "Firms", "match": "Matched (%)"}
 
 
-def caption():
+def sample_sentence(histories, sample=SAMPLE):
+    """Where our sample lies relative to the documented changes, from the data."""
+    years = sorted({q[:4] for q in sample})
+    span = years[0] if len(years) == 1 else f"{years[0]}-{years[-1]}"
+    last = max(q for _, q in KNOWN_BREAKS)
+    if min(sample) <= last:
+        return f"Our benchmarks use {span}, which is not entirely after these changes."
+    before = str(pd.Period(last, freq="Q") - 1)
+    rates = {s: h.set_index("quarter")["match"] for s, h in histories.items()}
+    now = {s: r.reindex(list(sample)).mean() for s, r in rates.items()}
+    then = {s: r.get(before) for s, r in rates.items()}
+    if any(pd.isna(x) for x in [*now.values(), *then.values()]):
+        return f"Our benchmarks use {span}, after both changes."
+    now_text = " and ".join(f"{now[s]:.1f}% in {s.upper()}" for s in SOURCES)
+    then_text = " and ".join(f"{then[s]:.1f}%" for s in SOURCES)
+    return (
+        f"Our benchmarks use {span}, after both changes. Their mean match rate is "
+        f"{now_text}, against {then_text} in {before}, before the {last} drop."
+    )
+
+
+def caption(histories):
     """What the figure shows and what it means for the results."""
     return (
         "Coverage of the clean S12 and S34 data by quarter, based on the history "
@@ -181,16 +209,14 @@ def caption():
         "holdings recorded under CUSIPs that the securities only received later "
         "lower the match rate and the number of firms in both sources, while S12 "
         "adds many funds. Averages over quarters on both sides of these dates "
-        "therefore mix data of different quality. Our benchmarks use 2022, after "
-        "both changes. By then the S12 match rate is back to its level before the "
-        "2017Q4 drop, and the S34 match rate has recovered most of its drop."
+        "therefore mix data of different quality. " + sample_sentence(histories)
     )
 
 
-def breaks_markdown(table):
+def breaks_markdown(table, histories):
     """The caption, then the documented changes as a Markdown table."""
     lines = [
-        caption(),
+        caption(histories),
         "",
         "| Source | Quarter | Measure | Quarter before | Quarter of the change |",
         "|---|---|---|---:|---:|",
@@ -285,13 +311,13 @@ def main(paths=None, out_dir=OUT_DIR):
         fig.savefig(out_dir / f"coverage_history.{ext}", dpi=150)
     table = breaks_table(histories)
     outputs = {
-        "coverage_caption.tex": caption().replace("%", r"\%") + "\n",
-        "coverage_breaks.md": breaks_markdown(table),
+        "coverage_caption.tex": caption(histories).replace("%", r"\%") + "\n",
+        "coverage_breaks.md": breaks_markdown(table, histories),
         "coverage_breaks.tex": breaks_latex(table),
     }
     for name, text in outputs.items():
         (out_dir / name).write_text(text, encoding="utf-8")
-    print(breaks_markdown(table))
+    print(breaks_markdown(table, histories))
 
 
 if __name__ == "__main__":

@@ -58,3 +58,20 @@ def test_outputs(tmp_path):
     assert "| S12 | 2011Q1 | Firms | 4,000 | 3,200 |" in markdown
     caption = (tmp_path / "out" / "coverage_caption.tex").read_text(encoding="utf-8")
     assert r"10\%" in caption
+
+
+def test_the_caption_follows_the_sample():
+    quarters = ["2017Q3", "2017Q4", "2022Q1", "2022Q2"]
+    match = {"s12": [99.0, 91.0, 98.0, 98.0], "s34": [98.0, 90.0, 96.0, 97.0]}
+    histories = {
+        s: pd.DataFrame({"quarter": quarters, "investors": 1, "firms": 1.0, "match": m})
+        for s, m in match.items()
+    }
+    after = p.sample_sentence(histories, sample=("2022Q1", "2022Q2"))
+    assert after.startswith("Our benchmarks use 2022, after both changes.")
+    assert "98.0% in S12 and 96.5% in S34, against 99.0% and 98.0% in 2017Q3" in after
+    mixed = p.sample_sentence(histories, sample=("2017Q3", "2022Q2"))
+    assert (
+        mixed
+        == "Our benchmarks use 2017-2022, which is not entirely after these changes."
+    )

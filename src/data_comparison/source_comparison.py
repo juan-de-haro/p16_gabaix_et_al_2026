@@ -40,7 +40,7 @@ Outputs, in OUTPUT_DIR/data_comparison/:
     source_comparison.md               the summary table, then S12 - S34 by quarter
     source_comparison.tex              the summary table; its note names the quarters
     source_comparison_by_quarter.tex   S12 - S34 by quarter
-    source_comparison.png, .pdf        S12 and S34 bars by RS variant, K = 4, 10
+    source_comparison.png, .pdf        S12 and S34 bars by RS variant, at every K
 
 Usage (from the project root):
 
@@ -62,10 +62,8 @@ from threadpoolctl import threadpool_limits
 from benchmarks.relative_valuation.compare_embeddings import compare
 from benchmarks.relative_valuation.relative_valuation import CHARS, KEY
 from benchmarks.relative_valuation.run_relative_valuation import (
-    BASE_K,
     DIMENSIONS,
     LABELS,
-    LARGE_K,
     RS_VARIANTS,
     SEED,
     load_inputs,
@@ -354,12 +352,12 @@ def to_latex(summary, quarters):
 
 
 def figure(summary):
-    """Bars of S12 and S34 by RS variant, one panel for K = 4 and one for K = 10."""
-    fig = Figure(figsize=(9, 3.6))
-    axes = fig.subplots(1, 2, sharey=True)
+    """Bars of S12 and S34 by RS variant, one panel per K (4, 10 and 128)."""
+    fig = Figure(figsize=(12, 3.6))
+    axes = fig.subplots(1, len(DIMENSIONS), sharey=True)
     chars = summary.loc[summary["model"].eq("chars"), "s12_rv"]
     x = np.arange(len(RS_VARIANTS))
-    for ax, k in zip(axes, (BASE_K, LARGE_K)):
+    for ax, k in zip(axes, DIMENSIONS):
         rows = summary[summary["n_dimensions"].eq(k)].set_index("model")
         rows = rows.reindex(list(RS_VARIANTS))
         ax.bar(x - 0.2, rows["s12_rv"], 0.4, label="S12 (fund level)")
