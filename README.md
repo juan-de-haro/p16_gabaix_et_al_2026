@@ -207,6 +207,44 @@ The look is shared: every script draws with `src/plots/style.py`.
 
 Change a colour, size or font there, not in a figure script.
 
+### Full historical run in the background
+
+The whole pipeline (`uv run doit`, every default task) over a long sample
+takes hours, so run it in the background. Set the sample first in
+`FIXED_SETTINGS` in `src/settings.py` (`START_DATE` and `END_DATE`), for
+example `datetime(2005, 1, 1)` to `datetime(2022, 12, 31)` for the paper's
+sample. Then, from the project folder:
+
+```bash
+PYTHONUNBUFFERED=1 nohup caffeinate -ims uv run doit --continue > ~/doit_p16_$(date +%Y%m%d_%H%M).log 2>&1 &
+echo $!
+```
+
+- `nohup` keeps the run going if the terminal closes, and `caffeinate -ims`
+  keeps the Mac awake (macOS only). It works on AC power only and does not stop
+  sleep when the lid closes, so keep the Mac plugged in with the lid open.
+- `--continue` keeps running the tasks that do not depend on a failed one,
+  instead of stopping at the first failure.
+- `PYTHONUNBUFFERED=1` writes the output to the log as it comes, not in blocks.
+- Do not switch branches or edit the code while it runs: doit reads the files
+  on disk at each task.
+
+Follow the run:
+
+```bash
+tail -f ~/doit_p16_*.log                   # the output as it comes (Ctrl-C stops following, not the run)
+pgrep -fl "doit --continue"                # is it still running?
+grep -E "^\.  " ~/doit_p16_*.log | tail -1  # the last task started
+grep -nE "Traceback|TaskFailed|TaskError" ~/doit_p16_*.log  # failures
+pkill -f "doit --continue"                 # stop the run
+```
+
+In the log, a line starting with `.  ` is a task that ran, and a line starting
+with `-- ` is a task that was up to date. The run is over when the last task,
+`run_pytest`, prints its summary. For reference, 2005Q1–2022Q4 (72 quarters)
+took about 2 h 45 min on a laptop: about 30 min for the WRDS pull and
+preprocessing, and about 1 min per quarter for the RS-L embeddings.
+
 ## Setup
 
 This project uses [uv](https://docs.astral.sh/uv/) for dependency management.
