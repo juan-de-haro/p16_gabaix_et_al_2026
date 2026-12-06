@@ -19,11 +19,14 @@
 
 # %%
 import plotly.express as px
+from IPython.display import HTML, display
 
 df = px.data.iris()
 fig = px.scatter(
     df, x="sepal_width", y="sepal_length", color="species", size="sepal_length"
 )
-fig
+# The chartbook embeds interactive HTML. This also works offline without a
+# static image renderer or an external copy of Plotly.js.
+display(HTML(fig.to_html(full_html=False, include_plotlyjs=True)))
 
 # %%
