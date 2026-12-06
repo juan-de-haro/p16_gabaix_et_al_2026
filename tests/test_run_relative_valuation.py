@@ -262,9 +262,9 @@ def test_sample_quarters_are_whole_quarters(monkeypatch):
 # ---------------------------------------------------------------- text inputs
 
 
-def write_text(data_dir, quarter, permcos, m=8, seed=1):
-    """Synthetic firm names and text embeddings of one quarter, with the
-    metadata load_text checks."""
+def write_sources(data_dir, quarter, permcos, m=8, seed=1):
+    """Synthetic firm names and full-size text embeddings of one quarter, with
+    the metadata make_text_embeddings_k.load_sources checks."""
     from embeddings.text_embeddings import names_sha256
 
     rng = np.random.default_rng(seed)
@@ -275,8 +275,8 @@ def write_text(data_dir, quarter, permcos, m=8, seed=1):
     names_path = rv.text_names_path(quarter, data_dir)
     names_path.parent.mkdir(parents=True, exist_ok=True)
     names.to_parquet(names_path)
-    paths = rv.text_input_paths(quarter, data_dir)
-    for model, files in paths.items():
+    paths = rv.text_source_paths(quarter, data_dir)
+    for files in paths.values():
         emb = pd.DataFrame(
             rng.normal(size=(len(permcos), m)), columns=[f"emb_{j}" for j in range(m)]
         )
@@ -296,13 +296,48 @@ def write_text(data_dir, quarter, permcos, m=8, seed=1):
     return names_path, paths
 
 
-def test_text_embeddings_of_the_current_names_are_loaded(tmp_path):
+def write_text(data_dir, quarter, permcos, m=8, seed=1):
+    """write_sources, and the reduced models the --text run reads, saved as
+    make_text_embeddings_k.py saves them (random vectors: no UMAP fit), in
+    reversed permco order."""
+    from embeddings import make_text_embeddings_k as text_k
+
+    names_path, sources = write_sources(data_dir, quarter, permcos, m, seed)
+    _, _, hashes = text_k.load_sources(quarter, data_dir=data_dir)
+    rng = np.random.default_rng(seed + 1)
+    date = pd.Period(quarter, freq="Q").end_time.normalize()
+    rows = np.asarray(permcos)[::-1]
+    for k in rv.TEXT_DIMENSIONS:
+        for name in rv.TEXT_MODELS:
+            table = text_k.embedding_table(
+                "permco", rows, rng.normal(size=(len(rows), k)), date
+            )
+            text_k.save(quarter, name, k, table, hashes, data_dir)
+    return names_path, sources
+
+
+def test_reduced_text_models_are_loaded_by_k_in_permco_order(tmp_path):
     permcos = np.arange(1, 21)
     names_path, _ = write_text(tmp_path, "2022Q4", permcos)
-    vectors, hashes = rv.load_text("2022Q4", permcos, tmp_path)
-    assert set(vectors) == set(rv.TEXT_MODELS)
-    assert all(v.shape == (20, 8) for v in vectors.values())
+    models, hashes = rv.load_text("2022Q4", permcos, tmp_path)
+    assert set(models) == set(rv.TEXT_DIMENSIONS)
+    for k, tables in models.items():
+        assert set(tables) == set(rv.TEXT_MODELS)
+        for table in tables.values():
+            assert table["permco"].tolist() == permcos.tolist()
+            assert list(table.filter(like="emb_").columns) == [
+                f"emb_{i}" for i in range(k)
+            ]
     assert hashes["firm_names"] == sha(names_path)
+    assert "cohere_k4:asset" in hashes and "openai_pca_k10:metadata" in hashes
+
+
+def test_missing_reduced_model_says_how_to_make_it(tmp_path):
+    permcos = np.arange(1, 21)
+    write_text(tmp_path, "2022Q4", permcos)
+    rv.text_input_paths("2022Q4", tmp_path)["cohere_k10"]["asset"].unlink()
+    with pytest.raises(FileNotFoundError, match="doit text_embeddings_k"):
+        rv.load_text("2022Q4", permcos, tmp_path)
 
 
 def test_renamed_firm_with_the_same_permco_is_rejected(tmp_path):
@@ -322,3 +357,20 @@ def test_same_names_in_another_row_order_are_accepted(tmp_path):
     names = pd.read_parquet(names_path)
     names.iloc[::-1].to_parquet(names_path)
     rv.load_text("2022Q4", permcos, tmp_path)
+
+
+def test_model_reduced_from_another_source_file_is_rejected(tmp_path):
+    permcos = np.arange(1, 21)
+    _, sources = write_text(tmp_path, "2022Q4", permcos)
+    table = pd.read_parquet(sources["openai"]["asset"])
+    table["emb_0"] += 1.0
+    table.to_parquet(sources["openai"]["asset"])
+    with pytest.raises(ValueError, match="stale source"):
+        rv.load_text("2022Q4", permcos, tmp_path)
+
+
+def test_reduced_model_of_other_firms_is_rejected(tmp_path):
+    permcos = np.arange(1, 21)
+    write_text(tmp_path, "2022Q4", permcos)
+    with pytest.raises(ValueError, match="covers other firms"):
+        rv.load_text("2022Q4", np.arange(1, 22), tmp_path)

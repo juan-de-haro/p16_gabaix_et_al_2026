@@ -47,6 +47,7 @@ DOIT_CONFIG = {
         "managed_portfolio",
         "figures",
         "text_embeddings",
+        "text_embeddings_k",
         "tables",
         # The provisional S12/S34 pilot (holdings_provisional,
         # firm_characteristics) is left out. Run it by name.
@@ -895,6 +896,68 @@ def task_text_embeddings():
         yield task
 
 
+def task_text_embeddings_k():
+    """Reduce the text embeddings to K = 4 and 10 dimensions (Figure 7), 2022Q4.
+
+    One subtask per reduced model and K, text_embeddings_k:<model>_k<K>:
+    OpenAI by its first K dimensions at unit length, Cohere by UMAP, and each
+    by its first K principal components (diagnostics). No API call: reads the
+    saved embeddings of task_text_embeddings and
+    _data/preprocessed/firm_names/YYYYQn.parquet, and writes
+    _data/embeddings/{openai,cohere,openai_pca,cohere_pca}_k{4,10}/
+    {asset,metadata}/YYYYQn.* (src/embeddings/make_text_embeddings_k.py).
+    The relative valuation benchmark reads them (relative_valuation:text).
+
+    Only PAPER_CROSS_SECTION_QUARTER, the quarter of the text embeddings.
+    """
+    from embeddings.make_text_embeddings_k import (
+        DIMENSIONS,
+        REDUCTIONS,
+        model_name,
+        names_path,
+        output_paths,
+        source_paths,
+    )
+    from settings import PAPER_CROSS_SECTION_QUARTER as quarter
+
+    script = "src/embeddings/make_text_embeddings_k.py"
+    sources = source_paths(quarter, DATA_DIR)
+    code = [
+        script,
+        "src/embeddings/text_embeddings.py",
+        "src/embeddings/pca.py",
+        "src/embeddings/make_rs_embeddings.py",
+    ]
+    for k in DIMENSIONS:
+        for name, (source, _) in REDUCTIONS.items():
+            outputs = output_paths(name, k, quarter, DATA_DIR)
+            yield {
+                "name": model_name(name, k),
+                "doc": f"Reduce the {source} embeddings to {model_name(name, k)}, "
+                f"{quarter}",
+                "actions": [
+                    [
+                        sys.executable,
+                        script,
+                        "--quarter",
+                        quarter,
+                        "--model",
+                        name,
+                        "--dimensions",
+                        str(k),
+                    ]
+                ],
+                "file_dep": [
+                    sources[source]["asset"],
+                    sources[source]["metadata"],
+                    names_path(quarter, DATA_DIR),
+                ]
+                + code,
+                "targets": list(outputs.values()),
+                "clean": True,
+            }
+
+
 def task_openai_dimension_check():
     """Ask OpenAI for the firm names at 4 and 10 dimensions, 2022Q4. Opt-in.
 
@@ -1169,11 +1232,13 @@ def task_relative_valuation():
         )
         summary = [lambda problem=problem: TaskFailed(problem)]
     # The text-based embeddings of Figure 7, in PAPER_CROSS_SECTION_QUARTER
-    # only (the quarter of task_text_embeddings), with the RS variants.
+    # only (the quarter of task_text_embeddings), with the RS variants: the
+    # models reduced to K by task_text_embeddings_k.
     from benchmarks.relative_valuation.run_relative_valuation import (
         check_text_quarter,
         text_input_paths,
         text_names_path,
+        text_source_paths,
         text_stem,
     )
     from settings import PAPER_CROSS_SECTION_QUARTER
@@ -1198,11 +1263,17 @@ def task_relative_valuation():
             for files in text_input_paths(q, DATA_DIR).values()
             for path in files.values()
         ]
-        # The firm names the text embeddings must have embedded (load_text
-        # checks them), and text_embeddings.py, whose names_sha256 it uses.
+        # The firm names and the full-size text embeddings the reduced models
+        # must come from (load_text checks them), text_embeddings.py, whose
+        # names_sha256 it uses, and make_text_embeddings_k.py, whose paths
+        # and model names it imports.
         + [text_names_path(q, DATA_DIR)]
+        + [files["asset"] for files in text_source_paths(q, DATA_DIR).values()]
         + code
-        + ["src/embeddings/pca.py", "src/embeddings/text_embeddings.py"],
+        + [
+            "src/embeddings/text_embeddings.py",
+            "src/embeddings/make_text_embeddings_k.py",
+        ],
         "uptodate": [saved_estimates(q)],
         "targets": [output_path(table, text_stem(q)) for table in TABLES]
         + [OUT_DIR / METADATA / f"{text_stem(q)}.json"],
@@ -1261,8 +1332,8 @@ def _text_notebook_deps(model):
         OUT_DIR as RV_DIR,
     )
     from benchmarks.relative_valuation.run_relative_valuation import (
-        text_input_paths,
         text_names_path,
+        text_source_paths,
         text_stem,
     )
     from settings import PAPER_CROSS_SECTION_QUARTER as q
@@ -1273,9 +1344,10 @@ def _text_notebook_deps(model):
         RV_DIR / "results" / f"{stem}.parquet",
         RV_DIR / "split" / f"{stem}.parquet",
         text_names_path(q),
-        text_input_paths(q)[model]["asset"],
+        text_source_paths(q)[model]["asset"],
         "src/benchmarks/relative_valuation/run_relative_valuation.py",
         "src/benchmarks/relative_valuation/relative_valuation.py",
+        "src/embeddings/make_text_embeddings_k.py",
         "src/embeddings/pca.py",
         "src/plots/plot_figure7.py",
     ]

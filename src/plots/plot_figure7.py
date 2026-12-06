@@ -7,7 +7,7 @@ PAPER_CROSS_SECTION_QUARTER (2022Q4), not the mean over quarters of Figure 5,
 because the text-based embeddings are current snapshots. Each embedding model
 is drawn at the base dimension (4) and the large one (10); the text vectors are
 reduced to those dimensions first, as in the paper
-(run_relative_valuation.reduce_text): OpenAI by its first K dimensions at unit
+(src/embeddings/make_text_embeddings_k.py): OpenAI by its first K dimensions at unit
 length, Cohere by UMAP.
 Placebo, Beta and Chars are single bars, the placebo at the base dimension.
 A model with no results (RS-L and Word2Vec, until they are estimated) is left

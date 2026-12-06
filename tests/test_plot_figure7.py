@@ -1,77 +1,17 @@
-"""Tests for Figure 7: the reduction of the text-based embeddings, the
-text-based run's checks and plot_figure7.py, on synthetic data.
+"""Tests for Figure 7: the text-based run's checks and plot_figure7.py, on
+synthetic data. The reduction of the text embeddings is tested in
+tests/test_text_embeddings_k.py.
 
 uv run pytest tests/test_plot_figure7.py
 """
 
 import warnings
 
-import numpy as np
 import pandas as pd
 import pytest
 
 from benchmarks.relative_valuation import run_relative_valuation as rv
 from plots import plot_figure7
-
-
-def _vectors(n=200, m=40, seed=0):
-    rng = np.random.default_rng(seed)
-    # Columns of decreasing scale, so the principal components are distinct.
-    return rng.normal(size=(n, m)) * np.linspace(3, 0.5, m)
-
-
-def test_truncation_keeps_the_first_dimensions_at_unit_length():
-    vectors = _vectors()
-    reduced = rv.reduce_text(vectors, "truncate", 4)
-    assert reduced.shape == (200, 4)
-    np.testing.assert_allclose(np.linalg.norm(reduced, axis=1), 1.0)
-    # The same direction as the first four dimensions.
-    ratio = vectors[:, :4] / reduced
-    np.testing.assert_allclose(ratio, ratio[:, :1] * np.ones((1, 4)))
-
-
-def test_pca_gives_k_components_ordered_by_variance():
-    vectors = _vectors()
-    reduced = rv.reduce_text(vectors, "pca", 10)
-    assert reduced.shape == (200, 10)
-    variance = reduced.var(axis=0)
-    assert (np.diff(variance) <= 1e-12).all()
-    # Uncorrelated, centered components.
-    np.testing.assert_allclose(reduced.mean(axis=0), 0.0, atol=1e-10)
-    cov = np.cov(reduced, rowvar=False)
-    np.testing.assert_allclose(cov - np.diag(np.diag(cov)), 0.0, atol=1e-8)
-    # Nested: the first 4 components at K = 10 are the components at K = 4.
-    np.testing.assert_allclose(
-        np.abs(rv.reduce_text(vectors, "pca", 4)), np.abs(reduced[:, :4])
-    )
-
-
-def test_umap_gives_k_finite_dimensions_and_is_reproducible():
-    vectors = _vectors(n=120, m=20)
-    reduced = rv.reduce_text(vectors, "umap", 4)
-    assert reduced.shape == (120, 4)
-    assert np.isfinite(reduced).all()
-    np.testing.assert_allclose(rv.reduce_text(vectors, "umap", 4), reduced)
-
-
-def test_unknown_reduction_fails():
-    with pytest.raises(ValueError, match="Unknown reduction"):
-        rv.reduce_text(_vectors(), "tsne", 4)
-
-
-def test_text_models_are_asset_tables_by_k():
-    permcos = np.arange(1, 201)
-    vectors = {"cohere": _vectors(seed=1), "openai": _vectors(seed=2)}
-    models = rv.text_models("2022Q4", permcos, vectors)
-    assert set(models) == set(rv.TEXT_DIMENSIONS)
-    for k, tables in models.items():
-        assert set(tables) == set(rv.TEXT_REDUCTIONS)
-        for table in tables.values():
-            assert list(table.columns) == ["quarter", "permco"] + [
-                f"emb_{i}" for i in range(k)
-            ]
-            assert table["permco"].tolist() == permcos.tolist()
-            assert (table["quarter"] == pd.Timestamp("2022-12-31")).all()
 
 
 def test_the_text_quarter_must_be_in_the_sample():
@@ -84,7 +24,7 @@ def results():
     """The results table of a text-based run, as run_text writes it."""
     rows = [("placebo", "embeddings", k, 0.0) for k in (4, 10)]
     rows += [("beta", "embeddings", 1, 0.02), ("chars", "embeddings", 4, 0.12)]
-    models = (*rv.RS_VARIANTS, *rv.TEXT_REDUCTIONS)
+    models = (*rv.RS_VARIANTS, *rv.TEXT_MODELS)
     for i, model in enumerate(models):
         for k in (4, 10):
             rows.append((model, "embeddings", k, 0.1 + 0.01 * i + k / 100))

@@ -68,7 +68,7 @@ def test_requests_every_dimension_and_saves_them(tmp_path):
 
 
 def test_truncation_matches_a_matryoshka_api(tmp_path):
-    from benchmarks.relative_valuation.run_relative_valuation import reduce_text
+    from embeddings.make_text_embeddings_k import reduce_text
 
     _run(tmp_path, _names(), MatryoshkaOpenAI())
     arrays, _ = check.load(Q, tmp_path / "out")
