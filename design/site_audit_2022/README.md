@@ -32,6 +32,12 @@ None of the three downloadable notebooks contained warning streams or error outp
 
 The private Figure 7 embeddings and run-level score file were unavailable for this review. In a separate regression run, 120 synthetic firms exercised both notebooks with inputs, including the optional cached API comparison. No external API was called. The resulting Cohere chart contained nine group centroids across three reductions. Groups of one and nine firms were left out. The OpenAI comparison contained one mean absolute difference per dimension. The rendered chart payloads and notebook downloads contained no synthetic firm names, identifiers, per-firm coordinates or local paths. These test outputs are excluded from the reviewed preview. Before deploying a build that uses the private inputs, repeat the artifact inspection on that exact build.
 
+### Test results
+
+After the isolated preview, the full suite in a clean Windows checkout had 342 passing tests, 23 skips and one failure. Unmodified `main` on the same machine had 338 passes, the same 23 skips and the same failure. Windows denied permission to create a temporary directory symlink in `test_metadata_keeps_the_table_names_under_symlinks`. All four new regression cases passed. Ruff passed across the repository.
+
+The clean checkout contained no live managed-portfolio result after the preview, so its saved-run test took its normal skip. In a second checkout with complete research outputs, the result and its metadata retained their original hashes and the saved-run test passed.
+
 ## Recheck a local build
 
 From the repository root, run this command to preview the three reviewed Parquets and the registered notebooks.
