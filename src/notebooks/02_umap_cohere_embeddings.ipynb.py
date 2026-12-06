@@ -1,0 +1,166 @@
+# ---
+# jupyter:
+#   jupytext:
+#     text_representation:
+#       extension: .py
+#       format_name: percent
+#       format_version: '1.3'
+#       jupytext_version: 1.18.1
+#   kernelspec:
+#     display_name: Python 3
+#     language: python
+#     name: python3
+# ---
+
+# %% [markdown]
+# # 02. Reducing the Cohere embeddings with UMAP (Figure 7)
+#
+# Figure 7 of Gabaix, Koijen, Richmond and Yogo scores text-based embeddings
+# in the relative valuation benchmark at a **small dimension**: K = 4 (base)
+# and K = 10 (large), the dimensions of the holdings-based embeddings. Cohere
+# gives a **large** one: 1,024 numbers per firm. So we have to go from 1,024
+# dimensions to 4 or 10.
+#
+# There are several ways to do that. The paper uses UMAP, but does not say with
+# which parameters. This notebook documents the parameters we use.
+
+# %%
+import warnings
+
+import pandas as pd
+import plotly.io as pio
+
+from benchmarks.relative_valuation import cohere_reductions as cr
+from benchmarks.relative_valuation import run_relative_valuation as rv
+from plots import text_reduction_figures as figures
+from settings import PAPER_CROSS_SECTION_QUARTER
+
+# Plotly checks the version of kaleido (static images), which we do not use.
+warnings.filterwarnings("ignore", category=UserWarning, module="kaleido")
+# Interactive in Jupyter and in the exported HTML (with plotly.js inline).
+pio.renderers.default = "plotly_mimetype+notebook"
+
+QUARTER = PAPER_CROSS_SECTION_QUARTER
+firms, placebo, names, cohere = cr.load_cohere(QUARTER)
+pd.Series(
+    {"firms": len(names), "dimensions": cohere.shape[1], "quarter": QUARTER},
+    name="Cohere embed-english-v3.0",
+).to_frame()
+
+# %% [markdown]
+# ## 1. Three ways to go from 1,024 to K dimensions
+#
+# - **Truncation**: keep the first K numbers of each vector. This works for
+#   OpenAI, whose models are trained so that their first dimensions form an
+#   embedding on their own (notebook 03). Cohere's embed-english-v3.0 is not.
+# - **PCA**: keep the K linear directions along which the firms vary most.
+# - **UMAP**: look for K-dimensional points that keep each firm's nearest
+#   neighbours close. It is nonlinear. This is what the paper uses (Appendix
+#   D.2):
+#
+# > We use the embed-english-v3.0 model from Cohere. [...] The embeddings have
+# > 1,024 dimensions. For the relative valuation benchmark, we reduce the
+# > embeddings to four and ten dimensions by Uniform Manifold Approximation and
+# > Projection (McInnes et al., 2020).
+#
+# The three, in 2 dimensions so they can be drawn. Each point is a firm,
+# coloured by a keyword in its name (hover for the name):
+
+# %%
+figures.three_views(cohere, names)
+
+# %% [markdown]
+# Truncation gives a shapeless cloud. PCA separates banks and pharma, but
+# energy and technology overlap with the rest. UMAP gives each group its own
+# islands: it keeps who is close to whom in the 1,024 dimensions.
+#
+# What each reduction gives in the benchmark, at K = 4 and 10, with the UMAP
+# parameters of Section 2 (the dark marks are the paper's Cohere values):
+
+# %%
+scores = cr.reduction_scores(cohere, firms, placebo)
+figures.rv_by_reduction(scores)
+
+# %% [markdown]
+# Truncation is useless for Cohere. All three reductions lose much of what the
+# full 1,024 dimensions explain (dotted line).
+#
+# ## 2. The UMAP parameters we use
+#
+# UMAP first builds a graph that links each firm to its `n_neighbors` nearest
+# firms under `metric`. It then places the firms in K dimensions so that
+# linked firms end up close, and no closer than `min_dist`. A small
+# `n_neighbors` keeps only very local structure (tight islands of near-
+# identical names); a large one keeps more of the global structure. The fit
+# is random, so it needs a seed.
+#
+# The paper gives none of these. Ours are in `UMAP_PARAMS` of
+# `run_relative_valuation.py`, the script that produces Figure 7, and this
+# table is read from there:
+
+# %%
+pd.DataFrame(
+    {
+        "ours (Figure 7)": {
+            "n_components": "4 and 10",
+            **rv.UMAP_PARAMS,
+            "random_state": rv.SEED,
+        },
+        "umap-learn default": {
+            "n_components": 2,
+            "n_neighbors": 15,
+            "min_dist": 0.1,
+            "metric": "euclidean",
+            "random_state": "none",
+        },
+    }
+).rename_axis("parameter").astype(str)
+
+# %% [markdown]
+# - `n_components` is K: one UMAP per K, fitted on the 2,088 benchmark firms.
+#   UMAP never sees the valuations.
+# - `n_neighbors` = 100 instead of the default 15: the layout keeps more of
+#   the global structure of the Cohere vectors, and the Cohere scores come
+#   close to the paper's. With the default, Cohere scores about 0.08 and 0.09.
+#   These values were chosen by comparing the scores with the paper's, so the
+#   Cohere bar of Figure 7 is not a strictly out-of-sample result.
+# - `min_dist` = 0 instead of 0.1: firms with near-identical vectors may sit
+#   on top of each other.
+# - `metric`: Cohere recommends cosine similarity. For vectors of length 1, as
+#   Cohere's are, Euclidean distance ranks neighbours the same way, so we keep
+#   the default.
+# - `random_state` is the benchmark's seed, so Figure 7 is reproducible.
+#
+# ## 3. The result in Figure 7
+#
+# The Figure 7 run uses these parameters: its saved Cohere scores are the UMAP
+# scores computed above.
+
+# %%
+saved = pd.read_parquet(rv.output_path("results", rv.text_stem(QUARTER)))
+saved = saved.query("spec == 'embeddings' and model == 'cohere'")
+saved = saved.set_index("n_dimensions")["rv"]
+umap_scores = scores.query("method == 'UMAP'").set_index("K")["rv"]
+check = pd.DataFrame(
+    {
+        "Figure 7 (results/text_2022Q4.parquet)": saved.loc[list(figures.TARGETS)],
+        "this notebook": umap_scores.loc[list(figures.TARGETS)],
+        "paper": list(figures.TARGETS.values()),
+    }
+).rename_axis("K")
+assert (check.iloc[:, 0] - check.iloc[:, 1]).abs().max() < 1e-12, (
+    "Figure 7 used other parameters"
+)
+check.round(4)
+
+# %% [markdown]
+# ## Conclusion
+#
+# - Figure 7 needs Cohere's 1,024-dimensional embeddings at 4 and 10
+#   dimensions. Truncation does not work for Cohere; the paper uses UMAP, and
+#   so do we.
+# - The paper gives no UMAP parameters. Ours, in `UMAP_PARAMS` of
+#   `run_relative_valuation.py`: **`n_neighbors` = 100, `min_dist` = 0,
+#   Euclidean metric**, one fit per K, seed 32800.
+# - With them, Cohere scores 0.101 at K = 4 (paper: 0.126) and 0.111 at
+#   K = 10 (paper: 0.110).

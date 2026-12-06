@@ -1217,7 +1217,13 @@ NOTEBOOKS_OUTPUT_DIR = OUTPUT_DIR / "notebooks"
 
 # The inputs each notebook reads, by source file name, so it runs again when
 # they change. A notebook not listed here depends on its source only.
-NOTEBOOK_DEPS = {}
+NOTEBOOK_DEPS = {
+    "02_umap_cohere_embeddings.ipynb.py": _text_notebook_deps("cohere")
+    + [
+        "src/benchmarks/relative_valuation/cohere_reductions.py",
+        "src/plots/text_reduction_figures.py",
+    ],
+}
 
 notebook_tasks = {
     path.name: {

@@ -26,6 +26,11 @@ name = "Example Notebook Interactive"
 description = "Example notebook for demonstrating how to construct a Chartbook notebook."
 path = "_output/notebooks/01_example_notebook_interactive.ipynb"
 
+[notebooks.02_umap_cohere_embeddings]
+name = "Reducing the Cohere embeddings with UMAP (Figure 7)"
+description = "Why Figure 7 reduces the 1,024-dimensional Cohere embeddings to 4 and 10 dimensions, the three ways to do it (truncation, PCA, UMAP), and the UMAP parameters we use, with the resulting scores next to the paper's."
+path = "_output/notebooks/02_umap_cohere_embeddings.ipynb"
+
 [dataframes]
 
 [dataframes.return_comovement_results]

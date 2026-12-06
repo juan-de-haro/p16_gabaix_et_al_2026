@@ -63,7 +63,7 @@ split and placebo. Their vectors (1,024 and 3,072 dimensions) are reduced to K
 first (reduce_text): OpenAI by keeping the first K dimensions and rescaling to
 unit length, which is what the paper downloads (Appendix D.2: the API's
 `dimensions` option); Cohere by UMAP, as in the paper (Appendix D.2), with
-the library's default parameters (the paper gives none) and a fixed seed. The
+UMAP_PARAMS (the paper gives no parameters) and a fixed seed. The
 first K principal components of each are scored too, as diagnostics
 (`cohere_pca`, `openai_pca`). The tables are those
 of a quarter, named text_YYYYQn, so the other quarters and the summary never
@@ -160,11 +160,15 @@ TEXT_REDUCTIONS = {
     "cohere_pca": ("cohere", "pca"),
     "openai_pca": ("openai", "pca"),
 }
-# UMAP of the Cohere vectors: the defaults of umap-learn (15 neighbours,
-# min_dist 0.1, Euclidean metric, which ranks the unit-length Cohere vectors as
-# cosine similarity does), and a fixed seed, so the embedding is reproducible
-# (umap-learn then runs on one thread).
-UMAP_PARAMS = {"n_neighbors": 15, "min_dist": 0.1, "metric": "euclidean"}
+# UMAP of the Cohere vectors. The paper gives no parameters. With 100
+# neighbours (the umap-learn default is 15) the layout keeps more of the
+# global structure of the vectors, and the Cohere scores come close to the
+# paper's (0.126 at K = 4, 0.110 at K = 10); min_dist 0 (default 0.1) lets
+# neighbours sit together. The Euclidean metric (the default) ranks the
+# unit-length Cohere vectors as cosine similarity does. With the fixed seed
+# SEED the embedding is reproducible (umap-learn then runs on one thread).
+# Documented in src/notebooks/02_umap_cohere_embeddings.ipynb.py.
+UMAP_PARAMS = {"n_neighbors": 100, "min_dist": 0.0, "metric": "euclidean"}
 
 
 # ---------------------------------------------------------------- quarters
