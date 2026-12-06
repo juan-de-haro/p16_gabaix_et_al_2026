@@ -19,6 +19,10 @@
 
 # %%
 import plotly.express as px
+import plotly.io as pio
+
+# Interactive in Jupyter and in the exported HTML (with plotly.js inline).
+pio.renderers.default = "plotly_mimetype+notebook"
 
 df = px.data.iris()
 fig = px.scatter(

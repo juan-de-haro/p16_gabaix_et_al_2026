@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(1, "./src/")
 
+import os
 import shutil
 from functools import partial
 from os import environ
@@ -65,6 +66,11 @@ USER = config("USER")
 
 ## Helpers for handling Jupyter Notebook tasks
 environ["PYDEVD_DISABLE_FILE_VALIDATION"] = "1"
+# The notebooks run from src/notebooks/, and import the project's modules
+# (settings, embeddings, benchmarks, plots) from src/.
+environ["PYTHONPATH"] = os.pathsep.join(
+    p for p in (str(Path("./src").resolve()), environ.get("PYTHONPATH")) if p
+)
 
 
 # fmt: off
@@ -780,6 +786,11 @@ def task_text_embeddings():
     current snapshots, and the paper uses them in 2022Q4 only (Section 5.2).
     A subtask fails with a clear message if that quarter is not in the sample
     period, or if its key (OPENAI_API_KEY, COHERE_API_KEY) is not in .env.
+
+    The subtask openai_dimension_check asks OpenAI for the same names at 4 and
+    10 dimensions (and at 3,072 again), for notebook 03, which checks that
+    Figure 7's truncation equals the API's `dimensions` option. Not an input
+    of any benchmark (src/embeddings/check_openai_dimensions.py).
     """
     from doit.exceptions import TaskFailed
 
@@ -820,6 +831,23 @@ def task_text_embeddings():
             task["actions"] = [lambda problem=problem: TaskFailed(problem)]
             task["file_dep"] = []
         yield task
+
+    from embeddings.check_openai_dimensions import output_paths as check_paths
+
+    script = "src/embeddings/check_openai_dimensions.py"
+    tables, meta_path = check_paths(quarter)
+    task = {
+        "name": f"openai_dimension_check:{quarter}",
+        "doc": f"Download OpenAI embeddings at 4 and 10 dimensions for {quarter}",
+        "actions": [[sys.executable, script, "--quarter", quarter]],
+        "file_dep": [names, script, shared, "src/embeddings/make_openai_embeddings.py"],
+        "targets": [*tables.values(), meta_path],
+        "clean": [],
+    }
+    if problem:
+        task["actions"] = [lambda problem=problem: TaskFailed(problem)]
+        task["file_dep"] = []
+    yield task
 
 
 def task_managed_portfolio():
@@ -1145,13 +1173,62 @@ def task_example_plot():
     }
 
 
+def _text_notebook_deps(model):
+    """Inputs of the notebooks on the Figure 7 text reductions (02, 03)."""
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        OUT_DIR as RV_DIR,
+    )
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        text_input_paths,
+        text_names_path,
+        text_stem,
+    )
+    from settings import PAPER_CROSS_SECTION_QUARTER as q
+
+    stem = text_stem(q)
+    return [
+        # The text run's results and split change with any of its inputs.
+        RV_DIR / "results" / f"{stem}.parquet",
+        RV_DIR / "split" / f"{stem}.parquet",
+        text_names_path(q),
+        text_input_paths(q)[model]["asset"],
+        "src/benchmarks/relative_valuation/run_relative_valuation.py",
+        "src/benchmarks/relative_valuation/relative_valuation.py",
+        "src/embeddings/pca.py",
+        "src/plots/plot_figure7.py",
+    ]
+
+
+def _openai_check_deps():
+    from embeddings.check_openai_dimensions import output_paths
+    from settings import PAPER_CROSS_SECTION_QUARTER as q
+
+    tables, meta_path = output_paths(q)
+    return [*tables.values(), meta_path, "src/embeddings/check_openai_dimensions.py"]
+
+
+# Notebooks: the source of each is a jupytext file in src/notebooks/
+# (NN_name.ipynb.py), and run_notebooks writes the executed notebook and its
+# HTML to _output/notebooks/ (NN_name.ipynb, NN_name.html). Every source in
+# the folder is built. Declare the .ipynb in chartbook.toml as
+# [notebooks.NN_name], path = "_output/notebooks/NN_name.ipynb".
+NOTEBOOKS_SRC_DIR = Path("./src/notebooks")
+NOTEBOOKS_OUTPUT_DIR = OUTPUT_DIR / "notebooks"
+
+# The inputs each notebook reads, by source file name, so it runs again when
+# they change. A notebook not listed here depends on its source only.
+NOTEBOOK_DEPS = {}
+
 notebook_tasks = {
-    "01_example_notebook_interactive.ipynb.py": {
-        "path": "./src/01_example_notebook_interactive.ipynb.py",
-        "file_dep": [],
+    path.name: {
+        "path": path,
+        "file_dep": NOTEBOOK_DEPS.get(path.name, []),
         "targets": [],
-    },
+    }
+    for path in sorted(NOTEBOOKS_SRC_DIR.glob("*.ipynb.py"))
 }
+_unknown = set(NOTEBOOK_DEPS) - set(notebook_tasks)
+assert not _unknown, f"NOTEBOOK_DEPS: not in {NOTEBOOKS_SRC_DIR}: {_unknown}"
 
 
 # fmt: off
@@ -1169,8 +1246,8 @@ def task_run_notebooks():
                 log_timestamp("Start", notebook),
                 f"jupytext --to notebook --output {notebook_path} {pyfile_path}",
                 jupyter_execute_notebook(notebook_path),
-                jupyter_to_html(notebook_path),
-                mv(notebook_path, OUTPUT_DIR),
+                jupyter_to_html(notebook_path, NOTEBOOKS_OUTPUT_DIR),
+                mv(notebook_path, NOTEBOOKS_OUTPUT_DIR),
                 log_timestamp("End", notebook),
             ],
             "file_dep": [
@@ -1178,7 +1255,8 @@ def task_run_notebooks():
                 *notebook_tasks[notebook]["file_dep"],
             ],
             "targets": [
-                OUTPUT_DIR / f"{notebook_name}.html",
+                NOTEBOOKS_OUTPUT_DIR / f"{notebook_name}.ipynb",
+                NOTEBOOKS_OUTPUT_DIR / f"{notebook_name}.html",
                 *notebook_tasks[notebook]["targets"],
             ],
             "clean": True,

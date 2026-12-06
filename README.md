@@ -233,7 +233,10 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
   figure (3 to 13), and `style.py`, the style they share (see
   [Paper figures and their style](#paper-figures-and-their-style)); also
   `example_plot.py`, the template's example plot.
-- `src/` examples, kept as starting points: `01_example_notebook_interactive.ipynb.py`
+- `src/notebooks/`: the ChartBook notebooks, as jupytext sources
+  (`NN_name.ipynb.py`), built into `_output/notebooks/`; how to write one is in
+  [src/notebooks/README.md](src/notebooks/README.md).
+- `src/` examples, kept as starting points: `notebooks/01_example_notebook_interactive.ipynb.py`
   (a ChartBook notebook), and `plots/example_plot.py`, `example_table.py` and
   `pandas_to_latex_demo.py`, which write the figure and tables that the example
   reports include. They use synthetic data.
@@ -286,9 +289,8 @@ path = "./_output/my_chart.html"     # charts must be HTML (e.g. Plotly)
 docs_path = "./docs_src/charts/my_chart.md"
 ```
 
-For a notebook, register its `.ipynb.py` in `notebook_tasks` in `dodo.py` and
-add `[notebooks.NAME]` with `path = "_output/NAME.ipynb"`. Declared files are
-written by the pipeline (`doit`), not by ChartBook.
+To add a notebook, follow [src/notebooks/README.md](src/notebooks/README.md).
+Declared files are written by the pipeline (`doit`), not by ChartBook.
 
 Check the manifest with `uv run chartbook run --check`, then rebuild the site.
 It warns about recommended fields that are missing (`sources`, `tags`, ...);

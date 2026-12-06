@@ -63,8 +63,12 @@ def token_bound(text):
     return len(text.encode("utf-8"))
 
 
-def embed(texts, client, limiter, batch_size=BATCH_SIZE):
-    """Embed the texts in order; return the vectors and API usage."""
+def embed(texts, client, limiter, batch_size=BATCH_SIZE, dimensions=N_DIMENSIONS):
+    """Embed the texts in order; return the vectors and API usage.
+
+    dimensions is the API's `dimensions` option: N_DIMENSIONS for the saved
+    embeddings, fewer only for check_openai_dimensions.py.
+    """
     if not 0 < batch_size <= MAX_INPUTS_PER_REQUEST:
         raise ValueError(f"batch_size must be between 1 and {MAX_INPUTS_PER_REQUEST}")
     too_long = [t for t in texts if token_bound(t) > MAX_TOKENS_PER_INPUT]
@@ -82,7 +86,7 @@ def embed(texts, client, limiter, batch_size=BATCH_SIZE):
         response = client.embeddings.create(
             model=PROVIDER_MODEL,
             input=batch,
-            dimensions=N_DIMENSIONS,
+            dimensions=dimensions,
             encoding_format="float",
         )
         requests += 1
