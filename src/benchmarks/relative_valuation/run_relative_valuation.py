@@ -1,4 +1,4 @@
-"""Relative valuation (RV) benchmark, one quarter per run (Figures 5 and 6).
+"""Relative valuation (RV) benchmark, one quarter per run (Figures 5, 6 and 7).
 
 Implements the relative valuation benchmark of Gabaix, Koijen, Richmond and
 Yogo, Section 4.1 (eqs. 13-15) and Section 7.1. Do the asset embeddings explain
@@ -36,9 +36,16 @@ Reads, for the quarter:
     DATA_DIR/preprocessed/holdings/YYYYQn.parquet        only to check the inputs
     DATA_DIR/embeddings/{model}/asset/YYYYQn.parquet     RS variants and placebo
     DATA_DIR/embeddings/{model}/metadata/YYYYQn.json     their provenance
+    DATA_DIR/embeddings/rs_l_k{K}/...                    RS-L, if saved
+    DATA_DIR/embeddings/word2vec_k{K}/...                Word2Vec, if saved
 
 and rejects an embedding whose metadata records other holdings, or another
 asset file, than the files on disk.
+
+RS-L and Word2Vec are optional (PER_K): their estimates take hours over the
+whole sample, so the benchmark scores those of the quarter that are saved, at
+K = 4 and 10, and reports the others as not saved in the log and in the
+metadata (`models`). It never runs them: estimating them is a separate step.
 
 Writes, in DATA_DIR/benchmarks/relative_valuation/:
 
@@ -49,11 +56,29 @@ Writes, in DATA_DIR/benchmarks/relative_valuation/:
 
 and, with --summary, summary/results.parquet and summary/metadata.json.
 
+With --text, the text-based embeddings of Figure 7 (Section 7.1): Cohere and
+OpenAI, scored in PAPER_CROSS_SECTION_QUARTER (2022Q4) only, the quarter of
+their snapshot, at K = 4 and 10 with the RS variants, on the same firms, target,
+split and placebo. Their vectors (1,024 and 3,072 dimensions) are reduced to K
+first (reduce_text): OpenAI by keeping the first K dimensions and rescaling to
+unit length, which is what the paper downloads (Appendix D.2: the API's
+`dimensions` option); Cohere by UMAP, as in the paper (Appendix D.2), with
+UMAP_PARAMS (the paper gives no parameters) and a fixed seed. The
+first K principal components of each are scored too, as diagnostics
+(`cohere_pca`, `openai_pca`). The tables are those
+of a quarter, named text_YYYYQn, so the other quarters and the summary never
+see the text models: split/text_2022Q4.parquet, ..., metadata/text_2022Q4.json.
+The run rejects a text embedding whose metadata records other firm names
+(DATA_DIR/preprocessed/firm_names/YYYYQn.parquet) than the file on disk: a
+name can change while its permco stays the same, and the vector is that of
+the name.
+
 Usage, from the project root (or `uv run doit relative_valuation`):
 
     SCRIPT=src/benchmarks/relative_valuation/run_relative_valuation.py
     uv run python $SCRIPT --quarter 2022Q4
     uv run python $SCRIPT --summary
+    uv run python $SCRIPT --text
 """
 
 import argparse
@@ -77,8 +102,10 @@ from threadpoolctl import threadpool_limits
 from benchmarks.relative_valuation.compare_embeddings import compare
 from benchmarks.relative_valuation.relative_valuation import ALPHAS, CHARS, KEY
 from embeddings.make_rs_embeddings import file_sha256, git_state
+from embeddings.pca import principal_components
+from embeddings.text_embeddings import load_names, names_sha256
 from holdings_pipeline.pull_s12 import sample_dates
-from settings import PAPER_SAMPLE_QUARTERS, config
+from settings import PAPER_CROSS_SECTION_QUARTER, PAPER_SAMPLE_QUARTERS, config
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUT_DIR = DATA_DIR / "benchmarks" / "relative_valuation"
@@ -96,6 +123,12 @@ DIMENSIONS = (BASE_K, LARGE_K, HIGH_K)
 
 RS_VARIANTS = ("rs_binary", "rs_ranks", "rs_l_0", "rs_l_min")
 EMBEDDINGS = (*RS_VARIANTS, "placebo")
+# Models whose embeddings are not nested in K: one saved estimate per K, in
+# DATA_DIR/embeddings/{prefix}{K}/ (RS-L: make_rs_l_embeddings.py; Word2Vec: no
+# module yet). Optional: scored at each K of PER_K_DIMENSIONS whose estimate of
+# the quarter is saved, and reported as not saved otherwise.
+PER_K = {"rs_l": "rs_l_k", "word2vec": "word2vec_k"}
+PER_K_DIMENSIONS = (BASE_K, LARGE_K)
 # Every model, in the order of Figure 5.
 LABELS = {
     "placebo": "Placebo",
@@ -105,10 +138,37 @@ LABELS = {
     "rs_ranks": "RS-Ranks",
     "rs_l_0": "RS-L-0",
     "rs_l_min": "RS-L-Min",
+    "rs_l": "RS-L",
+    "word2vec": "Word2Vec",
+    "cohere": "Cohere",
+    "openai": "OpenAI",
+    "cohere_pca": "Cohere (PCA)",
+    "openai_pca": "OpenAI (PCA)",
 }
 RESULT_KEY = ["model", "spec", "n_dimensions"]
 # A placebo RV this far above zero means the target or the split leaks.
 PLACEBO_WARN = 0.02
+
+# The text-based embeddings of Figure 7, scored in PAPER_CROSS_SECTION_QUARTER
+# only, and how each is reduced to K dimensions (reduce_text). The paper
+# reduces Cohere by UMAP and downloads OpenAI at K dimensions (Appendix D.2).
+TEXT_MODELS = ("cohere", "openai")
+TEXT_DIMENSIONS = (BASE_K, LARGE_K)
+TEXT_REDUCTIONS = {
+    "cohere": ("cohere", "umap"),
+    "openai": ("openai", "truncate"),
+    "cohere_pca": ("cohere", "pca"),
+    "openai_pca": ("openai", "pca"),
+}
+# UMAP of the Cohere vectors. The paper gives no parameters. With 100
+# neighbours (the umap-learn default is 15) the layout keeps more of the
+# global structure of the vectors, and the Cohere scores come close to the
+# paper's (0.126 at K = 4, 0.110 at K = 10); min_dist 0 (default 0.1) lets
+# neighbours sit together. The Euclidean metric (the default) ranks the
+# unit-length Cohere vectors as cosine similarity does. With the fixed seed
+# SEED the embedding is reproducible (umap-learn then runs on one thread).
+# Documented in src/notebooks/02_umap_cohere_embeddings.ipynb.py.
+UMAP_PARAMS = {"n_neighbors": 100, "min_dist": 0.0, "metric": "euclidean"}
 
 
 # ---------------------------------------------------------------- quarters
@@ -154,7 +214,60 @@ def input_paths(quarter, data_dir=DATA_DIR):
             m: data_dir / "embeddings" / m / "metadata" / f"{quarter}.json"
             for m in EMBEDDINGS
         },
+        # Optional (see PER_K): read only where the asset file exists.
+        "per_k": {
+            per_k_name(model, k): {
+                table: data_dir
+                / "embeddings"
+                / per_k_name(model, k)
+                / table
+                / f"{quarter}.{'json' if table == METADATA else 'parquet'}"
+                for table in ("asset", METADATA)
+            }
+            for model in PER_K
+            for k in PER_K_DIMENSIONS
+        },
     }
+
+
+def per_k_name(model, k):
+    """Name, and folder in DATA_DIR/embeddings, of the K-dimensional estimate
+    of a per-K model: rs_l_k4."""
+    return f"{PER_K[model]}{k}"
+
+
+def saved_per_k(quarter, data_dir=DATA_DIR):
+    """{name: paths} of the per-K estimates of a quarter that are saved."""
+    return {
+        name: paths
+        for name, paths in input_paths(quarter, data_dir)["per_k"].items()
+        if paths["asset"].exists()
+    }
+
+
+def text_stem(quarter):
+    """File stem of the text-based run of a quarter (Figure 7)."""
+    return f"text_{quarter}"
+
+
+def text_input_paths(quarter, data_dir=DATA_DIR):
+    data_dir = Path(data_dir)
+    return {
+        model: {
+            "asset": data_dir / "embeddings" / model / "asset" / f"{quarter}.parquet",
+            "metadata": data_dir
+            / "embeddings"
+            / model
+            / "metadata"
+            / f"{quarter}.json",
+        }
+        for model in TEXT_MODELS
+    }
+
+
+def text_names_path(quarter, data_dir=DATA_DIR):
+    """The firm names the text-based embeddings of a quarter embed."""
+    return Path(data_dir) / "preprocessed" / "firm_names" / f"{quarter}.parquet"
 
 
 def output_path(table, quarter, out_dir=OUT_DIR):
@@ -181,8 +294,12 @@ def _shown(path, data_dir):
 def load_inputs(quarter, data_dir=DATA_DIR):
     """Firms, embeddings and the hashes of every input of the quarter.
 
+    vectors maps each model to its asset table; the saved per-K estimates are
+    under their per_k_name (rs_l_k4), and the missing ones are absent.
+
     Raises if holdings and firm_quarterly have other firms, or if an embedding
-    was estimated on other holdings or its asset file changed since.
+    (also a saved per-K one) was estimated on other holdings or its asset file
+    changed since.
     """
     paths = input_paths(quarter, data_dir)
     firms = pd.read_parquet(paths["firm_quarterly"])
@@ -196,21 +313,54 @@ def load_inputs(quarter, data_dir=DATA_DIR):
     }
     vectors = {}
     for model in EMBEDDINGS:
-        path = paths["embeddings"][model]
-        meta_path = paths["embedding_metadata"][model]
-        meta = json.loads(Path(meta_path).read_text())
-        if meta["input"]["file_sha256"] != holdings_hash:
+        vectors[model] = _checked_embedding(
+            quarter,
+            model,
+            paths["embeddings"][model],
+            paths["embedding_metadata"][model],
+            holdings_hash,
+            hashes,
+            "rerun `uv run doit rs_embeddings placebo_embeddings`",
+        )
+    for name, files in saved_per_k(quarter, data_dir).items():
+        if not files[METADATA].exists():
             raise ValueError(
-                f"{quarter} {model}: stale holdings input; rerun "
-                f"`uv run doit rs_embeddings placebo_embeddings`"
+                f"{quarter} {name}: asset file without metadata ({files[METADATA]})"
             )
-        asset_hash = file_sha256(path)
-        if meta["outputs"]["asset"]["sha256"] != asset_hash:
-            raise ValueError(f"{quarter} {model}: asset output hash mismatch")
-        vectors[model] = pd.read_parquet(path)
-        hashes[f"{model}:asset"] = asset_hash
-        hashes[f"{model}:metadata"] = file_sha256(meta_path)
+        vectors[name] = _checked_embedding(
+            quarter, name, files["asset"], files[METADATA], holdings_hash, hashes
+        )
     return firms, vectors, hashes
+
+
+def _checked_embedding(
+    quarter, name, path, meta_path, holdings_hash, hashes, remedy=None
+):
+    """Asset table of a saved embedding, after checking it against its
+    metadata; records the hashes of both files in `hashes`."""
+    meta = json.loads(Path(meta_path).read_text())
+    if meta["input"]["file_sha256"] != holdings_hash:
+        raise ValueError(
+            f"{quarter} {name}: stale holdings input (estimated on other "
+            "holdings than the preprocessed file on disk)"
+            + (f"; {remedy}" if remedy else "")
+        )
+    asset_hash = file_sha256(path)
+    if meta["outputs"]["asset"]["sha256"] != asset_hash:
+        raise ValueError(f"{quarter} {name}: asset output hash mismatch")
+    hashes[f"{name}:asset"] = asset_hash
+    hashes[f"{name}:metadata"] = file_sha256(meta_path)
+    return pd.read_parquet(path)
+
+
+def models_not_saved(vectors, dimensions):
+    """The per-K estimates the run would score at these K that are not saved."""
+    return [
+        per_k_name(model, k)
+        for model in PER_K
+        for k in PER_K_DIMENSIONS
+        if k in dimensions and per_k_name(model, k) not in vectors
+    ]
 
 
 # ---------------------------------------------------------------- scoring
@@ -250,14 +400,29 @@ def _result_rows(metrics, k):
     return rows
 
 
-def evaluate(quarter, firms, vectors, dimensions=DIMENSIONS, log=print):
-    """Score every model at every K on one split. Returns (tables, per_k)."""
+def evaluate(quarter, firms, vectors, dimensions=DIMENSIONS, log=print, extra=None):
+    """Score every model at every K on one split. Returns (tables, per_k).
+
+    The saved per-K estimates in vectors (load_inputs) are scored at their K,
+    after the RS variants. extra maps K to more models to score at that K
+    ({name: asset table}): the reduced text-based embeddings of Figure 7.
+    """
+    missing = models_not_saved(vectors, dimensions)
+    if missing:
+        log(f"  not saved, left out: {', '.join(missing)}")
     split, results, predictions, per_k = None, [], [], {}
     for k in dimensions:
         start = time.perf_counter()
+        models = {m: vectors[m] for m in RS_VARIANTS}
+        models.update(
+            (model, vectors[per_k_name(model, k)])
+            for model in PER_K
+            if per_k_name(model, k) in vectors
+        )
+        models.update((extra or {}).get(k, {}))
         metrics, preds, meta = compare(
             firms,
-            {m: vectors[m] for m in RS_VARIANTS},
+            models,
             vectors["placebo"],
             quarter,
             k,
@@ -277,9 +442,7 @@ def evaluate(quarter, firms, vectors, dimensions=DIMENSIONS, log=print):
         results.extend(rows)
         test = first["split"].eq("test")
         for row in rows:
-            source = preds[
-                row["model"] if row["model"] in RS_VARIANTS else RS_VARIANTS[0]
-            ]
+            source = preds[row["model"] if row["model"] in preds else RS_VARIANTS[0]]
             predictions.append(
                 source.loc[test, KEY].assign(
                     model=row["model"],
@@ -347,7 +510,19 @@ def _versions():
     }
 
 
-def run_metadata(quarter, hashes, per_k, paths, checks, dimensions, data_dir, seconds):
+def model_report(results, vectors, dimensions):
+    """The models a run scored, and the per-K estimates it left out because
+    they are not saved."""
+    order = {m: i for i, m in enumerate(LABELS)}
+    return {
+        "scored": sorted(results["model"].unique(), key=order.get),
+        "not_saved": models_not_saved(vectors, dimensions),
+    }
+
+
+def run_metadata(
+    quarter, hashes, per_k, paths, checks, dimensions, data_dir, seconds, models
+):
     inputs = input_paths(quarter, data_dir)
     shown = {
         "firm_quarterly": inputs["firm_quarterly"],
@@ -355,11 +530,17 @@ def run_metadata(quarter, hashes, per_k, paths, checks, dimensions, data_dir, se
         **{f"{m}:asset": p for m, p in inputs["embeddings"].items()},
         **{f"{m}:metadata": p for m, p in inputs["embedding_metadata"].items()},
     }
+    # The per-K estimates that were saved, and so read.
+    for name, files in inputs["per_k"].items():
+        for table, path in files.items():
+            if f"{name}:{table}" in hashes:
+                shown[f"{name}:{table}"] = path
     return {
         "benchmark": "relative_valuation",
         "quarter": quarter,
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "seconds": round(seconds, 1),
+        "models": models,
         "input": {
             name: {"path": _shown(path, data_dir), "file_sha256": hashes[name]}
             for name, path in shown.items()
@@ -371,6 +552,13 @@ def run_metadata(quarter, hashes, per_k, paths, checks, dimensions, data_dir, se
             "alpha_grid": ALPHAS.tolist(),
             "dimensions": list(dimensions),
             "rs_variants": list(RS_VARIANTS),
+            "per_k_models": {
+                model: {
+                    "folder": f"{prefix}{{K}}",
+                    "dimensions": list(PER_K_DIMENSIONS),
+                }
+                for model, prefix in PER_K.items()
+            },
             "characteristics": list(CHARS),
             "target": "eq. (13): residual of log me on log be, every firm",
             "regression": "eq. (14): ridge on standardized x, penalty by ten-fold "
@@ -413,8 +601,180 @@ def run(quarter, data_dir=DATA_DIR, out_dir=OUT_DIR, dimensions=DIMENSIONS, log=
         dimensions,
         data_dir,
         time.perf_counter() - start,
+        model_report(tables["results"], vectors, dimensions),
     )
     meta_path = Path(out_dir) / METADATA / f"{quarter}.json"
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
+    meta_path.write_text(json.dumps(meta, indent=2, default=_json_default) + "\n")
+    return tables, checks
+
+
+# ---------------------------------------------------------------- text (Figure 7)
+
+
+def check_text_quarter(quarter=PAPER_CROSS_SECTION_QUARTER, quarters=None):
+    """Raise unless the quarter of the text-based embeddings is in the sample."""
+    quarters = sample_quarters() if quarters is None else quarters
+    if quarter not in quarters:
+        raise ValueError(
+            f"The text-based embeddings (Figure 7) are scored in {quarter} "
+            "(PAPER_CROSS_SECTION_QUARTER), which is not in the sample period: "
+            "set START_DATE and END_DATE in src/settings.py to include it."
+        )
+
+
+def load_text(quarter, permcos, data_dir=DATA_DIR):
+    """Raw text-based vectors of each model (firms x M, in the order of
+    permcos), and the hashes of their files.
+
+    Raises if a model embedded other firm names than the preprocessed ones on
+    disk (a name can change while its permco stays the same), if an asset file
+    changed since its metadata was written, or if a model does not cover
+    exactly the firms of the benchmark universe.
+    """
+    permcos = np.asarray(permcos)
+    names_path = text_names_path(quarter, data_dir)
+    names_hash = names_sha256(load_names(quarter, names_path.parent))
+    vectors = {}
+    hashes = {"firm_names": file_sha256(names_path), "firm_names:content": names_hash}
+    for model, paths in text_input_paths(quarter, data_dir).items():
+        meta = json.loads(Path(paths["metadata"]).read_text())
+        if meta.get("input", {}).get("content_sha256") != names_hash:
+            raise ValueError(
+                f"{quarter} {model}: the text embeddings were made from other "
+                f"firm names than {names_path.name} on disk (stale firm names); "
+                "rerun `uv run doit text_embeddings`"
+            )
+        asset_hash = file_sha256(paths["asset"])
+        if meta["outputs"]["asset"]["sha256"] != asset_hash:
+            raise ValueError(f"{quarter} {model}: asset output hash mismatch")
+        table = pd.read_parquet(paths["asset"]).set_index("permco")
+        if set(table.index) != set(permcos):
+            raise ValueError(
+                f"{quarter} {model}: the text embeddings cover other firms than "
+                f"the benchmark ({len(table):,} vs {len(permcos):,}); rerun "
+                "`uv run doit text_embeddings`"
+            )
+        vectors[model] = table.loc[permcos].filter(like="emb_").to_numpy(float)
+        hashes[f"{model}:asset"] = asset_hash
+        hashes[f"{model}:metadata"] = file_sha256(paths["metadata"])
+    return vectors, hashes
+
+
+def reduce_text(vectors, method, k):
+    """Reduce firms x M text vectors to firms x k.
+
+    truncate: the first k dimensions, rescaled to unit length. OpenAI's
+        text-embedding-3 vectors are ordered so that this equals the vector
+        the API returns at k dimensions (Appendix D.2 of the paper).
+    umap: a k-dimensional UMAP embedding of the firms (UMAP_PARAMS, seed
+        SEED), how the paper reduces the Cohere vectors (Appendix D.2). A new
+        fit for each k: the dimensions at k = 4 are not the first 4 at k = 10.
+    pca: the first k principal components across the firms, ordered by
+        variance (embeddings.pca.principal_components, as Figure 4).
+        Not standardized: the ridge standardizes every model.
+    """
+    vectors = np.asarray(vectors, dtype=float)
+    if method == "truncate":
+        part = vectors[:, :k]
+        norms = np.linalg.norm(part, axis=1, keepdims=True)
+        if (norms <= 0).any():
+            raise ValueError("A text vector is zero in its first dimensions")
+        return part / norms
+    if method == "umap":
+        import umap
+
+        reducer = umap.UMAP(n_components=k, random_state=SEED, **UMAP_PARAMS)
+        return reducer.fit_transform(vectors).astype(float)
+    if method == "pca":
+        return principal_components(vectors, k)
+    raise ValueError(f"Unknown reduction: {method}")
+
+
+def _umap_version():
+    from importlib.metadata import version
+
+    return version("umap-learn")
+
+
+def text_models(quarter, permcos, vectors, dimensions=TEXT_DIMENSIONS):
+    """The reduced text models as asset tables, by K: {k: {name: table}}."""
+    date = quarter_date(quarter)
+    out = {}
+    for k in dimensions:
+        out[k] = {}
+        for name, (model, method) in TEXT_REDUCTIONS.items():
+            reduced = reduce_text(vectors[model], method, k)
+            table = pd.DataFrame(reduced, columns=[f"emb_{i}" for i in range(k)])
+            table.insert(0, "permco", np.asarray(permcos))
+            table.insert(0, "quarter", date)
+            out[k][name] = table
+    return out
+
+
+def run_text(
+    quarter=PAPER_CROSS_SECTION_QUARTER,
+    data_dir=DATA_DIR,
+    out_dir=OUT_DIR,
+    dimensions=TEXT_DIMENSIONS,
+    log=print,
+):
+    """Score the text-based embeddings with the RS variants, and RS-L and
+    Word2Vec where saved (Figure 7), and save the tables of the quarter as
+    text_YYYYQn."""
+    start = time.perf_counter()
+    with threadpool_limits(limits=1):
+        firms, vectors, hashes = load_inputs(quarter, data_dir)
+        permcos = np.sort(pd.to_numeric(firms["permco"]).unique())
+        text, text_hashes = load_text(quarter, permcos, data_dir)
+        extra = text_models(quarter, permcos, text, dimensions)
+        tables, per_k = evaluate(quarter, firms, vectors, dimensions, log, extra)
+    checks = run_checks(tables["results"])
+    stem = text_stem(quarter)
+    paths = {}
+    for name in TABLES:
+        path = output_path(name, stem, out_dir)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tables[name].to_parquet(path, index=False)
+        paths[name] = path
+    meta = run_metadata(
+        quarter,
+        hashes,
+        per_k,
+        paths,
+        checks,
+        dimensions,
+        data_dir,
+        time.perf_counter() - start,
+        model_report(tables["results"], vectors, dimensions),
+    )
+    for name, path in (
+        (f"{model}:{kind}", path)
+        for model, files in text_input_paths(quarter, data_dir).items()
+        for kind, path in files.items()
+    ):
+        meta["input"][name] = {
+            "path": _shown(path, data_dir),
+            "file_sha256": text_hashes[name],
+        }
+    meta["input"]["firm_names"] = {
+        "path": _shown(text_names_path(quarter, data_dir), data_dir),
+        "file_sha256": text_hashes["firm_names"],
+        "content_sha256": text_hashes["firm_names:content"],
+    }
+    meta["parameters"]["text_models"] = {
+        name: {"source": model, "reduction": method}
+        for name, (model, method) in TEXT_REDUCTIONS.items()
+    }
+    meta["parameters"]["text_reduction_note"] = (
+        "truncate: first K dimensions rescaled to unit length (the paper "
+        "downloads OpenAI at K dimensions); umap: UMAP to K dimensions (the "
+        "paper reduces Cohere by UMAP); pca: first K principal components "
+        "across the firms (diagnostic)"
+    )
+    meta["parameters"]["umap"] = {**UMAP_PARAMS, "random_state": SEED}
+    meta["versions"]["umap-learn"] = _umap_version()
+    meta_path = Path(out_dir) / METADATA / f"{stem}.json"
     meta_path.parent.mkdir(parents=True, exist_ok=True)
     meta_path.write_text(json.dumps(meta, indent=2, default=_json_default) + "\n")
     return tables, checks
@@ -543,6 +903,12 @@ if __name__ == "__main__":
     group.add_argument(
         "--summary", action="store_true", help="pool the saved quarters (Figure 5)"
     )
+    group.add_argument(
+        "--text",
+        action="store_true",
+        help=f"score the text-based embeddings in {PAPER_CROSS_SECTION_QUARTER} "
+        "(Figure 7)",
+    )
     parser.add_argument(
         "--quarters",
         nargs="+",
@@ -557,6 +923,17 @@ if __name__ == "__main__":
         print("Relative valuation benchmark, summary")
         results = summarize(args.quarters)
         columns = ["window", "label", "spec", "n_dimensions", "rv", "rv_se_quarters"]
+    elif args.text:
+        check_text_quarter()
+        print(
+            f"Relative valuation benchmark, text-based embeddings, "
+            f"{PAPER_CROSS_SECTION_QUARTER}"
+        )
+        tables, checks = run_text()
+        results = tables["results"]
+        columns = ["label", "spec", "n_dimensions", "rv", "alpha", "r2_sse"]
+        for message in checks["warnings"]:
+            print(f"warning: {message}")
     else:
         print(f"Relative valuation benchmark, {args.quarter}")
         tables, checks = run(args.quarter)

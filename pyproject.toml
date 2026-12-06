@@ -46,6 +46,7 @@ dependencies = [
     "jaydebeapi",
     "openai>=3.63.0",
     "cohere>=7.3.2",
+    "umap-learn==0.5.7",
     "numba>=0.68.1",
 ]
 
@@ -59,3 +60,8 @@ extend-exclude = [".claude"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+# Notebook markdown (tables, links) cannot wrap; `ruff format` still wraps the
+# code at 88 characters.
+"src/notebooks/*.ipynb.py" = ["E501"]

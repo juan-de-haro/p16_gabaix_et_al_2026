@@ -6,8 +6,8 @@ uv run pytest tests/test_plot_figure12_13.py
 import pandas as pd
 import pytest
 
-from benchmarks import plot_figure12, plot_figure13
 from benchmarks.managed_portfolio import MODELS, output_path
+from plots import plot_figure12, plot_figure13
 
 OUTSIDE = ("rs_l", "word2vec")
 
@@ -49,7 +49,8 @@ def test_figure12_has_one_bar_per_paper_slot(tmp_path):
     single = table[table["model"].isin(plot_figure12.SINGLE)]
     assert single["size"].eq("single").all()
     assert table.loc[table["model"].eq("placebo"), "n_dimensions"].item() == 6
-    assert table.loc[table["model"].eq("chars"), "paper_approx"].item() == 0.181
+    chars = table.loc[table["model"].eq("chars"), "paper_approx"].item()
+    assert chars == plot_figure12.PAPER[("chars", "base")]
     # Every bar has a paper value, RS-L and Word2Vec included.
     assert table["paper_approx"].notna().all()
     assert "popularity" not in set(table["model"])
