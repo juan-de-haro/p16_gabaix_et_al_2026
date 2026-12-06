@@ -29,7 +29,7 @@ def test_shared_split_and_paper_variance_score():
     firms = sample_firms()
     embeddings = firms[["quarter", "permco"]].copy()
     embeddings["emb_0"] = firms.beta_60m
-    metrics, predictions, metadata = evaluate(firms, embeddings=embeddings)
+    metrics, predictions, metadata = evaluate(firms, "2022Q4", embeddings=embeddings)
     assert set(metrics.model) == {
         "placebo_4",
         "beta",
@@ -56,7 +56,7 @@ def test_missing_embedding_firm_rejected():
     embeddings = firms.loc[1:, ["quarter", "permco"]].copy()
     embeddings["emb_0"] = 1.0
     with pytest.raises(ValueError, match="cover every firm"):
-        prepare_inputs(firms, embeddings=embeddings)
+        prepare_inputs(firms, "2022Q4", embeddings=embeddings)
 
 
 def test_partial_embedding_uses_audited_common_universe_for_every_model():
@@ -64,7 +64,7 @@ def test_partial_embedding_uses_audited_common_universe_for_every_model():
     embeddings = firms.loc[1:, ["quarter", "permco"]].copy()
     embeddings["emb_0"] = firms.loc[1:, "beta_60m"]
     metrics, predictions, metadata = evaluate(
-        firms, embeddings=embeddings, allow_partial_embeddings=True
+        firms, "2022Q4", embeddings=embeddings, allow_partial_embeddings=True
     )
     assert metadata["embedding_coverage"]["excluded_permcos"] == [1]
     assert metadata["embedding_coverage"]["n_firms_before_embedding_match"] == 60

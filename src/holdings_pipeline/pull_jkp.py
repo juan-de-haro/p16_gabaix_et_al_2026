@@ -14,14 +14,12 @@ Outputs (Parquet, in DATA_DIR/raw/jkp/):
                       listed in data_manual/jkp_153_characteristics.csv
                       (from bkelly-lab/ReplicationCrisis, Factor Details.xlsx)
 
-Usage (from the project root). The default is the 2022Q4 pilot:
+The dates are those of the sample, START_DATE to END_DATE in settings.py, and
+nothing else (not .env, not the command line) can change them.
+
+Usage (from the project root):
 
     uv run python src/holdings_pipeline/pull_jkp.py
-
-Full history:
-
-    uv run python src/holdings_pipeline/pull_jkp.py \\
-        --JKP_START=2005-03-31 --JKP_END=2025-12-31
 
 JKP on WRDS currently ends in 2025-12.
 """
@@ -42,8 +40,8 @@ RAW_DIR = DATA_DIR / "raw" / "jkp"
 RAW_PATH = RAW_DIR / "jkp_raw.parquet"
 RAW_FULL_PATH = RAW_DIR / "jkp_full_raw.parquet"
 MANUAL_DATA_DIR = Path(config("MANUAL_DATA_DIR"))
-JKP_START = config("JKP_START", default="2022-12-31", cast=str)
-JKP_END = config("JKP_END", default="2022-12-31", cast=str)
+JKP_START = f"{config('START_DATE'):%Y-%m-%d}"
+JKP_END = f"{config('END_DATE'):%Y-%m-%d}"
 
 BASE_COLS = ["permno", "permco", "gvkey", "eom", "size_grp", "me", "book_equity"]
 CHAR_COLS = ["at_gr1", "gp_at", "ret_12_1", "div_at", "beta_60m"]

@@ -19,8 +19,11 @@ table for the full history, 2005Q1-2025Q4, with how it was made.
 Usage (from the project root):
 
     uv run python src/holdings_pipeline/s34_history.py
-    uv run python src/holdings_pipeline/s34_history.py --start 2005Q1 --end 2025Q4 \\
+    uv run python src/holdings_pipeline/s34_history.py \\
         --out design/s34_history/quarterly_coverage.csv
+
+The second command writes the full-history table when the sample in
+settings.py is 2005Q1-2025Q4.
 """
 
 import argparse

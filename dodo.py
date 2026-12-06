@@ -251,10 +251,6 @@ def task_s12_quarter():
                     sys.executable,
                     str(S12_SRC / "clean_s12.py"),
                     "--selected-cache",
-                    "--start-date",
-                    f"{year}-01-01",
-                    "--end-date",
-                    f"{year}-12-31",
                     "--quarter",
                     q,
                 ]
@@ -390,12 +386,7 @@ def task_jkp():
         "name": "pull",
         "doc": "Pull JKP characteristics from WRDS",
         "actions": [
-            [
-                sys.executable,
-                "src/holdings_pipeline/pull_jkp.py",
-                f"--JKP_START={start}",
-                f"--JKP_END={end}",
-            ]
+            [sys.executable, "src/holdings_pipeline/pull_jkp.py"],
         ],
         "file_dep": [
             "src/holdings_pipeline/pull_jkp.py",
@@ -667,13 +658,15 @@ def task_figures():
     STYLE = "src/plots/style.py"
 
     # Figure 3: holdings variance explained by the RS embeddings. Averages the
-    # components tables of every quarter estimated by task_rs_embeddings.
+    # components tables estimated by task_rs_embeddings for the quarters of the
+    # paper's sample period (PAPER_SAMPLE_QUARTERS), as Figures 5, 6 and 9.
     script = "src/plots/plot_figure3.py"
     components = [
         target
         for task in task_rs_embeddings()
         for target in task["targets"]
         if target.parent.name == "components"
+        and plot_figure3.in_paper_window(target.stem)
     ]
     yield {
         "name": plot_figure3.OUT_NAME,

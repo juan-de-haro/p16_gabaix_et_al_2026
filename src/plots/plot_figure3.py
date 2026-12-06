@@ -3,8 +3,9 @@
 Reproduces Figure 3 of Gabaix, Koijen, Richmond and Yogo (Section 6.1): the
 share of the cross-sectional variance of the holdings explained by the RS-Binary,
 RS-Ranks, RS-L-0 and RS-L-Min embeddings, for dimensions 4 to 128. The paper
-averages the quarterly estimates over 2005Q1-2022Q4; this script averages every
-quarter for which all four models have been estimated. The dashed lines are the
+averages the quarterly estimates over 2005Q1-2022Q4; this script averages the
+quarters of that period (PAPER_SAMPLE_QUARTERS) for which all four models have
+been estimated, the same window as Figures 5, 6 and 9. The dashed lines are the
 paper's curves, read from the vertices of its lines in the PDF. The style is
 that of src/plots/style.py.
 
@@ -32,7 +33,7 @@ import pandas as pd
 
 from embeddings.make_rs_embeddings import MODELS
 from plots import style
-from settings import config
+from settings import PAPER_SAMPLE_QUARTERS, config
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
@@ -105,13 +106,29 @@ def paper_curve(model, dimensions):
     return np.interp(dimensions, k, value)
 
 
+def in_paper_window(quarter):
+    """Whether the quarter is in the paper's sample period (PAPER_SAMPLE_QUARTERS)."""
+    first, last = (pd.Period(q, freq="Q") for q in PAPER_SAMPLE_QUARTERS)
+    return first <= pd.Period(quarter, freq="Q") <= last
+
+
 def load_components(embeddings_dir=EMBEDDINGS_DIR, models=MODELS):
-    """Components of every quarter, raising unless all models cover the same ones."""
+    """Components of the quarters in the paper's sample period.
+
+    Raises unless all models cover the same quarters of that period.
+    """
     frames, quarters = [], {}
     for model in models:
         paths = sorted(Path(embeddings_dir).glob(f"{model}/components/*.parquet"))
         if not paths:
             raise FileNotFoundError(f"No components for {model} in {embeddings_dir}")
+        paths = [p for p in paths if in_paper_window(p.stem)]
+        if not paths:
+            first, last = PAPER_SAMPLE_QUARTERS
+            raise ValueError(
+                f"No components for {model} in the paper's sample period "
+                f"({first}-{last}, PAPER_SAMPLE_QUARTERS)"
+            )
         quarters[model] = [p.stem for p in paths]
         for path in paths:
             frames.append(pd.read_parquet(path).assign(model=model, label=path.stem))
