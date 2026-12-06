@@ -36,6 +36,7 @@ DOIT_CONFIG = {
         "preprocess",
         "rs_embeddings",
         "placebo_embeddings",
+        "rs_l_embeddings",
         "relative_valuation",
         "firm_monthly",
         "return_comovement",
@@ -463,6 +464,39 @@ def task_rs_embeddings():
                 "doc": f"Estimate {model} embeddings for {q}",
                 "actions": [[sys.executable, script, "--quarter", q, "--model", model]],
                 "file_dep": [holdings, script],
+                "targets": [out / table / f"{q}.parquet" for table in TABLES]
+                + [out / METADATA / f"{q}.json"],
+                "clean": [],
+            }
+
+
+def task_rs_l_embeddings():
+    """Estimate the RS-L recommender system embeddings, one quarter and dimension each.
+
+    Reads _data/preprocessed/holdings/YYYYQn.parquet and writes the asset and
+    investor tables of design/04_application_inputs.md to
+    _data/embeddings/rs_l_k{K}/<table>/YYYYQn.parquet, one model per K because
+    RS-L is not nested in K. Each run already uses every core (numba), so run
+    the subtasks one at a time: about 20 s (K = 4) to 90 s (K = 10) a quarter.
+    """
+    from embeddings.make_rs_l_embeddings import DIMENSIONS, METADATA, TABLES, model_name
+
+    script = "src/embeddings/make_rs_l_embeddings.py"
+    # It imports the shared steps (centered log holdings, RS-L-0 PCA) from here.
+    shared = "src/embeddings/make_rs_embeddings.py"
+    # Same quarters as task_preprocess, like task_rs_embeddings.
+    quarters = [task["name"] for task in task_preprocess()]
+    for q in quarters:
+        holdings = Path(DATA_DIR) / "preprocessed" / "holdings" / f"{q}.parquet"
+        for k in DIMENSIONS:
+            out = Path(DATA_DIR) / "embeddings" / model_name(k)
+            yield {
+                "name": f"k{k}:{q}",
+                "doc": f"Estimate RS-L embeddings with K = {k} for {q}",
+                "actions": [
+                    [sys.executable, script, "--quarter", q, "--dimensions", str(k)]
+                ],
+                "file_dep": [holdings, script, shared],
                 "targets": [out / table / f"{q}.parquet" for table in TABLES]
                 + [out / METADATA / f"{q}.json"],
                 "clean": [],
