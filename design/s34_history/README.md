@@ -11,19 +11,21 @@ paper's sample; `design/s12_history/` starts in 2002Q1.
 ## How it was made
 
 With the code of commit `d897f9e` (2026-12-04) and the pipeline's matching policy
-(the historical-CUSIP fallback off):
+(the historical-CUSIP fallback off). That code still let the S34 scripts take
+another range of quarters on the command line, which they no longer do: every
+script now uses the sample in `src/settings.py`.
+
+To rebuild it, set the sample in `src/settings.py` to 2005Q1–2025Q4
+(`START_DATE = datetime(2005, 1, 1)`, `END_DATE = datetime(2025, 12, 31)`) and run:
 
 ```bash
-uv run python src/holdings_pipeline/pull_s34.py --names
-uv run python src/holdings_pipeline/pull_s34.py --start 2005Q1 --end 2025Q4
-uv run python src/holdings_pipeline/clean_s34.py --start 2005Q1 --end 2025Q4
-uv run python src/holdings_pipeline/s34_history.py --start 2005Q1 --end 2025Q4 \
+uv run doit s34_pull s34_clean
+uv run python src/holdings_pipeline/s34_history.py \
     --out design/s34_history/quarterly_coverage.csv
 ```
 
-The two `pull_s34.py` commands download from WRDS; skip them when the raw files
-are already in `_data/raw/s34/`. These commands run outside doit, so they do not
-change the sample in `src/settings.py`.
+`s34_pull` downloads from WRDS only the quarters missing from `_data/raw/s34/`.
+Set the sample back before committing, unless the team agrees to change it.
 
 ## What to read in it
 

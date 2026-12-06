@@ -3,6 +3,7 @@
 import pandas as pd
 import pytest
 
+from holdings_pipeline import pull_s34
 from holdings_pipeline.clean_s34 import quarter_file
 from holdings_pipeline.s34_history import COLUMNS, main, summarize
 
@@ -53,10 +54,11 @@ def test_a_missing_step_stops_the_summary(tmp_path):
         summarize(["2022Q4"], tmp_path)
 
 
-def test_main_writes_one_row_per_quarter(tmp_path):
+def test_main_writes_one_row_per_quarter(tmp_path, monkeypatch):
     for rdate in ("2022-09-30", "2022-12-31"):
         _write_quarter(tmp_path, rdate)
+    monkeypatch.setattr(pull_s34, "sample_quarters", lambda: ["2022Q3", "2022Q4"])
     out = tmp_path / "coverage.csv"
-    main(["--start", "2022Q3", "--end", "2022Q4", "--out", str(out)], tmp_path)
+    main(["--out", str(out)], tmp_path)
     table = pd.read_csv(out)
     assert table["quarter"].tolist() == ["2022Q3", "2022Q4"]

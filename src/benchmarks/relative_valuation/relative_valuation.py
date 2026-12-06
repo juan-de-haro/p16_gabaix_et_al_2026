@@ -29,9 +29,7 @@ KEY = ["quarter", "permco"]
 ALPHAS = np.logspace(-4, 4, 25)
 
 
-def prepare_inputs(
-    firms, quarter="2022Q4", embeddings=None, allow_partial_embeddings=False
-):
+def prepare_inputs(firms, quarter, embeddings=None, allow_partial_embeddings=False):
     """Validate the firm universe and apply the paper's cross-sectional clips."""
     qdate = pd.Period(quarter, freq="Q").end_time.normalize()
     required = KEY + ["me", "be"] + CHARS
@@ -107,7 +105,7 @@ def prepare_inputs(
 
 def evaluate(
     firms,
-    quarter="2022Q4",
+    quarter,
     embeddings=None,
     seed=32800,
     allow_partial_embeddings=False,

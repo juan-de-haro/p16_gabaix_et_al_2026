@@ -44,7 +44,7 @@ def compare(
     firms,
     models,
     placebo,
-    quarter="2022Q4",
+    quarter,
     dimensions=4,
     seed=32800,
     allow_intersection=False,
@@ -130,7 +130,7 @@ def main():
     parser.add_argument("--firm-table", required=True, type=Path)
     parser.add_argument("--model", action="append", required=True, metavar="NAME=PATH")
     parser.add_argument("--placebo", required=True, type=Path)
-    parser.add_argument("--quarter", default="2022Q4")
+    parser.add_argument("--quarter", required=True, help="Such as 2022Q4.")
     parser.add_argument("--dimensions", type=int, default=4)
     parser.add_argument("--seed", type=int, default=32800)
     parser.add_argument("--allow-intersection", action="store_true")

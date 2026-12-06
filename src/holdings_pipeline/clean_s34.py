@@ -47,8 +47,8 @@ Usage (from the project root), after pull_s34.py for the same quarters:
     uv run python src/holdings_pipeline/clean_s34.py           # every sample quarter
     uv run python src/holdings_pipeline/clean_s34.py --combined-log
 
---start and --end clean another range, such as the full history behind
-design/s34_history/ (--start 2005Q1 --end 2025Q4).
+--quarter accepts only quarters of the sample (START_DATE to END_DATE in
+settings.py). To clean another range, change the sample there.
 """
 
 import argparse
