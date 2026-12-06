@@ -18,34 +18,33 @@ MP contains 20 estimated model-and-dimension combinations and one popularity ben
 
 ## What the site exposed
 
-The local build used ChartBook 0.6.0, based on commit `38adcc88d06abbecf82f68b74ed615a18d60e15b` with the notebook and catalog edits in this change. The inspection covered 174 generated files, including 16 HTML files.
+The three summaries were originally produced against `38adcc8`. After merging `main` at `c63bccb`, the local site was rebuilt with ChartBook 0.6.0 and the isolated preview command below. The inspection covered all 178 generated files, including 18 HTML files and the three downloadable notebooks. No WRDS pull or embedding API request was made for the preview.
 
 | Surface | What was checked |
 | --- | --- |
 | Three dataframe pages and their Markdown sources | The displayed preview for each table matched the preview computed from the first five rows of its Parquet. Rows were unique by model, specification, dimension and window for RV and RC, and by quarter, model and dimension for MP. |
-| Machine index | All three file hashes, row counts, column names and preview values matched the Parquets. Of the 58 records in the index, 53 describe columns. The other five describe the pipeline, the three tables and the notebook. |
-| Rendered and downloadable notebook | Both contained the interactive Plotly Iris example. The coordinates and marker sizes for all three species matched the bundled Iris dataset. The downloaded notebook had no warning or error output. The local filesystem path seen in the earlier Kaleido warning was absent from the generated site. |
+| Machine index | All three file hashes, row counts, column names and previews matched the Parquets. The 60 records cover one pipeline, three tables, 53 columns and three notebooks. Both the RC page and its index entry flag the retrospective timing. S12 `FDATE` does not verify when holdings became public. |
+| Iris notebook | The rendered chart and downloadable notebook matched the bundled public Iris dataset for all three species, including each coordinate and marker size. |
+| Cohere and OpenAI notebooks | Both executed in snapshot mode. Their pages and downloadable notebooks distinguish earlier reported results from computations performed in this preview. The Cohere preview shows the method and parameter table. Neither preview contains firm names, per-firm vectors or row-level hover values. |
 | Search index, page links and downloadable files | Mentions of CUSIP, PERMCO and GVKEY described the matching method or schema. No fund positions, security-level returns, company financial records or individual predictions were found. The only CSV contained four rows of site metadata. No raw-data downloads were present. |
 
-The notebook now renders interactive HTML directly and embeds Plotly.js. The example remains usable offline. The catalog descriptions for RC and MP also reflect the model coverage above.
+None of the three downloadable notebooks contained warning streams or error output. No build-machine path was found in the notebook outputs, HTML pages, search index or machine index.
+
+The private Figure 7 embeddings and run-level score file were unavailable for this review. In a separate regression run, 120 synthetic firms exercised both notebooks with inputs, including the optional cached API comparison. No external API was called. The resulting Cohere chart contained nine group centroids across three reductions. Groups of one and nine firms were left out. The OpenAI comparison contained one mean absolute difference per dimension. The rendered chart payloads and notebook downloads contained no synthetic firm names, identifiers, per-firm coordinates or local paths. These test outputs are excluded from the reviewed preview. Before deploying a build that uses the private inputs, repeat the artifact inspection on that exact build.
 
 ## Recheck a local build
 
-The reviewed snapshots live under `design/` so they can be inspected without adding generated working data to Git. The pipeline continues to read and write its usual paths under `_data/`. From a fresh checkout, these commands copy just the three snapshots into the paths in `chartbook.toml`. On Windows, use Git Bash and a checkout path without spaces for this version’s notebook export command.
+From the repository root, run this command to preview the three reviewed Parquets and the registered notebooks.
 
 ```bash
-for file in relative_valuation/summary/results.parquet \
-            return_comovement/summary/results.parquet \
-            managed_portfolio/results/2022Q4.parquet
-do
-    target="_data/benchmarks/$file"
-    if test -e "$target"; then echo "Existing result: $target"; exit 1; fi
-    mkdir -p "$(dirname "$target")" && cp "design/site_audit_2022/benchmarks/$file" "$target" || exit 1
-done
-uv run doit build_chartbook_site
+uv run python design/site_audit_2022/build_preview.py
 ```
 
-Open the three dataframe pages and `docs/index.json`. Compare the indexed content hashes against these reviewed files.
+Open `_output/site_audit_2022/docs/index.html` and `_output/site_audit_2022/docs/index.json`. The preview uses a temporary ChartBook project whose table paths point to the reviewed snapshots. It executes the registered notebook sources in snapshot mode, without running WRDS pulls or requesting embeddings. The Figure 7 notebooks label the calculations that require additional inputs. The temporary project is removed after the build.
+
+The preview leaves the checkout’s `_data/`, `_output/notebooks/` and regular `docs/` alone. On a clean checkout the benchmark tests still see no saved run. With a complete local run, the tests continue to check the original outputs and their metadata. Use `uv run doit build_chartbook_site` with the complete research inputs for a production build. A standalone managed-portfolio snapshot does not include the run’s metadata and cannot stand in for that run.
+
+Compare the indexed content hashes against these reviewed files.
 
 | Parquet | SHA-256 |
 | --- | --- |

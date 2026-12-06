@@ -25,10 +25,10 @@
 # which parameters. This notebook documents the parameters we use.
 
 # %%
-import warnings
+import os
 
 import pandas as pd
-import plotly.io as pio
+from IPython.display import HTML, Markdown, display
 
 from benchmarks.relative_valuation import cohere_reductions as cr
 from benchmarks.relative_valuation import run_relative_valuation as rv
@@ -36,17 +36,24 @@ from embeddings import make_text_embeddings_k as text_k
 from plots import text_reduction_figures as figures
 from settings import PAPER_CROSS_SECTION_QUARTER
 
-# Plotly checks the version of kaleido (static images), which we do not use.
-warnings.filterwarnings("ignore", category=UserWarning, module="kaleido")
-# Interactive in Jupyter and in the exported HTML (with plotly.js inline).
-pio.renderers.default = "plotly_mimetype+notebook"
-
 QUARTER = PAPER_CROSS_SECTION_QUARTER
-firms, placebo, names, cohere = cr.load_cohere(QUARTER)
-pd.Series(
-    {"firms": len(names), "dimensions": cohere.shape[1], "quarter": QUARTER},
-    name="Cohere embed-english-v3.0",
-).to_frame()
+preview = os.getenv("CHARTBOOK_SNAPSHOT_PREVIEW") == "1"
+if preview:
+    display(
+        Markdown(
+            "**Snapshot preview.** The three benchmark snapshots do not include "
+            "the private Figure 7 inputs. The methods and prior run’s reported "
+            "results are shown below. No embedding fit or score was recomputed here."
+        )
+    )
+else:
+    firms, placebo, names, cohere = cr.load_cohere(QUARTER)
+    display(
+        pd.Series(
+            {"firms": len(names), "dimensions": cohere.shape[1], "quarter": QUARTER},
+            name="Cohere embed-english-v3.0",
+        ).to_frame()
+    )
 
 # %% [markdown]
 # ## 1. Three ways to go from 1,024 to K dimensions
@@ -64,23 +71,27 @@ pd.Series(
 # > embeddings to four and ten dimensions by Uniform Manifold Approximation and
 # > Projection (McInnes et al., 2020).
 #
-# The three, in 2 dimensions so they can be drawn. Each point is a firm,
-# coloured by a keyword in its name (hover for the name):
+# The figure compares the mean two-dimensional position of each broad
+# firm-name group under the three reductions. Groups with fewer than ten
+# firms are omitted.
 
 # %%
-figures.three_views(cohere, names)
+if not preview:
+    fig = figures.three_views(cohere, names)
+    display(HTML(fig.to_html(full_html=False, include_plotlyjs=True)))
 
 # %% [markdown]
-# Truncation gives a shapeless cloud. PCA separates banks and pharma, but
-# energy and technology overlap with the rest. UMAP gives each group its own
-# islands: it keeps who is close to whom in the 1,024 dimensions.
+# The group means show how the relative positions of name groups vary by
+# method. They do not show dispersion within each group.
 #
 # What each reduction gives in the benchmark, at K = 4 and 10, with the UMAP
 # parameters of Section 2 (the dark marks are the paper's Cohere values):
 
 # %%
-scores = cr.reduction_scores(cohere, firms, placebo)
-figures.rv_by_reduction(scores)
+if not preview:
+    scores = cr.reduction_scores(cohere, firms, placebo)
+    fig = figures.rv_by_reduction(scores)
+    display(HTML(fig.to_html(full_html=False, include_plotlyjs=True)))
 
 # %% [markdown]
 # Truncation is useless for Cohere. All three reductions lose much of what the
@@ -138,21 +149,22 @@ pd.DataFrame(
 # scores computed above.
 
 # %%
-saved = pd.read_parquet(rv.output_path("results", rv.text_stem(QUARTER)))
-saved = saved.query("spec == 'embeddings' and model == 'cohere'")
-saved = saved.set_index("n_dimensions")["rv"]
-umap_scores = scores.query("method == 'UMAP'").set_index("K")["rv"]
-check = pd.DataFrame(
-    {
-        "Figure 7 (results/text_2022Q4.parquet)": saved.loc[list(figures.TARGETS)],
-        "this notebook": umap_scores.loc[list(figures.TARGETS)],
-        "paper": list(figures.TARGETS.values()),
-    }
-).rename_axis("K")
-assert (check.iloc[:, 0] - check.iloc[:, 1]).abs().max() < 1e-12, (
-    "Figure 7 used other parameters"
-)
-check.round(4)
+if not preview:
+    saved = pd.read_parquet(rv.output_path("results", rv.text_stem(QUARTER)))
+    saved = saved.query("spec == 'embeddings' and model == 'cohere'")
+    saved = saved.set_index("n_dimensions")["rv"]
+    umap_scores = scores.query("method == 'UMAP'").set_index("K")["rv"]
+    check = pd.DataFrame(
+        {
+            "Figure 7 (results/text_2022Q4.parquet)": saved.loc[list(figures.TARGETS)],
+            "this notebook": umap_scores.loc[list(figures.TARGETS)],
+            "paper": list(figures.TARGETS.values()),
+        }
+    ).rename_axis("K")
+    assert (check.iloc[:, 0] - check.iloc[:, 1]).abs().max() < 1e-12, (
+        "Figure 7 used other parameters"
+    )
+    display(check.round(4))
 
 # %% [markdown]
 # ## Conclusion
@@ -163,5 +175,5 @@ check.round(4)
 # - The paper gives no UMAP parameters. Ours, in `UMAP_PARAMS` of
 #   `make_text_embeddings_k.py`: **`n_neighbors` = 100, `min_dist` = 0,
 #   Euclidean metric**, one fit per K, seed 32800.
-# - With them, Cohere scores 0.101 at K = 4 (paper: 0.126) and 0.111 at
-#   K = 10 (paper: 0.110).
+# - The project's prior 2022Q4 run reported Cohere RV of 0.101 at K = 4
+#   and 0.111 at K = 10. The paper reports 0.126 and 0.110, respectively.

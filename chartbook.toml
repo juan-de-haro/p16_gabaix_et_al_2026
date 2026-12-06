@@ -40,7 +40,7 @@ path = "_output/notebooks/03_openai_embedding_dimensions.ipynb"
 
 [dataframes.return_comovement_results]
 name = "Return comovement benchmark results"
-description = "RC score (eq. 17) of each model and dimension, pooled over the return quarters: Figures 9, 10 and 11."
+description = "Retrospective return comovement (eq. 17), pooled over return quarters for each model and dimension. S12 FDATE does not establish when the holdings became public."
 path = "_data/benchmarks/return_comovement/summary/results.parquet"
 sources = ["WRDS Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP characteristics"]
 providers = ["WRDS", "WRDS", "jkpfactors.com"]
@@ -56,6 +56,12 @@ One row per model, dimension and window of the return comovement benchmark
 (Gabaix, Koijen, Richmond and Yogo, Section 4.2): the asset embeddings of
 quarter t - 1 explain the cross section of monthly returns in quarter t, with a
 ridge regression fitted on 80% of the firms and scored on the other 20%.
+
+This measures a retrospective association. S12 `FDATE` records a database
+vintage. It does not verify when a fund's holdings became publicly available.
+Lagging holdings by one quarter therefore does not establish that an investor
+could have formed these embeddings before the returns were observed. The
+scores do not measure real-time trading performance.
 
 - `rc`: the out-of-sample R2 of eq. (17), averaged over every month of the
   window; `rc_se` its bootstrap standard error across test firms,

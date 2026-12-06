@@ -22,11 +22,10 @@
 # numbers per firm. So we have to go from 3,072 dimensions to 4 or 10.
 
 # %%
-import warnings
+import os
 
 import pandas as pd
-import plotly.io as pio
-from IPython.display import Markdown, display
+from IPython.display import HTML, Markdown, display
 
 from benchmarks.relative_valuation import openai_reductions as oar
 from benchmarks.relative_valuation import run_relative_valuation as rv
@@ -35,18 +34,25 @@ from plots import text_reduction_figures as figures
 from plots.plot_figure7 import PAPER
 from settings import PAPER_CROSS_SECTION_QUARTER
 
-# Plotly checks the version of kaleido (static images), which we do not use.
-warnings.filterwarnings("ignore", category=UserWarning, module="kaleido")
-# Interactive in Jupyter and in the exported HTML (with plotly.js inline).
-pio.renderers.default = "plotly_mimetype+notebook"
-
 QUARTER = PAPER_CROSS_SECTION_QUARTER
-firms, placebo, names, saved, api = oar.load_openai(QUARTER)
 OPENAI_PAPER = {4: PAPER[("openai", "base")], 10: PAPER[("openai", "large")]}
-pd.Series(
-    {"firms": len(names), "dimensions": saved.shape[1], "quarter": QUARTER},
-    name="OpenAI text-embedding-3-large",
-).to_frame()
+preview = os.getenv("CHARTBOOK_SNAPSHOT_PREVIEW") == "1"
+if preview:
+    display(
+        Markdown(
+            "**Snapshot preview.** The three benchmark snapshots do not include "
+            "the private Figure 7 inputs or the optional API comparison. The text "
+            "describes the prior run. No API check or score was recomputed here."
+        )
+    )
+else:
+    firms, placebo, names, saved, api = oar.load_openai(QUARTER)
+    display(
+        pd.Series(
+            {"firms": len(names), "dimensions": saved.shape[1], "quarter": QUARTER},
+            name="OpenAI text-embedding-3-large",
+        ).to_frame()
+    )
 
 # %% [markdown]
 # ## 1. Asking the API for K dimensions is truncating
@@ -75,8 +81,8 @@ pd.Series(
 # That is what Figure 7 does with the 3,072-dimensional vectors we saved
 # (`reduce_text(..., "truncate", k)` in `make_text_embeddings_k.py`), with no
 # new request. To check that it is the same, we also asked the API for the
-# firm names at K = 4 and 10 (`check_openai_dimensions.py`). Each point below
-# is one coordinate of one firm.
+# firm names at K = 4 and 10 (`check_openai_dimensions.py`). The chart
+# summarizes the mean absolute coordinate difference across firms for each K.
 #
 # That request is a one-off check, not part of the default build (the
 # `openai_dimension_check` task). If its files are not in `_data/`, the cells
@@ -91,42 +97,43 @@ MISSING_CHECK = (
     "does not touch the saved embeddings that Figure 7 uses."
 )
 SKIPPED = "*Skipped: the API check has not been run (see above).*"
-if api is None:
+if not preview and api is None:
     display(Markdown(MISSING_CHECK))
-else:
+elif not preview:
     truncated = {k: text_k.reduce_text(saved, "truncate", k) for k in oar.K_VALUES}
-    display(
-        figures.api_vs_truncation({k: api[k] for k in oar.K_VALUES}, truncated, names)
-    )
+    fig = figures.api_vs_truncation({k: api[k] for k in oar.K_VALUES}, truncated)
+    display(HTML(fig.to_html(full_html=False, include_plotlyjs=True)))
 
 # %% [markdown]
-# The points lie on the 45° line. Firm by firm (1 − cosine similarity: 0 for
-# identical vectors):
+# The table compares directions across the full sample. It reports the median
+# of 1 − cosine similarity and the fraction of firms below the agreement threshold.
 
 # %%
-if api is None:
+if not preview and api is None:
     display(Markdown(SKIPPED))
-else:
+elif not preview:
     with pd.option_context("display.float_format", "{:.2g}".format):
         display(oar.agreement(saved, api))
 
 # %% [markdown]
-# For about 95% of the firms, the two vectors are identical up to rounding.
+# The project's previous API check found that for about 95% of the firms,
+# the two vectors were identical up to rounding.
 # The other few percent differ because the API does not return exactly the
 # same numbers from one call to the next: two identical full-size requests
 # (last row) differ for as many firms. In the benchmark the two give the same
 # score:
 
 # %%
-scores = oar.reduction_scores(saved, api, firms, placebo)
-if api is None:
-    display(Markdown(SKIPPED))
-else:
-    display(
-        scores.pivot(index="method", columns="K", values="rv")
-        .loc[["API", "Truncation"]]
-        .round(4)
-    )
+if not preview:
+    scores = oar.reduction_scores(saved, api, firms, placebo)
+    if api is None:
+        display(Markdown(SKIPPED))
+    else:
+        display(
+            scores.pivot(index="method", columns="K", values="rv")
+            .loc[["API", "Truncation"]]
+            .round(4)
+        )
 
 # %% [markdown]
 # So truncating the saved vectors **is** the paper's download. Figure 7 uses
@@ -141,13 +148,14 @@ else:
 # does not draw it. It scores better:
 
 # %%
-figures.rv_by_reduction(
-    scores,
-    paper=OPENAI_PAPER,
-    # Without the API check, on the truncation, which equals it (section 1).
-    paper_method="API" if api is not None else "Truncation",
-    title="OpenAI in the relative valuation benchmark, 2022Q4, by reduction",
-)
+if not preview:
+    fig = figures.rv_by_reduction(
+        scores,
+        paper=OPENAI_PAPER,
+        paper_method="API" if api is not None else "Truncation",
+        title="OpenAI in the relative valuation benchmark, 2022Q4, by reduction",
+    )
+    display(HTML(fig.to_html(full_html=False, include_plotlyjs=True)))
 
 # %% [markdown]
 # This makes sense, for two reasons:
@@ -169,24 +177,29 @@ figures.rv_by_reduction(
 # The scores of this notebook are those of the Figure 7 run:
 
 # %%
-saved_results = pd.read_parquet(rv.output_path("results", rv.text_stem(QUARTER)))
-saved_results = saved_results.query("spec == 'embeddings'").set_index(
-    ["model", "n_dimensions"]
-)["rv"]
-check = pd.DataFrame(
-    [
-        {
-            "method": method,
-            "K": k,
-            "this notebook": scores.query("method == @method and K == @k")["rv"].item(),
-            "Figure 7 run": saved_results[(model, k)],
-        }
-        for method, model in (("Truncation", "openai"), ("PCA", "openai_pca"))
-        for k in oar.K_VALUES
-    ]
-).set_index(["method", "K"])
-assert (check.iloc[:, 0] - check.iloc[:, 1]).abs().max() < 1e-12
-check.assign(paper=[OPENAI_PAPER[4], OPENAI_PAPER[10], None, None]).round(4)
+if not preview:
+    saved_results = pd.read_parquet(rv.output_path("results", rv.text_stem(QUARTER)))
+    saved_results = saved_results.query("spec == 'embeddings'").set_index(
+        ["model", "n_dimensions"]
+    )["rv"]
+    check = pd.DataFrame(
+        [
+            {
+                "method": method,
+                "K": k,
+                "this notebook": scores.query("method == @method and K == @k")[
+                    "rv"
+                ].item(),
+                "Figure 7 run": saved_results[(model, k)],
+            }
+            for method, model in (("Truncation", "openai"), ("PCA", "openai_pca"))
+            for k in oar.K_VALUES
+        ]
+    ).set_index(["method", "K"])
+    assert (check.iloc[:, 0] - check.iloc[:, 1]).abs().max() < 1e-12
+    display(
+        check.assign(paper=[OPENAI_PAPER[4], OPENAI_PAPER[10], None, None]).round(4)
+    )
 
 # %% [markdown]
 # ## Conclusion
