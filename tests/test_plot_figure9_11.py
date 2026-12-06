@@ -7,8 +7,8 @@ uv run pytest tests/test_plot_figure9_11.py
 import pandas as pd
 import pytest
 
-from benchmarks import plot_figure9, plot_figure10, plot_figure11
 from benchmarks.return_comovement import MODELS, summary_path
+from plots import plot_figure9, plot_figure10, plot_figure11
 
 OUTSIDE = ("rs_l", "word2vec")
 

@@ -273,15 +273,41 @@ def test_run_skips_the_api_when_up_to_date(tmp_path, model):
     second = make_fake()
     assert script.run(Q, second, limiter, names_dir, out) is None
     assert second.calls == []
-    # --refresh, or new names, call the API again.
+    # --refresh calls the API again.
     script.run(Q, second, limiter, names_dir, out, refresh=True)
     assert second.calls
+
+
+@pytest.mark.parametrize("model", SCRIPTS)
+def test_keeps_saved_embeddings_when_the_names_change(tmp_path, model):
+    """The saved embeddings are final: new names stop the script, with no API
+    call and the files untouched, until --refresh."""
+    script = SCRIPTS[model]
+    make_fake = FakeOpenAI if model == "openai" else FakeCohere
+    names_dir = _write_names(tmp_path, _names())
+    out = tmp_path / "out"
+    limiter, _ = _limiter(script.RATE_LIMITS)
+    script.run(Q, make_fake(), limiter, names_dir, out)
+    tables, meta_path = te.output_paths(model, Q, out)
+    before = {p: p.read_bytes() for p in [*tables.values(), meta_path]}
+
     _names().assign(name=lambda n: n.name + " CORP").to_parquet(
         names_dir / f"{Q}.parquet", index=False
     )
-    third = make_fake()
-    script.run(Q, third, limiter, names_dir, out)
-    assert third.calls
+    again = make_fake()
+    with pytest.raises(te.SetupError, match="--refresh"):
+        script.run(Q, again, limiter, names_dir, out)
+    assert again.calls == []
+    assert {p: p.read_bytes() for p in before} == before
+
+    # A partial save counts as saved too.
+    meta_path.unlink()
+    with pytest.raises(te.SetupError, match="They are kept"):
+        script.run(Q, again, limiter, names_dir, out)
+    assert again.calls == []
+
+    script.run(Q, again, limiter, names_dir, out, refresh=True)
+    assert again.calls
 
 
 def test_save_rejects_wrong_shape(tmp_path):

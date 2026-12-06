@@ -130,6 +130,98 @@ def test_run_writes_one_table_per_quarter(tmp_path):
     assert len(predictions.groupby(rv.RESULT_KEY)) == len(results)
 
 
+# ---------------------------------------------------------------- per-K models
+
+
+def write_per_k(data_dir, quarter, name, k, n=60, seed=2):
+    """A saved per-K estimate (rs_l_k4), estimated on the holdings on disk."""
+    paths = rv.input_paths(quarter, data_dir)
+    files = paths["per_k"][name]
+    rng = np.random.default_rng(seed)
+    emb = pd.DataFrame(rng.normal(size=(n, k)), columns=[f"emb_{j}" for j in range(k)])
+    emb.insert(0, "permco", np.arange(n) + 1)
+    emb.insert(0, "quarter", rv.quarter_date(quarter))
+    for path in files.values():
+        path.parent.mkdir(parents=True, exist_ok=True)
+    emb.to_parquet(files["asset"])
+    files[rv.METADATA].write_text(
+        json.dumps(
+            {
+                "input": {"file_sha256": sha(paths["holdings"])},
+                "outputs": {"asset": {"sha256": sha(files["asset"])}},
+            }
+        )
+    )
+    return files
+
+
+def test_missing_per_k_models_are_reported_not_required(tmp_path):
+    write_quarter(tmp_path, "2022Q4")
+    out = tmp_path / "out"
+    logged = []
+    tables, _ = rv.run("2022Q4", tmp_path, out, DIMS, log=logged.append)
+    assert not tables["results"].model.isin(list(rv.PER_K)).any()
+    meta = json.loads((out / rv.METADATA / "2022Q4.json").read_text())
+    expected = ["rs_l_k4", "rs_l_k10", "word2vec_k4", "word2vec_k10"]
+    assert meta["models"]["not_saved"] == expected
+    assert "rs_l" not in meta["models"]["scored"]
+    assert any("not saved, left out: rs_l_k4" in line for line in logged)
+    # The benchmark reports what is missing; it does not tell to run anything.
+    assert not any("doit" in line for line in logged)
+
+
+def test_saved_per_k_estimates_are_scored_at_their_k(tmp_path):
+    write_quarter(tmp_path, "2022Q4")
+    write_per_k(tmp_path, "2022Q4", "rs_l_k4", 4)
+    write_per_k(tmp_path, "2022Q4", "rs_l_k10", 10)
+    out = tmp_path / "out"
+    tables, _ = rv.run("2022Q4", tmp_path, out, DIMS, log=lambda *_: None)
+    rows = tables["results"].query("model == 'rs_l'")
+    assert sorted(zip(rows.spec, rows.n_dimensions)) == [
+        ("embeddings", 4),
+        ("embeddings", 10),
+        ("plus_chars", 4),
+        ("plus_chars", 10),
+    ]
+    assert (rows.label == "RS-L").all()
+    meta = json.loads((out / rv.METADATA / "2022Q4.json").read_text())
+    assert "rs_l" in meta["models"]["scored"]
+    assert meta["models"]["not_saved"] == ["word2vec_k4", "word2vec_k10"]
+    assert {"rs_l_k4:asset", "rs_l_k10:metadata"} <= set(meta["input"])
+
+
+def test_only_the_saved_k_of_a_per_k_model_is_scored(tmp_path):
+    write_quarter(tmp_path, "2022Q4")
+    write_per_k(tmp_path, "2022Q4", "rs_l_k4", 4)
+    tables, _ = rv.run("2022Q4", tmp_path, tmp_path / "out", DIMS, log=lambda *_: None)
+    rows = tables["results"].query("model == 'rs_l'")
+    assert set(rows.n_dimensions) == {4}
+
+
+def test_stale_per_k_estimate_is_rejected(tmp_path):
+    paths = write_quarter(tmp_path, "2022Q4")
+    write_per_k(tmp_path, "2022Q4", "rs_l_k4", 4)
+    changed = pd.read_parquet(paths["holdings"])
+    changed["extra"] = 42
+    changed.to_parquet(paths["holdings"])
+    # Re-record the new holdings in the required models, so only RS-L is stale.
+    for model in rv.EMBEDDINGS:
+        meta_path = paths["embedding_metadata"][model]
+        meta = json.loads(meta_path.read_text())
+        meta["input"]["file_sha256"] = sha(paths["holdings"])
+        meta_path.write_text(json.dumps(meta))
+    with pytest.raises(ValueError, match="rs_l_k4: stale holdings input"):
+        rv.load_inputs("2022Q4", tmp_path)
+
+
+def test_per_k_asset_without_metadata_is_rejected(tmp_path):
+    write_quarter(tmp_path, "2022Q4")
+    files = write_per_k(tmp_path, "2022Q4", "rs_l_k4", 4)
+    files[rv.METADATA].unlink()
+    with pytest.raises(ValueError, match="rs_l_k4: asset file without metadata"):
+        rv.load_inputs("2022Q4", tmp_path)
+
+
 def test_summary_averages_quarters_by_window(tmp_path):
     out = tmp_path / "out"
     for i, q in enumerate(("2022Q3", "2022Q4", "2023Q1")):
@@ -165,3 +257,68 @@ def test_sample_quarters_are_whole_quarters(monkeypatch):
         lambda: (pd.Timestamp("2024-02-01"), pd.Timestamp("2025-06-30")),
     )
     assert rv.sample_quarters() == ["2024Q2", "2024Q3", "2024Q4", "2025Q1", "2025Q2"]
+
+
+# ---------------------------------------------------------------- text inputs
+
+
+def write_text(data_dir, quarter, permcos, m=8, seed=1):
+    """Synthetic firm names and text embeddings of one quarter, with the
+    metadata load_text checks."""
+    from embeddings.text_embeddings import names_sha256
+
+    rng = np.random.default_rng(seed)
+    date = pd.Period(quarter, freq="Q").end_time.normalize()
+    names = pd.DataFrame(
+        {"quarter": date, "permco": permcos, "name": [f"FIRM {p} INC" for p in permcos]}
+    )
+    names_path = rv.text_names_path(quarter, data_dir)
+    names_path.parent.mkdir(parents=True, exist_ok=True)
+    names.to_parquet(names_path)
+    paths = rv.text_input_paths(quarter, data_dir)
+    for model, files in paths.items():
+        emb = pd.DataFrame(
+            rng.normal(size=(len(permcos), m)), columns=[f"emb_{j}" for j in range(m)]
+        )
+        emb.insert(0, "permco", permcos)
+        emb.insert(0, "quarter", date)
+        for path in files.values():
+            path.parent.mkdir(parents=True, exist_ok=True)
+        emb.to_parquet(files["asset"])
+        files["metadata"].write_text(
+            json.dumps(
+                {
+                    "input": {"content_sha256": names_sha256(names)},
+                    "outputs": {"asset": {"sha256": sha(files["asset"])}},
+                }
+            )
+        )
+    return names_path, paths
+
+
+def test_text_embeddings_of_the_current_names_are_loaded(tmp_path):
+    permcos = np.arange(1, 21)
+    names_path, _ = write_text(tmp_path, "2022Q4", permcos)
+    vectors, hashes = rv.load_text("2022Q4", permcos, tmp_path)
+    assert set(vectors) == set(rv.TEXT_MODELS)
+    assert all(v.shape == (20, 8) for v in vectors.values())
+    assert hashes["firm_names"] == sha(names_path)
+
+
+def test_renamed_firm_with_the_same_permco_is_rejected(tmp_path):
+    permcos = np.arange(1, 21)
+    names_path, _ = write_text(tmp_path, "2022Q4", permcos)
+    names = pd.read_parquet(names_path)
+    names.loc[names.permco == 5, "name"] = "RENAMED CORP"
+    names.to_parquet(names_path)
+    with pytest.raises(ValueError, match="stale firm names"):
+        rv.load_text("2022Q4", permcos, tmp_path)
+
+
+def test_same_names_in_another_row_order_are_accepted(tmp_path):
+    # The check compares the (permco, name) pairs, not the bytes of the file.
+    permcos = np.arange(1, 21)
+    names_path, _ = write_text(tmp_path, "2022Q4", permcos)
+    names = pd.read_parquet(names_path)
+    names.iloc[::-1].to_parquet(names_path)
+    rv.load_text("2022Q4", permcos, tmp_path)

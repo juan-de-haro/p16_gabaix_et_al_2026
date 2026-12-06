@@ -13,7 +13,8 @@ from the summary (RS-L and Word2Vec, until their embeddings are saved) is left
 out, with a warning, and the subtitle names it. The whiskers are +/- 1.96
 bootstrap standard errors across test firms: the uncertainty of each RC, not of
 a comparison (see the summary's differences table). The short dark marks are
-the paper's values, measured from the pixels of its figure (approximate).
+the paper's values, read from the coordinates of its bars in the PDF. The style
+is that of src/plots/style.py.
 
 Reads DATA_DIR/benchmarks/return_comovement/summary/results.parquet. Writes,
 in FIGURE_DIR = OUTPUT_DIR/figures/figure09_return_comovement/:
@@ -24,7 +25,7 @@ in FIGURE_DIR = OUTPUT_DIR/figures/figure09_return_comovement/:
 
 Usage, from the project root:
 
-    uv run python src/benchmarks/plot_figure9.py
+    uv run python src/plots/plot_figure9.py
 """
 
 import argparse
@@ -34,10 +35,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
@@ -48,6 +45,7 @@ from benchmarks.return_comovement import (
     OUT_DIR,
     summary_path,
 )
+from plots import style
 from settings import config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
@@ -69,34 +67,29 @@ BARS = (
     "word2vec",
 )
 SINGLE = ("placebo", "beta", "chars")
-# The paper's Figure 9 (2005Q1-2022Q4), measured from the pixels of the bars
-# in the rendered figure (0.01 = 71 pixels at 220 dpi): within about 0.0005.
-# RS-L and Word2Vec are drawn once their embeddings are saved.
+# The paper's Figure 9 (2005Q1-2022Q4), read from the coordinates of its bars in
+# the PDF of the paper (the figure is vector graphics), calibrated on the
+# gridlines: within 0.0001. RS-L and Word2Vec are drawn once their embeddings
+# are saved.
 PAPER = {
-    ("placebo", "base"): -0.004,
-    ("beta", "base"): 0.020,
-    ("chars", "base"): 0.053,
-    ("rs_binary", "base"): 0.017,
-    ("rs_binary", "large"): 0.030,
-    ("rs_ranks", "base"): 0.015,
-    ("rs_ranks", "large"): 0.0285,
-    ("rs_l_0", "base"): 0.010,
-    ("rs_l_0", "large"): 0.018,
-    ("rs_l_min", "base"): 0.020,
-    ("rs_l_min", "large"): 0.035,
-    ("rs_l", "base"): 0.0265,
-    ("rs_l", "large"): 0.033,
-    ("word2vec", "base"): 0.0145,
-    ("word2vec", "large"): 0.027,
+    ("placebo", "base"): -0.0041,
+    ("beta", "base"): 0.0204,
+    ("chars", "base"): 0.0531,
+    ("rs_binary", "base"): 0.0170,
+    ("rs_binary", "large"): 0.0303,
+    ("rs_ranks", "base"): 0.0151,
+    ("rs_ranks", "large"): 0.0286,
+    ("rs_l_0", "base"): 0.0103,
+    ("rs_l_0", "large"): 0.0182,
+    ("rs_l_min", "base"): 0.0199,
+    ("rs_l_min", "large"): 0.0349,
+    ("rs_l", "base"): 0.0267,
+    ("rs_l", "large"): 0.0329,
+    ("word2vec", "base"): 0.0146,
+    ("word2vec", "large"): 0.0269,
 }
-
-# The colours of the paper's Figure 9: matplotlib's named blue (single bars:
-# Placebo, Beta, Chars), red (base) and green (large). The text and grid inks
-# are those of the other figure scripts.
-COLORS = {"single": "#0000ff", "base": "#ff0000", "large": "#008000"}
-TEXT_PRIMARY = "#191919"
-TEXT_SECONDARY = "#666666"
-GRID = "#e6e6e6"
+PAPER_PERIOD = "2005-2022"
+Y_LABEL = "RC benchmark (out-of-sample R²)"
 
 
 def load_results(out_dir=OUT_DIR, window=WINDOW):
@@ -168,12 +161,7 @@ def figure_table(results):
 
 def missing_note(table):
     """Subtitle note naming the models of BARS left out, or "" if none is."""
-    missing = [LABELS[m] for m in BARS if m not in set(table["model"])]
-    if not missing:
-        return ""
-    if len(missing) == 1:
-        return f" {missing[0]} is not estimated."
-    return f" {', '.join(missing[:-1])} and {missing[-1]} are not estimated."
+    return style.missing_note(LABELS[m] for m in BARS if m not in set(table["model"]))
 
 
 def period_note(table):
@@ -183,101 +171,38 @@ def period_note(table):
     return f"returns {span} ({months} months)"
 
 
+def subtitle(table):
+    return (
+        f"Retrospective S12 sample, {period_note(table)}; whiskers: 95% intervals."
+        f"{missing_note(table)}"
+    )
+
+
 def plot(table):
-    fig, ax = plt.subplots(figsize=(8.2, 4.4), dpi=200)
-    width = 0.38
-    models = list(dict.fromkeys(table["model"]))
-    centers = np.arange(len(models))
-    for j, model in enumerate(models):
-        bars = table[table["model"].eq(model)]
-        offsets = [0.0] if len(bars) == 1 else [-width / 2 - 0.01, width / 2 + 0.01]
-        for offset, (_, row) in zip(offsets, bars.iterrows()):
-            x = centers[j] + offset
-            ax.bar(x, row["rc"], width, color=COLORS[row["size"]], linewidth=0)
-            ax.errorbar(
-                x,
-                row["rc"],
-                yerr=1.96 * row["rc_se"],
-                fmt="none",
-                ecolor=TEXT_SECONDARY,
-                elinewidth=0.8,
-                capsize=0,
-            )
-            if np.isfinite(row["paper_approx"]):
-                ax.hlines(
-                    row["paper_approx"],
-                    x - width * 0.42,
-                    x + width * 0.42,
-                    color=TEXT_PRIMARY,
-                    linewidth=1.6,
-                )
-
-    ax.set_xticks(centers, [LABELS[m] for m in models])
-    ax.set_xlim(-0.6, len(models) - 0.4)
-    top = np.nanmax(
-        np.concatenate(
-            [table["rc"] + 1.96 * table["rc_se"], table["paper_approx"].dropna()]
-        )
-    )
-    ax.set_ylim(min(-0.006, table["rc"].min() - 0.004), top * 1.12)
-    ax.axhline(0, color=TEXT_SECONDARY, linewidth=0.8)
-    ax.set_ylabel("RC benchmark (out-of-sample R²)", color=TEXT_SECONDARY, fontsize=9)
-    ax.grid(axis="y", color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
-    for side in ("top", "right", "left", "bottom"):
-        ax.spines[side].set_visible(False)
-    ax.tick_params(colors=TEXT_SECONDARY, labelsize=8, length=0)
-    for label in ax.get_xticklabels():
-        label.set_color(TEXT_PRIMARY)
-
-    handles = [
-        plt.Rectangle((0, 0), 1, 1, color=COLORS["base"]),
-        plt.Rectangle((0, 0), 1, 1, color=COLORS["large"]),
-        plt.Line2D([], [], color=TEXT_PRIMARY, linewidth=1.6),
-    ]
-    # Placebo, Beta and Chars are named by their x labels: no legend entry.
-    ax.legend(
-        handles,
-        [
-            f"Base ({BASE_K} dimensions)",
-            f"Large ({LARGE_K})",
-            "Paper, 2005-2022 (approx.)",
-        ],
+    fig, ax = style.new_figure("bars")
+    style.draw_bars(ax, table, "rc", "size", LABELS, se="rc_se")
+    style.axis_labels(ax, ylabel=Y_LABEL)
+    style.bar_legend(
+        ax,
+        ("base", "large"),
+        (f"Base ({BASE_K} dimensions)", f"Large ({LARGE_K})"),
+        PAPER_PERIOD,
         loc="upper right",
-        frameon=False,
-        fontsize=8,
-        labelcolor=TEXT_PRIMARY,
-        handlelength=1.4,
     )
-    fig.suptitle(
+    style.titles(
+        fig,
+        ax,
         "Return comovement benchmark: monthly returns explained by last "
         "quarter's embeddings",
-        x=0.07,
-        ha="left",
-        fontsize=11,
-        color=TEXT_PRIMARY,
+        subtitle(table),
     )
-    ax.set_title(
-        f"S12 funds, {period_note(table)}; whiskers are 95% intervals."
-        f"{missing_note(table)}",
-        loc="left",
-        fontsize=8.5,
-        color=TEXT_SECONDARY,
-    )
-    fig.subplots_adjust(left=0.09, right=0.98, top=0.85, bottom=0.1)
     return fig
 
 
 def run(out_dir=OUT_DIR, output_dir=FIGURE_DIR, window=WINDOW):
     table = figure_table(load_results(out_dir, window))
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
     table.insert(0, "window", window)
-    table.to_csv(output_dir / f"{OUT_NAME}.csv", index=False)
-    fig = plot(table)
-    for ext in ("png", "pdf"):
-        fig.savefig(output_dir / f"{OUT_NAME}.{ext}")
-    plt.close(fig)
+    style.save_figure(plot(table), table, output_dir, OUT_NAME)
     return table
 
 

@@ -349,10 +349,152 @@ def _write_inputs(data_dir, quarter, data):
     fq = data_dir / "preprocessed" / "firm_quarterly" / f"{s}.parquet"
     fq.parent.mkdir(parents=True, exist_ok=True)
     data["firm_quarterly"].to_parquet(fq, index=False)
+    holdings = data_dir / "preprocessed" / "holdings" / f"{s}.parquet"
+    holdings.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        {"investor_id": ["s12_1"], "permco": [data["firm_quarterly"].permco.iloc[0]]}
+    ).to_parquet(holdings, index=False)
+    investors = data_dir / "preprocessed" / "investors" / f"{s}.parquet"
+    investors.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        {
+            "investor_id": ["s12_1"],
+            "fdate": [pd.Period(s, freq="Q").end_time.normalize()],
+        }
+    ).to_parquet(investors, index=False)
     for (model, k), table in data["embeddings"].items():
         path = rc.embedding_path(model, k, s, data_dir)
         path.parent.mkdir(parents=True, exist_ok=True)
         table.to_parquet(path, index=False)
+        meta = path.parent.parent / "metadata" / f"{s}.json"
+        meta.parent.mkdir(parents=True, exist_ok=True)
+        meta.write_text(
+            json.dumps(
+                {
+                    "input": {"file_sha256": rc.file_sha256(holdings)},
+                    "outputs": {"asset": {"sha256": rc.file_sha256(path)}},
+                }
+            )
+        )
+
+
+def test_stale_embedding_rejected(tmp_path):
+    quarter = "2022Q4"
+    firms = _firms()
+    _write_inputs(
+        tmp_path,
+        quarter,
+        {
+            "firm_quarterly": _firm_quarterly("2022Q3", firms),
+            "embeddings": _embeddings(quarter, firms),
+        },
+    )
+    inputs = rc.input_paths(quarter, tmp_path, SYNTHETIC_MODELS)
+    used = {key: p for key, p in inputs["embeddings"].items() if p.exists()}
+    rc.validate_embedding_provenance(inputs, used)
+    inputs["holdings"].write_bytes(b"changed")
+    with pytest.raises(ValueError, match="stale holdings"):
+        rc.validate_embedding_provenance(inputs, used)
+
+
+@pytest.mark.parametrize(
+    "missing", ["input", "file_sha256", "outputs", "asset", "sha256"]
+)
+def test_incomplete_embedding_metadata_names_missing_hash(tmp_path, missing):
+    quarter = "2022Q4"
+    firms = _firms()
+    _write_inputs(
+        tmp_path,
+        quarter,
+        {
+            "firm_quarterly": _firm_quarterly("2022Q3", firms),
+            "embeddings": _embeddings(quarter, firms),
+        },
+    )
+    inputs = rc.input_paths(quarter, tmp_path, SYNTHETIC_MODELS)
+    key = ("rs_binary", 10)
+    asset = inputs["embeddings"][key]
+    meta_path = asset.parent.parent / "metadata" / f"{embedding_quarter(quarter)}.json"
+    meta = json.loads(meta_path.read_text())
+    if missing == "input":
+        del meta["input"]
+    elif missing == "file_sha256":
+        del meta["input"]["file_sha256"]
+    elif missing == "outputs":
+        del meta["outputs"]
+    elif missing == "asset":
+        del meta["outputs"]["asset"]
+    else:
+        del meta["outputs"]["asset"]["sha256"]
+    meta_path.write_text(json.dumps(meta))
+    expected = (
+        "input.file_sha256"
+        if missing in ("input", "file_sha256")
+        else "outputs.asset.sha256"
+    )
+    with pytest.raises(ValueError) as error:
+        rc.validate_embedding_provenance(inputs, {key: asset})
+    assert "rs_binary" in str(error.value) and expected in str(error.value)
+
+
+def test_missing_metadata_and_modified_asset_rejected(tmp_path):
+    quarter = "2022Q4"
+    firms = _firms()
+    _write_inputs(
+        tmp_path,
+        quarter,
+        {
+            "firm_quarterly": _firm_quarterly("2022Q3", firms),
+            "embeddings": _embeddings(quarter, firms),
+        },
+    )
+    inputs = rc.input_paths(quarter, tmp_path, SYNTHETIC_MODELS)
+    key = ("rs_binary", 10)
+    asset = inputs["embeddings"][key]
+    metadata = asset.parent.parent / "metadata" / f"{embedding_quarter(quarter)}.json"
+    backup = metadata.read_text()
+    metadata.unlink()
+    with pytest.raises(
+        FileNotFoundError, match="rs_binary.*missing embedding metadata"
+    ):
+        rc.validate_embedding_provenance(inputs, {key: asset})
+    metadata.write_text(backup)
+    asset.write_bytes(b"modified")
+    with pytest.raises(ValueError, match="rs_binary.*asset output hash mismatch"):
+        rc.validate_embedding_provenance(inputs, {key: asset})
+
+
+def test_vintage_warning_threshold_and_missing():
+    data = {
+        "status": "available",
+        "n_investors": 100,
+        "missing_fdate": 0,
+        "after_embedding_quarter": 20,
+        "after_return_quarter": 1,
+    }
+    assert rc.vintage_warning(data) is None  # exactly 1%, not greater
+    assert "exceeds 1%" in rc.vintage_warning({**data, "after_return_quarter": 2})
+    assert "missing" in rc.vintage_warning({**data, "missing_fdate": 1})
+    assert "unavailable" in rc.vintage_warning({"status": "unavailable"})
+    assert "no retained" in rc.vintage_warning({**data, "n_investors": 0})
+
+
+def test_vintage_diagnostic_counts_late_and_missing(tmp_path):
+    h = tmp_path / "holdings.parquet"
+    i = tmp_path / "investors.parquet"
+    pd.DataFrame({"investor_id": ["a", "b", "c"]}).to_parquet(h)
+    pd.DataFrame(
+        {
+            "investor_id": ["a", "b"],
+            "fdate": pd.to_datetime(["2022-09-30", "2023-06-30"]),
+        }
+    ).to_parquet(i)
+    result = rc.vintage_diagnostic("2022Q4", h, i)
+    assert (
+        result["after_embedding_quarter"],
+        result["after_return_quarter"],
+        result["missing_fdate"],
+    ) == (1, 1, 1)
 
 
 def _write_firm_monthly(data_dir, frames):

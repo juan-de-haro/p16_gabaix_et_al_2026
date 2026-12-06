@@ -2,6 +2,26 @@
 
 > **Status:** The relative valuation benchmark is implemented (`uv run doit relative_valuation`). The PCA recommender system (RS) embeddings are implemented (`uv run doit rs_embeddings`), and so are the RS-L embeddings (`uv run doit rs_l_embeddings`) and the text-based embeddings of the firm names (`uv run doit -n 2 -P thread text_embeddings`). The placebo embeddings are implemented (`uv run doit placebo_embeddings`), and so are the return comovement benchmark with Figures 9, 10 and 11 (`uv run doit return_comovement`) and the managed portfolio benchmark with Figures 12 and 13 (`uv run doit managed_portfolio`), except for RS-L and Word2Vec, which the return comovement benchmark scores once their embeddings are saved. The other layer 4 interfaces remain to be designed.
 
+Return comovement is a retrospective association, not a point-in-time trading
+backtest. The runner verifies embedding metadata against current holdings and
+asset files, and records retained S12 investor FDATE coverage and late vintages.
+FDATE is not a verified public release date. A point-in-time sensitivity requires
+rebuilding preprocessing and embeddings using a justified as-of information
+set; filtering after fitting full-sample embeddings would not remove leakage.
+See [Timing: a retrospective benchmark](#timing-a-retrospective-benchmark).
+
+The return benchmark uses a deterministic 80/20 split of sorted firm IDs;
+sharing the identical split with relative valuation is optional, not assumed
+to be a paper requirement. It selects one ridge penalty per model and quarter
+using the mean cross-validated score over the three months; this is an
+interpretation of the paper's quarterly wording. Its primary score uses the
+variance ratio of equation (17), while SSE R² is a separate diagnostic, as in
+the relative valuation benchmark. Only return quarters with both t and t-1
+inside the configured sample are included: a 2022-only run covers Q2–Q4,
+not the paper's full historical interval. Figure period labels show the
+actual included window.
+
+
 **Goal:** estimate the models and run the benchmarks on the layer 3 preprocessed tables. This layer is analysis, not cleaning. It reads only layer 3 tables (and model outputs); the one exception is `firm_monthly`, read from layer 2 because the comovement benchmark needs every CRSP firm. The preprocessed tables are already the input of every model and benchmark, so there is no separate folder of application inputs (no `_data/app/`). The steps used by only some models or benchmarks run in memory, inside their own script: centered log holdings for the RS-L models, winsorizing firm characteristics, and train/test splits (see [03_preprocessing.md](03_preprocessing.md#what-this-layer-does-not-do)).
 
 **Where this layer writes:**
@@ -70,7 +90,7 @@ PCA variants of the recommender system: RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min
 - **Script:** `src/embeddings/make_rs_embeddings.py`
 - **Run:** `uv run python src/embeddings/make_rs_embeddings.py --quarter 2022Q4 --model rs_l_min`. One quarter and one variant per run, about 3 seconds each. `uv run doit rs_embeddings` runs every quarter × variant as subtasks (`rs_embeddings:rs_l_min:2022Q4`, …).
 - **Tests:** `uv run pytest tests/test_rs_embeddings.py`
-- **Figure 3:** `uv run doit figures:figure03_rs_variance_explained` (or `uv run doit figures` for every figure) (`src/embeddings/plot_figure3.py`) averages the `components` tables of every estimated quarter and writes `_output/figures/figure03_rs_variance_explained/figure03_rs_variance_explained.{png,pdf,csv}`.
+- **Figure 3:** `uv run doit figures:figure03_rs_variance_explained` (or `uv run doit figures` for every figure) (`src/plots/plot_figure3.py`) averages the `components` tables of every estimated quarter and writes `_output/figures/figure03_rs_variance_explained/figure03_rs_variance_explained.{png,pdf,csv}`.
 - **Reads:** `_data/preprocessed/holdings/YYYYQn.parquet` only
 - **Writes:** the three tables of [Model outputs](#model-outputs-common-format)
 - **Paper reference:** Section 3.2 (pp. 12–13), equation (7); Table 1; Appendix B, step 4 (normalization); Appendix D.1.3 (centered log holdings); Section 6.1 and Figure 3 (explained variance)
@@ -216,7 +236,9 @@ Limits checked on 2026-12-03 in the API references and rate limit pages linked i
 
 - The vectors are saved as the API returns them, not normalized again; the metadata records the range of their L2 norms. The paper uses cosine similarity.
 - **The APIs are called once.** A run is skipped while the saved output has the same names (`content_sha256`), the same parameters and unchanged files; `--refresh` forces a new download. This avoids paying twice and keeps the results fixed if a provider changes its model.
+- **The saved embeddings are final.** Each script calls the API only when there are none. If they no longer match (other firm names, other parameters or a changed file), it stops with a one-line message and keeps them, and so does its subtask (`text_embeddings:openai:2022Q4`, `text_embeddings:cohere:2022Q4`); only `--refresh` replaces them (`keep_saved` in `text_embeddings.py`).
 - The 4 and 10 dimensional versions of Figure 7 need no other download: for OpenAI, asking for fewer `dimensions` is the same as keeping the first ones and normalizing again. The paper reduces Cohere with UMAP.
+- **OpenAI dimension check (opt-in):** `uv run doit openai_dimension_check` (`src/embeddings/check_openai_dimensions.py`) asks OpenAI for the firm names at 4 and 10 dimensions, and at 3,072 again, and writes them to `_data/embeddings/openai_dimension_check/2022Q4/`, never over the saved embeddings. It is a one-off check for notebook 03 (truncation equals the API's `dimensions` option), not an input of any benchmark, so it is not in the default build. It needs `OPENAI_API_KEY`, and costs about 40,000 tokens (well under a cent) and four minutes at the Free tier limits. Notebook 03 reads its files if they exist (and runs again when they change); without them, it skips the comparison with the API and says how to run the check. Tests: `uv run pytest tests/test_check_openai_dimensions.py`.
 - **Run metadata:** as for the RS embeddings, plus `api` (requests or calls, tokens, time, time waited for the rate limits) and `checks` (L2 norms). `input` hashes `permco` and `name`.
 - **Table 2:** `uv run doit table2` (`src/embeddings/make_table2.py`) writes the ten closest firms to Apple, Citigroup and Walmart by the cosine similarity of the OpenAI embeddings to `_output/table2_openai_nearest_firms.{csv,tex}`; `--model cohere` gives the same table for Cohere. On 2026-12-03 it matched the paper: Citigroup and Walmart 10 of 10 in the same order; Apple 9 of 10, because BlackBerry (4th, not in the paper's table) pushes Appfolio to 11th. BlackBerry is probably not in the paper's FactSet sample.
 - **Differences from the paper:** the paper downloaded the embeddings in March 2024. The same model name does not guarantee the same vectors today. `embed-english-v3.0` may be retired in 2027 (third-party trackers list 2027-02-15; Cohere's docs gave no date on 2026-12-03).
@@ -258,11 +280,11 @@ Each benchmark keeps its data in `_data/benchmarks/{benchmark}/`: the split, the
 
 Do firms that are close in embedding space move together? The return comovement (RC) benchmark of Section 4.2 (eqs. 16–17) explains the cross section of monthly returns in quarter t by the asset embeddings of quarter t − 1. Figure 9 reports it over 2005Q1–2022Q4 (Section 7.2), Figure 10 with the characteristics added, Figure 11 at high dimensions.
 
-- **Scripts:** `src/holdings_pipeline/clean_firm_monthly.py` (layer 2: `firm_monthly`), `src/benchmarks/return_comovement.py`; figures `src/benchmarks/plot_figure9.py`, `plot_figure10.py` and `plot_figure11.py`
+- **Scripts:** `src/holdings_pipeline/clean_firm_monthly.py` (layer 2: `firm_monthly`), `src/benchmarks/return_comovement.py`; figures `src/plots/plot_figure9.py`, `plot_figure10.py` and `plot_figure11.py`
 - **Run:** `uv run doit firm_monthly return_comovement figures:figure09_return_comovement figures:figure10_return_comovement_emb_plus_chars figures:figure11_return_comovement_high_dim`. One subtask per return quarter (`return_comovement:2022Q4`, about 5 seconds each) and `return_comovement:summary`, which pools them. By hand: `uv run python src/benchmarks/return_comovement.py --quarter 2022Q4`, then `--summary`, then the plot scripts.
 - **Tests:** `uv run pytest tests/test_firm_monthly.py tests/test_return_comovement.py tests/test_plot_figure9_11.py`
 - **Quarters:** every return quarter t with t − 1 and t in the sample (2022Q2–2022Q4 for the 2022 sample: 9 months). The summary has two windows: `paper`, the return quarters of the paper's sample, `PAPER_SAMPLE_QUARTERS` in `settings.py` (t − 1 and t in 2005Q1–2022Q4), which Figure 9 draws; and `sample`, every quarter scored. They are equal while the sample is inside 2005–2022.
-- **Reads:** `_data/clean/crsp/firm_monthly.parquet` (the months of t), `_data/preprocessed/firm_quarterly/` (t − 1: the universe and the characteristics), and the saved asset embeddings of t − 1 in `_data/embeddings/`: `placebo`, the four RS variants, and, when they exist, `rs_l_k{K}` and `word2vec_k{K}` (one estimate per K)
+- **Reads:** `_data/clean/crsp/firm_monthly.parquet` (the months of t), `_data/preprocessed/firm_quarterly/` (t − 1: the universe and the characteristics), `_data/preprocessed/holdings/` and `investors/` of t − 1 (the embeddings' provenance check and the `fdate` diagnostic), and the saved asset embeddings of t − 1 in `_data/embeddings/`: `placebo`, the four RS variants, and, when they exist, `rs_l_k{K}` and `word2vec_k{K}` (one estimate per K)
 - **Scope:** Placebo, Beta, Chars, RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min, at K = 6 and 10; RS-L-Min also at 4, 8, 16, 32, 64, 128 (Figure 11); every large model plus the six characteristics (Figure 10). RS-L and Word2Vec are left out (with a warning) until their embeddings are saved. OS-BERT (Figure 11) is not replicated.
 
 ### `firm_monthly`
@@ -286,6 +308,14 @@ One row per month × firm (`permco`): `ret`, `me` (millions of USD), `n_securiti
 - **Var, not sums of squares.** Eq. (17) divides variances, so an error in δ_m does not count. `rc_sse` (1 − Σe² / Σ(r − r̄)²) is in the results as a diagnostic. Under Var, a fully shrunk placebo scores exactly 0; the paper's −0.004 is closer to our `rc_sse` for the placebo (−0.002), which may be how the authors computed it.
 - **Returns are not winsorized**, and firms are weighted equally, as eq. (17) states.
 - **The paper's window:** its embeddings start in 2005Q1 (Appendix D.1.3), so its first return quarter is 2005Q2. We read "2005.Q1 to 2022.Q4" as t − 1 and t both inside it.
+
+### Timing: a retrospective benchmark
+
+**Context.** The benchmark asks whether firms with similar investors move together in the stock market. It builds the embeddings from the fund holdings at the end of quarter t − 1 and uses them to explain the monthly returns of quarter t. Each S12 report has two dates: `rdate`, the date of the portfolio snapshot, and `fdate`, the database vintage in which the report first appears. The five-day rule (Appendix D.1.1) only requires `rdate` to fall in the last five days of the quarter. It says nothing about when the report was made public.
+
+**The problem.** Neither date says when the public could see the holdings. A fund may report holdings after the portfolio snapshot date, potentially during the quarter whose returns the benchmark explains. In a few cases the report enters the database months later: 16 of the 10,198 retained 2022Q3 funds have an `fdate` after 2022Q4. The available dates do not establish that all holdings were publicly available at the start of the quarter. The result is a retrospective association, not a verified real-time strategy. The paper may face a similar timing limitation. It uses FactSet, selects reports by report date (filing date only breaks ties, Appendix D.1.1), presents the benchmark as *explaining* comovement (Sections 4.2 and 7.2), and discusses look-ahead bias only for the text-based embeddings (Section 5.2).
+
+**What the pipeline does.** For the replication this timing limitation is documented, not corrected. Figures 9–11 are labelled "Retrospective S12 sample". Each run's metadata records how many retained funds have a missing `fdate` or one after the embedding or return quarter (`vintage_diagnostic`). A warning is raised for missing dates or when more than 1% of retained funds have an `fdate` after the return quarter; this is an operational threshold, not a point-in-time validity test. The run also checks that the saved embeddings were built from the current holdings (`validate_embedding_provenance`). Dropping the late funds after estimating the embeddings would not remove the bias, because those funds already shape every firm's vector. A true point-in-time version needs a justified availability rule, for example verified report-specific publication dates, and then a rebuild of the preprocessing and every embedding from only the reports public by then. That would be an extension of the paper, not part of the replication.
 
 ### Outputs
 
@@ -338,7 +368,7 @@ The levels are 1.5–2 times the paper's, plausibly because 2022, a year of larg
 
 Can a model tell which firm a fund holds, from the other firms it holds? The managed portfolio (MP) benchmark of Section 4.3 (eqs. 18–19) hides the second largest position of each test fund and scores the probability a model gives it. Figures 12 and 13 report it for 2022Q4 (Section 7.3).
 
-- **Script:** `src/benchmarks/managed_portfolio.py`; figures `src/benchmarks/plot_figure12.py` and `plot_figure13.py`
+- **Script:** `src/benchmarks/managed_portfolio.py`; figures `src/plots/plot_figure12.py` and `plot_figure13.py`
 - **Run:** `uv run doit managed_portfolio figures:figure12_managed_portfolio figures:figure13_managed_portfolio_high_dim`, or `uv run python src/benchmarks/managed_portfolio.py --quarter 2022Q4` (about a minute), then the two plot scripts
 - **Tests:** `uv run pytest tests/test_managed_portfolio.py tests/test_plot_figure12_13.py`
 - **Quarter:** `PAPER_CROSS_SECTION_QUARTER` (2022Q4), as for the text embeddings; the doit task fails with a message if the sample period does not include it

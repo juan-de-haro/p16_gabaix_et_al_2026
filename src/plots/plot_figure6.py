@@ -9,8 +9,8 @@ in the paper: the placebo at 10 dimensions, Beta and Chars alone. Models with
 no results (RS-L and Word2Vec, until they are estimated) are left out, with a
 warning, and the subtitle names them. With more than one quarter, the whiskers
 are +/- 1.96 standard errors of the mean over quarters. The short dark marks
-are the paper's values (2005Q1-2022Q4), measured from the pixels of its figure
-(approximate).
+are the paper's values (2005Q1-2022Q4), read from the coordinates of its bars
+in the PDF. The style is that of src/plots/style.py.
 
 Reads DATA_DIR/benchmarks/relative_valuation/summary/results.parquet. Writes,
 in FIGURE_DIR = OUTPUT_DIR/figures/figure06_relative_valuation_emb_plus_chars/:
@@ -19,7 +19,7 @@ in FIGURE_DIR = OUTPUT_DIR/figures/figure06_relative_valuation_emb_plus_chars/:
 
 Usage, from the project root:
 
-    uv run python src/benchmarks/plot_figure6.py
+    uv run python src/plots/plot_figure6.py
 """
 
 import argparse
@@ -28,58 +28,50 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import pandas as pd
 
-from benchmarks.plot_figure5 import (
+from benchmarks.relative_valuation.relative_valuation import CHARS
+from benchmarks.relative_valuation.run_relative_valuation import LARGE_K, OUT_DIR
+from plots import style
+from plots.plot_figure5 import (
     BARS,
+    PAPER_PERIOD,
     SINGLE,
     WINDOW,
     bar_row,
     draw_bars,
-    finish,
-    legend,
     load_results,
     missing_models,
     one_result,
     period_note,
-    save,
+    subtitle,
 )
-from benchmarks.relative_valuation.relative_valuation import CHARS
-from benchmarks.relative_valuation.run_relative_valuation import LARGE_K, OUT_DIR
 from settings import config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 OUT_NAME = "figure06_relative_valuation_emb_plus_chars"
 FIGURE_DIR = OUTPUT_DIR / "figures" / OUT_NAME
 
-# The paper's Figure 6 (2005Q1-2022Q4), measured from the pixels of the bars
-# in the figure rendered at 300 dpi (0.1 = 99.4 pixels): within about 0.002.
-# The embeddings-only bars equal the large ones of Figure 5 within 0.001.
+# The paper's Figure 6 (2005Q1-2022Q4), read from the coordinates of its bars in
+# the PDF of the paper, calibrated on the gridlines: within 0.0005. The
+# embeddings-only bars are the large ones of Figure 5.
 PAPER = {
-    ("placebo", "single"): -0.005,
-    ("beta", "single"): 0.011,
-    ("chars", "single"): 0.154,
-    ("rs_binary", "embeddings"): 0.627,
-    ("rs_binary", "plus_chars"): 0.657,
-    ("rs_ranks", "embeddings"): 0.630,
-    ("rs_ranks", "plus_chars"): 0.661,
-    ("rs_l_0", "embeddings"): 0.487,
-    ("rs_l_0", "plus_chars"): 0.566,
-    ("rs_l_min", "embeddings"): 0.661,
-    ("rs_l_min", "plus_chars"): 0.684,
-    ("rs_l", "embeddings"): 0.597,
-    ("rs_l", "plus_chars"): 0.638,
-    ("word2vec", "embeddings"): 0.570,
-    ("word2vec", "plus_chars"): 0.640,
+    ("placebo", "single"): -0.0053,
+    ("beta", "single"): 0.0112,
+    ("chars", "single"): 0.1549,
+    ("rs_binary", "embeddings"): 0.6278,
+    ("rs_binary", "plus_chars"): 0.6585,
+    ("rs_ranks", "embeddings"): 0.6314,
+    ("rs_ranks", "plus_chars"): 0.6623,
+    ("rs_l_0", "embeddings"): 0.4887,
+    ("rs_l_0", "plus_chars"): 0.5670,
+    ("rs_l_min", "embeddings"): 0.6620,
+    ("rs_l_min", "plus_chars"): 0.6842,
+    ("rs_l", "embeddings"): 0.5984,
+    ("rs_l", "plus_chars"): 0.6391,
+    ("word2vec", "embeddings"): 0.5708,
+    ("word2vec", "plus_chars"): 0.6410,
 }
-
-# The paper's colours: blue for the single bars, red for the embeddings only,
-# green for the embeddings plus characteristics.
-COLORS = {"single": "#0000ff", "embeddings": "#ff0000", "plus_chars": "#008000"}
 
 
 def figure_table(results):
@@ -101,22 +93,22 @@ def figure_table(results):
 
 
 def plot(table):
-    fig, ax = plt.subplots(figsize=(8.2, 4.4), dpi=200)
-    draw_bars(ax, table, COLORS)
-    legend(
+    fig, ax = style.new_figure("bars")
+    draw_bars(ax, table)
+    style.bar_legend(
         ax,
-        COLORS,
         ("embeddings", "plus_chars"),
         (
             f"Embeddings only ({LARGE_K} dimensions)",
             f"Embeddings + {len(CHARS)} characteristics",
         ),
+        PAPER_PERIOD,
     )
-    finish(
+    style.titles(
         fig,
         ax,
-        table,
         "Relative valuation benchmark: embeddings combined with characteristics",
+        subtitle(table),
     )
     return fig
 
@@ -124,7 +116,7 @@ def plot(table):
 def run(out_dir=OUT_DIR, output_dir=FIGURE_DIR, window=WINDOW):
     table = figure_table(load_results(out_dir, window))
     table.insert(0, "window", window)
-    save(table, plot(table), output_dir, OUT_NAME)
+    style.save_figure(plot(table), table, output_dir, OUT_NAME)
     return table
 
 
