@@ -44,8 +44,8 @@ MIN_KEEP = {
 # (step, quarter) -> reason. Each entry must be explained and documented.
 LATER_CUSIP = (
     "Thomson records some holdings under CUSIPs the security only receives "
-    "later (see clean_s34.py, step 2). With S34_HISTORICAL_FALLBACK off, the "
-    "agreed matching policy, these holdings are not matched."
+    "later (see clean_s34.py, step 2). With the historical-CUSIP fallback off, "
+    "the agreed matching policy, these holdings are not matched."
 )
 KNOWN_EXCEPTIONS = {
     ("2_match_cusip", "2017-12-31"): LATER_CUSIP,
