@@ -8,6 +8,7 @@ asset files, and records retained S12 investor FDATE coverage and late vintages.
 FDATE is not a verified public release date. A point-in-time sensitivity requires
 rebuilding preprocessing and embeddings using a justified as-of information
 set; filtering after fitting full-sample embeddings would not remove leakage.
+See [Timing: a retrospective benchmark](#timing-a-retrospective-benchmark).
 
 The return benchmark uses a deterministic 80/20 split of sorted firm IDs;
 sharing the identical split with relative valuation is optional, not assumed
@@ -251,6 +252,14 @@ One row per month × firm (`permco`): `ret`, `me` (millions of USD), `n_securiti
 - **Var, not sums of squares.** Eq. (17) divides variances, so an error in δ_m does not count. `rc_sse` (1 − Σe² / Σ(r − r̄)²) is in the results as a diagnostic. Under Var, a fully shrunk placebo scores exactly 0; the paper's −0.004 is closer to our `rc_sse` for the placebo (−0.002), which may be how the authors computed it.
 - **Returns are not winsorized**, and firms are weighted equally, as eq. (17) states.
 - **The paper's window:** its embeddings start in 2005Q1 (Appendix D.1.3), so its first return quarter is 2005Q2. We read "2005.Q1 to 2022.Q4" as t − 1 and t both inside it.
+
+### Timing: a retrospective benchmark
+
+**Context.** The benchmark asks whether firms with similar investors move together in the stock market. It builds the embeddings from the fund holdings at the end of quarter t − 1 and uses them to explain the monthly returns of quarter t. Each S12 report has two dates: `rdate`, the date of the portfolio snapshot, and `fdate`, the database vintage in which the report first appears. The five-day rule (Appendix D.1.1) only requires `rdate` to fall in the last five days of the quarter. It says nothing about when the report was made public.
+
+**The problem.** Neither date says when the public could see the holdings. A fund with holdings as of 30 September can file them with the SEC up to about 60 days later, inside the quarter whose returns the benchmark explains. In a few cases the report enters the database months later: 16 of the 10,198 retained 2022Q3 funds have an `fdate` after 2022Q4. The benchmark therefore uses information nobody had in full at the start of the quarter. The result is a retrospective association, not a strategy that could have been traded at the time. The paper has the same limitation. It uses FactSet, selects reports by report date (filing date only breaks ties, Appendix D.1.1), presents the benchmark as *explaining* comovement (Sections 4.2 and 7.2), and discusses look-ahead bias only for the text-based embeddings (Section 5.2).
+
+**What the pipeline does.** For the replication the bias is documented, not corrected. Figures 9–11 are labelled "Retrospective S12 sample". Each run's metadata records how many retained funds have a missing `fdate` or one after the embedding or return quarter (`vintage_diagnostic`), and the run checks that the saved embeddings were built from the current holdings (`validate_embedding_provenance`). Dropping the late funds after estimating the embeddings would not remove the bias, because those funds already shape every firm's vector. A true point-in-time version needs a justified availability rule, for example the actual SEC filing date or `rdate` plus 60 days, and then a rebuild of the preprocessing and every embedding from only the reports public by then. That would be an extension of the paper, not part of the replication.
 
 ### Outputs
 
