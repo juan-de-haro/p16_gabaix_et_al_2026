@@ -724,18 +724,30 @@ def task_figures():
 
     # Figures 5 and 6: the relative valuation benchmark, from the summary table
     # of task_relative_valuation (the quarters of the paper's sample period
-    # that are in the sample).
+    # that are in the sample), and its metadata, which lists the results left
+    # out (read by relative_valuation_bars.py, the bar logic of Figures 5-7).
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        summary_metadata_path as rv_summary_metadata_path,
+    )
     from benchmarks.relative_valuation.run_relative_valuation import (
         summary_path as rv_summary_path,
     )
     from plots import plot_figure5, plot_figure6
+
+    RV_BARS = "src/plots/relative_valuation_bars.py"
 
     for module, doc in (
         (plot_figure5, "Figure 5: relative valuation benchmark, base and large"),
         (plot_figure6, "Figure 6: relative valuation, embeddings plus chars"),
     ):
         script = f"src/plots/{module.__name__.split('.')[-1]}.py"
-        file_dep = [rv_summary_path("results"), script, STYLE]
+        file_dep = [
+            rv_summary_path("results"),
+            rv_summary_metadata_path(),
+            script,
+            RV_BARS,
+            STYLE,
+        ]
         if module is not plot_figure5:
             # Figure 6 imports the style and loader of Figure 5.
             file_dep.append("src/plots/plot_figure5.py")
@@ -752,7 +764,11 @@ def task_figures():
         }
 
     # Figure 7: the text-based embeddings in the relative valuation benchmark,
-    # from the text-based run of task_relative_valuation (2022Q4 only).
+    # from the text-based run of task_relative_valuation (2022Q4 only), and
+    # its metadata, which lists the results left out.
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        metadata_path as rv_metadata_path,
+    )
     from benchmarks.relative_valuation.run_relative_valuation import (
         output_path as rv_output_path,
     )
@@ -767,8 +783,10 @@ def task_figures():
         # Figure 7 imports the bars and labels of Figure 5.
         "file_dep": [
             rv_output_path("results", text_stem(q)),
+            rv_metadata_path(text_stem(q)),
             script,
             "src/plots/plot_figure5.py",
+            RV_BARS,
             STYLE,
         ],
         "targets": [

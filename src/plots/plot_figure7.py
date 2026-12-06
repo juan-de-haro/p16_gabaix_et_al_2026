@@ -10,13 +10,17 @@ reduced to those dimensions first, as in the paper
 (src/embeddings/make_text_embeddings_k.py): OpenAI by its first K dimensions at unit
 length, Cohere by UMAP.
 Placebo, Beta and Chars are single bars, the placebo at the base dimension.
-A model with no results (RS-L and Word2Vec, until they are estimated) is left
-out, with a warning, and the subtitle names it. With one quarter there are no
+A bar with no result is left out, with a warning, and the subtitle names it, if
+the run's metadata reports it as left out (models.left_out): RS-L and Word2Vec
+until they are estimated, one K at a time, so RS-L saved at K = 4 only is drawn
+at K = 4. A bar missing without that report, or a duplicate, raises
+(src/plots/relative_valuation_bars.py). With one quarter there are no
 whiskers. The short dark marks are the paper's values, read from the
 coordinates of its bars in the PDF. The diagnostic models, Cohere and
 OpenAI by principal components, are in the run's results, not in the figure.
 
-Reads DATA_DIR/benchmarks/relative_valuation/results/text_2022Q4.parquet.
+Reads DATA_DIR/benchmarks/relative_valuation/results/text_2022Q4.parquet and
+metadata/text_2022Q4.json.
 Writes, in FIGURE_DIR = OUTPUT_DIR/figures/figure07_relative_valuation_text/:
 
     figure07_relative_valuation_text.png   the figure
@@ -30,7 +34,6 @@ Usage, from the project root:
 
 import argparse
 import sys
-import warnings
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -43,11 +46,21 @@ from benchmarks.relative_valuation.run_relative_valuation import (
     LARGE_K,
     OUT_DIR,
     check_text_quarter,
+    metadata_path,
     output_path,
     text_stem,
 )
 from plots import style
-from plots.plot_figure5 import ALL_LABELS, BARS, SINGLE, draw_bars, subtitle
+from plots.plot_figure5 import (
+    ALL_LABELS,
+    BARS,
+    PARTS,
+    base_and_large_bars,
+    draw_bars,
+    subtitle,
+)
+from plots.relative_valuation_bars import check_common, select
+from plots.relative_valuation_bars import load_left_out as read_left_out
 from settings import PAPER_CROSS_SECTION_QUARTER, config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
@@ -59,6 +72,7 @@ FIGURE_DIR = OUTPUT_DIR / "figures" / OUT_NAME
 TEXT_BARS = ("cohere", "openai")
 FIGURE_BARS = (*BARS, *TEXT_BARS)
 LABELS = {**ALL_LABELS, "cohere": "Cohere", "openai": "OpenAI"}
+BAR_SPECS = base_and_large_bars(FIGURE_BARS)
 
 # The paper's Figure 7 (2022Q4), read from the coordinates of its bars in the
 # PDF of the paper (the figure is vector graphics), calibrated on the
@@ -97,52 +111,41 @@ def load_results(quarter=PAPER_CROSS_SECTION_QUARTER, out_dir=OUT_DIR):
     return pd.read_parquet(path)
 
 
-def figure_table(results, quarter=PAPER_CROSS_SECTION_QUARTER):
+def load_left_out(quarter=PAPER_CROSS_SECTION_QUARTER, out_dir=OUT_DIR):
+    """The results the text-based run left out (load_left_out of
+    relative_valuation_bars.py)."""
+    return read_left_out(metadata_path(text_stem(quarter), out_dir))
+
+
+def figure_table(results, left_out=None, quarter=PAPER_CROSS_SECTION_QUARTER):
     """One row per bar of the figure, with the paper's value.
 
-    A model of FIGURE_BARS with no result is left out, with a warning.
+    left_out (load_left_out) lists the results that may be missing; without
+    it, every bar must have a result. Every bar is scored on the same test
+    firms (n_test).
     """
-    results = results[results["spec"].eq("embeddings")]
-    missing = [m for m in FIGURE_BARS if not results["model"].eq(m).any()]
-    if missing:
-        warnings.warn(
-            "No results for "
-            + ", ".join(LABELS[m] for m in missing)
-            + ": left out of Figure 7",
-            stacklevel=2,
-        )
-    rows = []
-    for model in FIGURE_BARS:
-        if model in missing:
-            continue
-        if model in SINGLE:
-            bars = [("single", BASE_K if model == "placebo" else None)]
-        else:
-            bars = [("base", BASE_K), ("large", LARGE_K)]
-        for bar, k in bars:
-            match = results[results["model"].eq(model)]
-            if k is not None:
-                match = match[match["n_dimensions"].eq(k)]
-            if len(match) != 1:
-                raise ValueError(f"Expected one result for {model} K={k}")
-            row = match.iloc[0]
-            rows.append(
-                {
-                    "model": model,
-                    "label": LABELS[model],
-                    "bar": bar,
-                    "n_dimensions": int(row["n_dimensions"]),
-                    "rv": row["rv"],
-                    "rv_se_quarters": np.nan,
-                    "n_quarters": 1,
-                    "first_quarter": quarter,
-                    "last_quarter": quarter,
-                    "alpha": row["alpha"],
-                    "n_test": int(row["n_test"]),
-                    "paper_approx": PAPER.get((model, bar), np.nan),
-                }
-            )
-    return pd.DataFrame(rows)
+    found = select(results, BAR_SPECS, left_out or {}, LABELS, PARTS, "Figure 7")
+    table = pd.DataFrame(
+        [
+            {
+                "model": bar.model,
+                "label": LABELS[bar.model],
+                "bar": bar.bar,
+                "n_dimensions": int(row["n_dimensions"]),
+                "rv": row["rv"],
+                "rv_se_quarters": np.nan,
+                "n_quarters": 1,
+                "first_quarter": quarter,
+                "last_quarter": quarter,
+                "alpha": row["alpha"],
+                "n_test": int(row["n_test"]),
+                "paper_approx": PAPER.get((bar.model, bar.bar), np.nan),
+            }
+            for bar, row in found
+        ]
+    )
+    check_common(table, ("n_test",), "Figure 7")
+    return table
 
 
 def plot(table):
@@ -158,11 +161,7 @@ def plot(table):
         fig,
         ax,
         "Relative valuation benchmark: text-based embeddings",
-        subtitle(
-            table,
-            FIGURE_BARS,
-            labels=LABELS,
-        ),
+        subtitle(table, BAR_SPECS, labels=LABELS),
         kind="wide_bars",
     )
     return fig
@@ -170,7 +169,9 @@ def plot(table):
 
 def run(quarter=PAPER_CROSS_SECTION_QUARTER, out_dir=OUT_DIR, output_dir=FIGURE_DIR):
     check_text_quarter(quarter)
-    table = figure_table(load_results(quarter, out_dir), quarter)
+    table = figure_table(
+        load_results(quarter, out_dir), load_left_out(quarter, out_dir), quarter
+    )
     table.insert(0, "quarter", quarter)
     style.save_figure(plot(table), table, output_dir, OUT_NAME)
     return table

@@ -46,6 +46,10 @@ RS-L and Word2Vec are optional (PER_K): their estimates take hours over the
 whole sample, so the benchmark scores those of the quarter that are saved, at
 K = 4 and 10, and reports the others as not saved in the log and in the
 metadata (`models`). It never runs them: estimating them is a separate step.
+`models.left_out` lists each result left out ({model, spec, n_dimensions,
+reason}), and so does `left_out` of the summary metadata, by window, for the
+results not scored in every quarter: the figures (src/plots/
+relative_valuation_bars.py) leave out a bar only if it is listed there.
 
 Writes, in DATA_DIR/benchmarks/relative_valuation/:
 
@@ -151,6 +155,8 @@ LABELS = {
     "openai_pca": "OpenAI (PCA)",
 }
 RESULT_KEY = ["model", "spec", "n_dimensions"]
+# The specifications of every embedding model: alone and with the characteristics.
+SPECS = ("embeddings", "plus_chars")
 # A placebo RV this far above zero means the target or the split leaks.
 PLACEBO_WARN = 0.02
 
@@ -266,6 +272,15 @@ def output_path(table, quarter, out_dir=OUT_DIR):
 
 def summary_path(table, out_dir=OUT_DIR):
     return Path(out_dir) / "summary" / f"{table}.parquet"
+
+
+def metadata_path(stem, out_dir=OUT_DIR):
+    """Metadata of the run of a quarter (2022Q4) or of the text run (text_2022Q4)."""
+    return Path(out_dir) / METADATA / f"{stem}.json"
+
+
+def summary_metadata_path(out_dir=OUT_DIR):
+    return Path(out_dir) / "summary" / "metadata.json"
 
 
 def _shown(path, data_dir):
@@ -507,6 +522,15 @@ def model_report(results, vectors, dimensions):
     return {
         "scored": sorted(results["model"].unique(), key=order.get),
         "not_saved": models_not_saved(vectors, dimensions),
+        # The same, one entry per result the run would have: what the figures
+        # may leave out (src/plots/relative_valuation_bars.py).
+        "left_out": [
+            {"model": model, "spec": spec, "n_dimensions": k, "reason": "not saved"}
+            for model in PER_K
+            for k in PER_K_DIMENSIONS
+            if k in dimensions and per_k_name(model, k) not in vectors
+            for spec in SPECS
+        ],
     }
 
 
@@ -593,7 +617,7 @@ def run(quarter, data_dir=DATA_DIR, out_dir=OUT_DIR, dimensions=DIMENSIONS, log=
         time.perf_counter() - start,
         model_report(tables["results"], vectors, dimensions),
     )
-    meta_path = Path(out_dir) / METADATA / f"{quarter}.json"
+    meta_path = metadata_path(quarter, out_dir)
     meta_path.parent.mkdir(parents=True, exist_ok=True)
     meta_path.write_text(json.dumps(meta, indent=2, default=_json_default) + "\n")
     return tables, checks
@@ -744,7 +768,7 @@ def run_text(
         "dimensions); umap: UMAP to K dimensions (the paper reduces Cohere by "
         "UMAP); pca: first K principal components across the firms (diagnostic)"
     )
-    meta_path = Path(out_dir) / METADATA / f"{stem}.json"
+    meta_path = metadata_path(stem, out_dir)
     meta_path.parent.mkdir(parents=True, exist_ok=True)
     meta_path.write_text(json.dumps(meta, indent=2, default=_json_default) + "\n")
     return tables, checks
@@ -753,17 +777,46 @@ def run_text(
 # ---------------------------------------------------------------- summary
 
 
+def left_out_of_window(coverage, n_quarters):
+    """The results a window leaves out, as {model, spec, n_dimensions,
+    n_quarters_scored, reason}: those scored in some quarters but not all, and
+    the per-K ones (PER_K) saved in none."""
+    expected = set(coverage.index) | {
+        (model, spec, k) for model in PER_K for k in PER_K_DIMENSIONS for spec in SPECS
+    }
+    complete = set(coverage[coverage.eq(n_quarters)].index)
+    order = {m: i for i, m in enumerate(LABELS)}
+    left_out = []
+    for model, spec, k in sorted(
+        expected - complete, key=lambda key: (order.get(key[0], len(order)), *key[1:])
+    ):
+        scored = int(coverage.get((model, spec, k), 0))
+        left_out.append(
+            {
+                "model": model,
+                "spec": spec,
+                "n_dimensions": int(k),
+                "n_quarters_scored": scored,
+                "reason": f"scored in {scored} of {n_quarters} quarters"
+                if scored
+                else "not saved in any quarter",
+            }
+        )
+    return left_out
+
+
 def summarize_window(results, quarters):
     """Eq. (15): the mean RV of each result over the quarters.
 
-    Only results scored in every quarter are kept (the others are returned in
-    `incomplete`), so every mean is over the same quarters.
+    Only results scored in every quarter are kept, so every mean is over the
+    same quarters. Returns (pooled, left_out): left_out lists the others
+    (left_out_of_window).
     """
     quarters = sorted(quarters)
     results = results[results["quarter"].isin([quarter_date(q) for q in quarters])]
     coverage = results.groupby(RESULT_KEY)["quarter"].nunique()
     complete = coverage[coverage.eq(len(quarters))].index
-    incomplete = sorted(set(coverage.index) - set(complete))
+    left_out = left_out_of_window(coverage, len(quarters))
     results = results.set_index(RESULT_KEY).loc[complete].reset_index()
     pooled = (
         results.groupby(RESULT_KEY)
@@ -786,7 +839,7 @@ def summarize_window(results, quarters):
     pooled.insert(1, "label", pooled["model"].map(LABELS))
     pooled["first_quarter"] = quarters[0]
     pooled["last_quarter"] = quarters[-1]
-    return pooled, incomplete
+    return pooled, left_out
 
 
 def summarize(quarters=None, out_dir=OUT_DIR, log=print):
@@ -813,16 +866,17 @@ def summarize(quarters=None, out_dir=OUT_DIR, log=print):
         "paper": [q for q in quarters if in_paper_window(q)],
         "sample": quarters,
     }
-    pooled, notes = [], {}
+    pooled, notes, left_out = [], {}, {}
     for window, qs in windows.items():
         if not qs:
             notes[window] = "no scored quarter in the window"
             continue
-        table, incomplete = summarize_window(results, qs)
+        table, left_out[window] = summarize_window(results, qs)
         pooled.append(table.assign(window=window))
+        incomplete = [e for e in left_out[window] if e["n_quarters_scored"]]
         if incomplete:
             message = f"{window}: left out, not scored in every quarter: " + ", ".join(
-                f"{m} {s} K={k}" for m, s, k in incomplete
+                f"{e['model']} {e['spec']} K={e['n_dimensions']}" for e in incomplete
             )
             notes[window] = message
             warnings.warn(message, stacklevel=2)
@@ -839,6 +893,9 @@ def summarize(quarters=None, out_dir=OUT_DIR, log=print):
         "paper_sample_quarters": list(PAPER_SAMPLE_QUARTERS),
         "score": "eq. (15): mean over the quarters of the RV of each quarter",
         "notes": notes,
+        # By window, the results left out of the summary: what the figures may
+        # leave out (src/plots/relative_valuation_bars.py).
+        "left_out": left_out,
         "inputs": {
             q: file_sha256(output_path("results", q, out_dir)) for q in quarters
         },
@@ -851,7 +908,7 @@ def summarize(quarters=None, out_dir=OUT_DIR, log=print):
             "results": {"file": _shown(path, out_dir), "sha256": file_sha256(path)}
         },
     }
-    meta_path = Path(out_dir) / "summary" / "metadata.json"
+    meta_path = summary_metadata_path(out_dir)
     meta_path.write_text(json.dumps(meta, indent=2, default=_json_default) + "\n")
     return table
 

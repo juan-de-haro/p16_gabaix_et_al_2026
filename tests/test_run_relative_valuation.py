@@ -165,6 +165,10 @@ def test_missing_per_k_models_are_reported_not_required(tmp_path):
     expected = ["rs_l_k4", "rs_l_k10", "word2vec_k4", "word2vec_k10"]
     assert meta["models"]["not_saved"] == expected
     assert "rs_l" not in meta["models"]["scored"]
+    # One entry per result left out, for the figures.
+    assert {
+        (e["model"], e["spec"], e["n_dimensions"]) for e in meta["models"]["left_out"]
+    } == {(m, s, k) for m in rv.PER_K for k in (4, 10) for s in rv.SPECS}
     assert any("not saved, left out: rs_l_k4" in line for line in logged)
     # The benchmark reports what is missing; it does not tell to run anything.
     assert not any("doit" in line for line in logged)
@@ -196,6 +200,15 @@ def test_only_the_saved_k_of_a_per_k_model_is_scored(tmp_path):
     tables, _ = rv.run("2022Q4", tmp_path, tmp_path / "out", DIMS, log=lambda *_: None)
     rows = tables["results"].query("model == 'rs_l'")
     assert set(rows.n_dimensions) == {4}
+    meta = json.loads(rv.metadata_path("2022Q4", tmp_path / "out").read_text())
+    left_out = {
+        (e["model"], e["n_dimensions"]): e["reason"] for e in meta["models"]["left_out"]
+    }
+    assert left_out == {
+        ("rs_l", 10): "not saved",
+        ("word2vec", 4): "not saved",
+        ("word2vec", 10): "not saved",
+    }
 
 
 def test_stale_per_k_estimate_is_rejected(tmp_path):
@@ -243,6 +256,29 @@ def test_summary_averages_quarters_by_window(tmp_path):
         got.sort_index(), expected.sort_index(), check_names=False
     )
     assert (out / "summary" / "metadata.json").is_file()
+
+
+def test_summary_lists_the_results_left_out_by_window(tmp_path):
+    out = tmp_path / "out"
+    quarters = ("2022Q3", "2022Q4")
+    for i, q in enumerate(quarters):
+        write_quarter(tmp_path, q, seed=i)
+    # RS-L at K = 4 in one quarter of two; never at K = 10.
+    write_per_k(tmp_path, "2022Q4", "rs_l_k4", 4)
+    for q in quarters:
+        rv.run(q, tmp_path, out, DIMS, log=lambda *_: None)
+    with pytest.warns(UserWarning, match="rs_l embeddings K=4"):
+        summary = rv.summarize(list(quarters), out, log=lambda *_: None)
+    assert not summary.model.eq("rs_l").any()
+    meta = json.loads(rv.summary_metadata_path(out).read_text())
+    left_out = {
+        (e["model"], e["spec"], e["n_dimensions"]): e["reason"]
+        for e in meta["left_out"]["paper"]
+    }
+    assert left_out[("rs_l", "embeddings", 4)] == "scored in 1 of 2 quarters"
+    assert left_out[("rs_l", "plus_chars", 10)] == "not saved in any quarter"
+    assert left_out[("word2vec", "embeddings", 10)] == "not saved in any quarter"
+    assert len(left_out) == len(rv.PER_K) * 2 * len(rv.SPECS)
 
 
 def test_summary_needs_every_quarter(tmp_path):
