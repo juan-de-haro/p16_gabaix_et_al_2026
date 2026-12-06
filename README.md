@@ -53,22 +53,32 @@ The dependency lock pins PyArrow 19.0.1 for compatibility with NumPy 1.26.4.
 ### S34 and JKP data contribution
 
 S34 (TR 13F institutional holdings) and JKP (firm characteristics) scripts and
-tests live in `src/holdings_pipeline/`. They use the same `.env` settings as S12
-and retain the 2022Q4 joint development sample. On
-Windows, also set `USER=<your name>` in `.env`, because `dodo.py` reads it.
+tests live in `src/holdings_pipeline/`. Like S12, S34 covers every quarter from
+`START_DATE` to `END_DATE` in `src/settings.py`: doit runs one task per quarter
+(`s34_pull:<YYYYQn>`, `s34_clean:<YYYYQn>`), and the default run includes them.
+On Windows, also set `USER=<your name>` in `.env`, because `dodo.py` reads it.
 
 ```bash
-uv run doit s34_clean jkp
-uv run pytest -q tests/test_s34.py tests/test_jkp.py
+uv run doit s34_clean s34_history jkp
+uv run pytest -q tests/test_s34.py tests/test_s34_history.py tests/test_jkp.py
 ```
 
 Outputs in `_data/`:
 
 - `clean/s34/<YYYYQn>/holdings_s34.parquet`, `investors_s34.parquet`, `filter_log_s34.parquet`
 - `clean/s34/<YYYYQn>/holdings_s34_security.parquet` (accepted security-level links for reconciliation)
-- `clean/s34/filter_log_s34.parquet` (all quarters)
-- Raw layer (`pull_s34.py`, as delivered): `raw/s34/<YYYYQn>/s34type1.parquet`, `s34type3.parquet`, `msf_v2.parquet`, and `raw/crsp/stocknames_v2.parquet`. `clean_s34.py` reads only these, so a cleaning change (e.g. `S34_HISTORICAL_FALLBACK`) reruns without WRDS.
+- `clean/s34/filter_log_s34.parquet` (the logs of the sample quarters, stacked)
+- Raw layer (`pull_s34.py`, as delivered): `raw/s34/<YYYYQn>/s34type1.parquet`, `s34type3.parquet`, `msf_v2.parquet`, and `raw/crsp/stocknames_v2.parquet`. `clean_s34.py` reads only these, so a cleaning change reruns without WRDS.
 - JKP: `clean/jkp/firm_quarterly_jkp.parquet`, `firm_quarterly_jkp_full.parquet`, `filter_log_jkp.parquet` (every JKP firm, aggregated to PERMCO; not filtered or winsorized); raw layer `raw/jkp/jkp_raw.parquet` and `jkp_full_raw.parquet`
+
+`_output/s34_history/quarterly_coverage.csv` summarizes each sample quarter
+(`s34_history.py`, as `s12_history.py` does for S12). `design/s34_history/` keeps
+the same table for the full history, 2005Q1–2025Q4, and says how it was made.
+
+The historical-CUSIP fallback is off, the agreed matching policy. The
+sensitivity run, `uv run python src/holdings_pipeline/clean_s34.py
+--historical-fallback`, writes to `_data/clean/s34_historical_fallback/`, so it
+never replaces the main tables.
 
 Units: S34 `dollar_holding` and `aum` are in USD; JKP `me` and `be` are in
 millions of USD. Each script's docstring documents its processing rules.
@@ -80,8 +90,8 @@ Two TR data issues found while building S34 also apply to S12:
   universe firms without S34 holdings were foreign-incorporated. S34 keeps them.
 - From 2011, and heavily from 2017Q4, TR records some holdings under a CUSIP the
   security only received later (e.g. GE in 2017Q4 uses its post-2021 CUSIP).
-  S34 adds a historical-CUSIP fallback; without it, about 8% of 2017Q4 holdings
-  are lost.
+  The historical-CUSIP fallback recovers them (about 8% of 2017Q4 holdings); it
+  is off by default, so they are not matched.
 
 S34 includes fund families that are also in S12 (e.g. Vanguard), so S34 and S12
 must not be combined until the overlap rule is agreed. See
@@ -94,9 +104,8 @@ holdings report date, followed by US-exchange-listed ordinary-share eligibility.
 Foreign incorporation alone is not an exclusion. Ambiguous S34 direct CUSIPs and
 multiple source CUSIPs resolving to one manager/security are quarantined rather
 than arbitrarily selected or summed. S34's historical-CUSIP fallback is **off**
-for the common pilot; set `S34_HISTORICAL_FALLBACK=True` only for a separately
-labelled sensitivity run, then rerun `s34` and the combined task. Do not use
-`S34_SKIP_EXISTING=True` while changing this matching policy.
+for the common pilot; its sensitivity run (`clean_s34.py --historical-fallback`)
+writes to its own folder and does not feed this table.
 
 After configuring local WRDS access, run the pilot with the following commands.
 
