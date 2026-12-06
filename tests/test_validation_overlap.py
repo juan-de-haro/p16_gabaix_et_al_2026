@@ -1,12 +1,9 @@
-"""Validation of the S12TYPE5 snapshots and the overlap audit on the real data.
-
-The tests skip when the files are missing, e.g. in CI, which has no WRDS access.
-"""
+"""Validation of the S12TYPE5 snapshots and the overlap audit on the real data."""
 
 import pandas as pd
 import pytest
 
-from data_comparison.overlap_audit import OUT_DIR
+from data_comparison.overlap_audit import OUT_DIR, QUARTERS
 from holdings_pipeline.pull_s12type5 import raw_file, snapshot_quarters
 from settings import PAPER_CROSS_SECTION_QUARTER
 
@@ -47,3 +44,9 @@ def test_audit_shares_lie_between_0_and_1():
     # means a join counted holdings twice.
     shares = pd.read_parquet(AUDIT)["share"].dropna()
     assert shares.between(0, 1).all()
+
+
+@needs_audit
+def test_audit_covers_every_quarter():
+    # Without this, an audit file left by an earlier one-quarter run would pass.
+    assert set(pd.read_parquet(AUDIT)["quarter"]) == set(QUARTERS)

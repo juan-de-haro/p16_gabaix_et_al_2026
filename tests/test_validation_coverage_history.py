@@ -1,9 +1,4 @@
-"""Validation of the S12 and S34 history tables committed to design/.
-
-The history tables are in the repository, so these checks also run in CI. The
-last two compare them with the tables the pipeline builds for the sample
-quarters, and skip when those are missing.
-"""
+"""Validation of the S12 and S34 history tables committed to design/."""
 
 import pandas as pd
 import pytest
@@ -46,12 +41,18 @@ def test_s34_history_matches_the_pipeline():
     path = S34_OUT / "quarterly_coverage.csv"
     if not path.exists():
         pytest.skip("requires the S34 history built by the pipeline")
-    columns = ["managers_reported", "holdings_reported", "managers", "firms"]
+    columns = [
+        "managers_reported",
+        "holdings_reported",
+        "cusip_match_pct",
+        "managers",
+        "firms",
+    ]
     _compare(pd.read_csv(p.SOURCES["s34"]["path"]), pd.read_csv(path), columns)
 
 
 def test_s12_history_matches_the_pipeline():
     if not S12_OUT.exists():
         pytest.skip("requires the S12 history built by the pipeline")
-    columns = ["funds", "firms", "fund_firm_positions"]
+    columns = ["funds", "firms", "fund_firm_positions", "candidate_match_pct"]
     _compare(pd.read_csv(p.SOURCES["s12"]["path"]), pd.read_csv(S12_OUT), columns)
