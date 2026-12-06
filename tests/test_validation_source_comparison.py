@@ -8,6 +8,7 @@ import pytest
 
 from benchmarks.relative_valuation.run_relative_valuation import (
     BASE_K,
+    DIMENSIONS,
     LARGE_K,
     RS_VARIANTS,
     output_path,
@@ -41,3 +42,13 @@ def test_difference_standard_errors_are_finite_and_positive():
     ours = pd.read_parquet(RESULTS)
     se = ours.loc[ours["model"].isin(RS_VARIANTS), "difference_se"]
     assert se.notna().all() and (se > 0).all()
+
+
+def test_every_quarter_model_and_k_was_compared():
+    # Without this, a file left by an earlier one-quarter run would pass the
+    # reconciliation test above for the quarters it does not have.
+    ours = pd.read_parquet(RESULTS)
+    rs = ours[ours["model"].isin(RS_VARIANTS)]
+    found = set(zip(rs["quarter"], rs["model"], rs["n_dimensions"]))
+    expected = {(q, m, k) for q in QUARTERS for m in RS_VARIANTS for k in DIMENSIONS}
+    assert found == expected

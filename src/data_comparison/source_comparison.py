@@ -18,7 +18,9 @@ resample the test firms with the fitted embeddings and ridge models held fixed,
 so they are conditional on the fitted models and on the held-out firms: they
 leave out the uncertainty of estimating the embeddings, fitting the ridge
 models and drawing the split. The summary averages the quarters, as eq. (15)
-does, and its standard error treats the quarters as independent. The placebo,
+does, and its standard error treats the quarters as independent. The tables
+name the quarters they average, and S12 - S34 is also shown quarter by quarter,
+so one can see whether a single quarter drives the average. The placebo,
 Beta and the four characteristics are scored once: they use no embeddings, so
 they are the same for both sources.
 
@@ -35,7 +37,9 @@ Inputs, for each quarter:
 Outputs, in OUTPUT_DIR/data_comparison/:
     source_comparison.parquet          one row per quarter, model and K
     source_comparison_summary.parquet  the average over the quarters
-    source_comparison.md, .tex         the summary table
+    source_comparison.md               the summary table, then S12 - S34 by quarter
+    source_comparison.tex              the summary table; its note names the quarters
+    source_comparison_by_quarter.tex   S12 - S34 by quarter
     source_comparison.png, .pdf        S12 and S34 bars by RS variant, K = 4, 10
 
 Usage (from the project root):
@@ -79,6 +83,7 @@ OUTPUT_FILES = (
     f"{NAME}_summary.parquet",
     f"{NAME}.md",
     f"{NAME}.tex",
+    f"{NAME}_by_quarter.tex",
     f"{NAME}.png",
     f"{NAME}.pdf",
 )
@@ -238,39 +243,99 @@ def summarize(results):
     return summary.reset_index()
 
 
+def _difference(difference, se):
+    """S12 - S34 with its SE, blank for the baselines, which have no SE."""
+    return "" if np.isnan(se) else f"{difference:.3f} ({se:.3f})"
+
+
 def _cells(row):
-    difference = (
-        ""
-        if np.isnan(row.difference_se)
-        else f"{row.difference:.3f} ({row.difference_se:.3f})"
-    )
     return [
         LABELS.get(row.model, row.model),
         str(int(row.n_dimensions)),
         f"{row.s12_rv:.3f}",
         f"{row.s34_rv:.3f}",
-        difference,
+        _difference(row.difference, row.difference_se),
     ]
 
 
 HEADER = ["Model", "K", "S12", "S34", "S12 - S34 (SE)"]
-NOTE = (
-    "SE: paired bootstrap over the test firms, conditional on the fitted "
-    "embeddings and ridge models; the average over quarters treats them as "
-    "independent. The sources differ in investor level and coverage as well as "
-    "granularity."
+BY_QUARTER_NOTE = (
+    "S12 - S34 in each quarter, with its paired bootstrap SE over the test firms, "
+    "conditional on the fitted embeddings and ridge models."
 )
 
 
-def to_markdown(summary):
-    """The summary as a Markdown table."""
-    lines = ["| " + " | ".join(HEADER) + " |", "|---|---:|---:|---:|---:|"]
-    lines += ["| " + " | ".join(_cells(r)) + " |" for r in summary.itertuples()]
-    lines += ["", f"*{NOTE}*"]
+def note(quarters):
+    """The note of the summary table, naming the quarters that it averages."""
+    first, last = min(quarters), max(quarters)
+    span = first if first == last else f"the {len(quarters)} quarters {first} to {last}"
+    return (
+        f"Average over {span}. SE: paired bootstrap over the test firms, "
+        "conditional on the fitted embeddings and ridge models; the average over "
+        "quarters treats them as independent. The sources differ in investor level "
+        "and coverage as well as granularity."
+    )
+
+
+def by_quarter(results):
+    """S12 - S34 (SE): one row per K and quarter, one column per RS variant."""
+    rs = results[results["model"].isin(RS_VARIANTS)]
+    cell = [_difference(d, se) for d, se in zip(rs["difference"], rs["difference_se"])]
+    table = rs.assign(cell=cell).pivot(
+        index=["n_dimensions", "quarter"], columns="model", values="cell"
+    )
+    return table[list(RS_VARIANTS)].sort_index()
+
+
+def _markdown_table(header, rows):
+    """A Markdown table, the first column left-aligned and the others right."""
+    lines = ["| " + " | ".join(header) + " |", "|---|" + "---:|" * (len(header) - 1)]
+    return lines + ["| " + " | ".join(row) + " |" for row in rows]
+
+
+def to_markdown(summary, results):
+    """The summary table, then S12 - S34 by quarter, one block per K."""
+    quarters = sorted(results["quarter"].unique())
+    lines = ["### Average over the quarters", ""]
+    lines += _markdown_table(HEADER, [_cells(r) for r in summary.itertuples()])
+    lines += ["", f"*{note(quarters)}*", "", "### S12 - S34 by quarter", ""]
+    table = by_quarter(results)
+    rows = []
+    for k, block in table.groupby(level="n_dimensions", sort=True):
+        rows.append([f"**K = {k}**"] + [""] * len(RS_VARIANTS))
+        rows += [[q, *cells] for (_, q), cells in zip(block.index, block.to_numpy())]
+    header = ["Quarter", *(LABELS[m] for m in RS_VARIANTS)]
+    lines += _markdown_table(header, rows)
+    lines += ["", f"*{BY_QUARTER_NOTE}*"]
     return "\n".join(lines) + "\n"
 
 
-def to_latex(summary):
+def by_quarter_latex(results):
+    """S12 - S34 by quarter as a LaTeX tabular (booktabs), one block per K."""
+    table = by_quarter(results)
+    n_columns = 1 + len(RS_VARIANTS)
+    lines = [
+        r"\begin{tabular}{l" + "r" * len(RS_VARIANTS) + "}",
+        r"\toprule",
+        "Quarter & " + " & ".join(LABELS[m] for m in RS_VARIANTS) + r" \\",
+        r"\midrule",
+    ]
+    for i, (k, block) in enumerate(table.groupby(level="n_dimensions", sort=True)):
+        if i:
+            lines.append(r"\addlinespace")
+        lines.append(rf"\multicolumn{{{n_columns}}}{{l}}{{\textit{{$K = {k}$}}}} \\")
+        for (_, q), cells in zip(block.index, block.to_numpy()):
+            lines.append(" & ".join([q, *cells]) + r" \\")
+    footnote = rf"\footnotesize {BY_QUARTER_NOTE}"
+    lines += [
+        r"\bottomrule",
+        rf"\multicolumn{{{n_columns}}}{{p{{10cm}}}}{{{footnote}}} \\",
+        r"\end{tabular}",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def to_latex(summary, quarters):
     """The summary as a LaTeX tabular (booktabs)."""
     lines = [
         r"\begin{tabular}{lrrrr}",
@@ -281,7 +346,7 @@ def to_latex(summary):
     lines += [" & ".join(_cells(r)) + r" \\" for r in summary.itertuples()]
     lines += [
         r"\bottomrule",
-        rf"\multicolumn{{5}}{{p{{7cm}}}}{{\footnotesize {NOTE}}} \\",
+        rf"\multicolumn{{5}}{{p{{7cm}}}}{{\footnotesize {note(quarters)}}} \\",
         r"\end{tabular}",
     ]
     return "\n".join(lines) + "\n"
@@ -315,8 +380,14 @@ def write_outputs(results, summary, out_dir=OUT_DIR):
     out_dir.mkdir(parents=True, exist_ok=True)
     results.to_parquet(out_dir / f"{NAME}.parquet", index=False)
     summary.to_parquet(out_dir / f"{NAME}_summary.parquet", index=False)
-    (out_dir / f"{NAME}.md").write_text(to_markdown(summary), encoding="utf-8")
-    (out_dir / f"{NAME}.tex").write_text(to_latex(summary), encoding="utf-8")
+    quarters = sorted(results["quarter"].unique())
+    outputs = {
+        f"{NAME}.md": to_markdown(summary, results),
+        f"{NAME}.tex": to_latex(summary, quarters),
+        f"{NAME}_by_quarter.tex": by_quarter_latex(results),
+    }
+    for name, text in outputs.items():
+        (out_dir / name).write_text(text, encoding="utf-8")
     fig = figure(summary)
     for ext in ("png", "pdf"):
         fig.savefig(out_dir / f"{NAME}.{ext}", dpi=150)
@@ -336,7 +407,7 @@ def main(quarters=QUARTERS, data_dir=DATA_DIR, out_dir=OUT_DIR, dimensions=DIMEN
     results = pd.concat(results, ignore_index=True)
     summary = summarize(results)
     write_outputs(results, summary, out_dir)
-    print(to_markdown(summary))
+    print(to_markdown(summary, results))
 
 
 if __name__ == "__main__":
