@@ -13,8 +13,12 @@ tables committed to the repository:
 The pipeline rebuilds these tables only for the sample quarters, so the full
 history comes from the committed copies; their READMEs say how to rebuild them.
 The figure has three panels: investors (S12 funds, S34 13F managers), firms,
-and the percent of positions matched to a CRSP security. Dashed lines mark the
-two changes that come from Thomson Reuters, not from our code (KNOWN_BREAKS):
+and the match rate, the percent of positions linked to a CRSP security. The two
+match rates have different denominators: for S12, the candidate positions that
+the SQL pull preselects (CUSIP in the CRSP names table); for S34, all reported
+positions. Only their changes over time are comparable, not their levels.
+Dashed lines mark the two changes that come from Thomson Reuters, not from our
+code (KNOWN_BREAKS):
 
 - 2011Q1: TR regenerated its data after a 2011 migration, and S12 loses firms.
 - 2017Q4: TR records some holdings under a CUSIP the security only received
@@ -64,12 +68,14 @@ OUTPUT_FILES = (
 SOURCES = {
     "s12": {
         "label": "S12 (funds)",
+        "match_label": "S12 (candidates, CUSIP in CRSP)",
         "path": ROOT / "design" / "s12_history" / "quarterly_coverage.csv",
         "investors": "funds",
         "match": "candidate_match_pct",
     },
     "s34": {
         "label": "S34 (13F managers)",
+        "match_label": "S34 (all reported positions)",
         "path": ROOT / "design" / "s34_history" / "quarterly_coverage.csv",
         "investors": "managers",
         "match": "cusip_match_pct",
@@ -161,17 +167,23 @@ def caption():
     """What the figure shows and what it means for the results."""
     return (
         "Coverage of the clean S12 and S34 data by quarter, based on the history "
-        "tables in design/. Except in 2011Q1 and 2017Q4, the number of firms "
-        f"changes by less than {FIRM_LIMIT:.0%} and the match rate by less than "
-        f"{MATCH_LIMIT:.0f} percentage points from one quarter to the next in both "
-        "sources. The two exceptions both come from Thomson Reuters. In 2011Q1, "
-        "after TR regenerated its data, S12 has fewer firms. In 2017Q4, holdings "
-        "recorded under CUSIPs that the securities only received later lower the "
-        "match rate and the number of firms in both sources, while S12 adds many "
-        "funds. Averages over quarters on both sides of these dates therefore mix "
-        "data of different quality. Our benchmarks use 2022, after both changes. "
-        "By then the S12 match rate is back to its level before the 2017Q4 drop, "
-        "and the S34 match rate has recovered most of it."
+        "tables in design/. The two match rates have different denominators. S12 "
+        "uses the preselected candidate positions, those whose CUSIP the SQL pull "
+        "finds in the CRSP names table; S34 uses all reported positions with "
+        "positive shares. A position whose CUSIP is not in CRSP counts as unmatched "
+        "in S34 but never enters S12, so the S12 level is mechanically higher. The "
+        "levels are therefore not comparable across sources: each match rate is "
+        "comparable only with itself over time. Except in 2011Q1 and 2017Q4, the "
+        f"number of firms changes by less than {FIRM_LIMIT:.0%} and the match rate "
+        f"by less than {MATCH_LIMIT:.0f} percentage points from one quarter to the "
+        "next in both sources. The two exceptions both come from Thomson Reuters. "
+        "In 2011Q1, after TR regenerated its data, S12 has fewer firms. In 2017Q4, "
+        "holdings recorded under CUSIPs that the securities only received later "
+        "lower the match rate and the number of firms in both sources, while S12 "
+        "adds many funds. Averages over quarters on both sides of these dates "
+        "therefore mix data of different quality. Our benchmarks use 2022, after "
+        "both changes. By then the S12 match rate is back to its level before the "
+        "2017Q4 drop, and the S34 match rate has recovered most of its drop."
     )
 
 
@@ -210,15 +222,31 @@ def breaks_latex(table):
 
 
 def figure(histories):
-    """Investors, firms and the match rate by quarter, with the known changes."""
+    """Quarterly coverage of investors, firms and matched positions."""
     fig = Figure(figsize=(8, 7.5))
     axes = fig.subplots(3, 1, sharex=True)
+
+    titles = {
+        "investors": "Number of investors",
+        "firms": "Number of firms",
+        "match": "Quarterly match rate (%)",
+    }
+
     for source, history in histories.items():
         dates = pd.PeriodIndex(history["quarter"], freq="Q").to_timestamp(how="end")
+
         for ax, measure in zip(axes, MEASURES):
-            ax.plot(dates, history[measure], label=SOURCES[source]["label"])
+            label_key = "match_label" if measure == "match" else "label"
+            ax.plot(
+                dates,
+                history[measure],
+                label=SOURCES[source][label_key],
+            )
+
     for ax, measure in zip(axes, MEASURES):
-        ax.set_ylabel(LABELS[measure])
+        ax.set_title(titles[measure], fontsize=11)
+        ax.grid(False)
+
         for quarter in sorted({q for _, q in KNOWN_BREAKS}):
             ax.axvline(
                 pd.Period(quarter, freq="Q").start_time,
@@ -226,6 +254,7 @@ def figure(histories):
                 linestyle="--",
                 linewidth=0.8,
             )
+
     for quarter in sorted({q for _, q in KNOWN_BREAKS}):
         axes[0].annotate(
             quarter,
@@ -236,8 +265,11 @@ def figure(histories):
             fontsize="small",
             color="grey",
         )
+
     axes[0].legend(loc="upper left", fontsize="small")
+    axes[-1].legend(loc="lower left", fontsize="small", title="Denominator")
     axes[-1].set_xlabel("Quarter")
+
     fig.tight_layout()
     return fig
 
