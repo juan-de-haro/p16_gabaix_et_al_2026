@@ -272,8 +272,9 @@ def note(quarters):
     return (
         f"Average over {span}. SE: paired bootstrap over the test firms, "
         "conditional on the fitted embeddings and ridge models; the average over "
-        "quarters treats them as independent. The sources differ in investor level "
-        "and coverage as well as granularity."
+        "quarters treats them as independent. Besides granularity (funds versus 13F "
+        "filers), the sources differ in coverage and in how Thomson Reuters builds "
+        "them, so S12 - S34 is the effect of the source as a whole."
     )
 
 

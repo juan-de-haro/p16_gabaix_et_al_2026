@@ -1,4 +1,4 @@
-"""Extension: coverage and potential overlap of S12 and S34, quarter by quarter.
+"""Extension, part 2: coverage and potential overlap of S12 and S34, quarter by quarter.
 
 Thomson Reuters' S12TYPE5 mapping links each S12 fund to the 13F manager that
 files for it. If S12 and S34 are stacked, a fund's holdings can appear twice:
