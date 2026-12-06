@@ -397,6 +397,88 @@ def test_stale_embedding_rejected(tmp_path):
         rc.validate_embedding_provenance(inputs, used)
 
 
+@pytest.mark.parametrize(
+    "missing", ["input", "file_sha256", "outputs", "asset", "sha256"]
+)
+def test_incomplete_embedding_metadata_names_missing_hash(tmp_path, missing):
+    quarter = "2022Q4"
+    firms = _firms()
+    _write_inputs(
+        tmp_path,
+        quarter,
+        {
+            "firm_quarterly": _firm_quarterly("2022Q3", firms),
+            "embeddings": _embeddings(quarter, firms),
+        },
+    )
+    inputs = rc.input_paths(quarter, tmp_path, SYNTHETIC_MODELS)
+    key = ("rs_binary", 10)
+    asset = inputs["embeddings"][key]
+    meta_path = asset.parent.parent / "metadata" / f"{embedding_quarter(quarter)}.json"
+    meta = json.loads(meta_path.read_text())
+    if missing == "input":
+        del meta["input"]
+    elif missing == "file_sha256":
+        del meta["input"]["file_sha256"]
+    elif missing == "outputs":
+        del meta["outputs"]
+    elif missing == "asset":
+        del meta["outputs"]["asset"]
+    else:
+        del meta["outputs"]["asset"]["sha256"]
+    meta_path.write_text(json.dumps(meta))
+    expected = (
+        "input.file_sha256"
+        if missing in ("input", "file_sha256")
+        else "outputs.asset.sha256"
+    )
+    with pytest.raises(ValueError) as error:
+        rc.validate_embedding_provenance(inputs, {key: asset})
+    assert "rs_binary" in str(error.value) and expected in str(error.value)
+
+
+def test_missing_metadata_and_modified_asset_rejected(tmp_path):
+    quarter = "2022Q4"
+    firms = _firms()
+    _write_inputs(
+        tmp_path,
+        quarter,
+        {
+            "firm_quarterly": _firm_quarterly("2022Q3", firms),
+            "embeddings": _embeddings(quarter, firms),
+        },
+    )
+    inputs = rc.input_paths(quarter, tmp_path, SYNTHETIC_MODELS)
+    key = ("rs_binary", 10)
+    asset = inputs["embeddings"][key]
+    metadata = asset.parent.parent / "metadata" / f"{embedding_quarter(quarter)}.json"
+    backup = metadata.read_text()
+    metadata.unlink()
+    with pytest.raises(
+        FileNotFoundError, match="rs_binary.*missing embedding metadata"
+    ):
+        rc.validate_embedding_provenance(inputs, {key: asset})
+    metadata.write_text(backup)
+    asset.write_bytes(b"modified")
+    with pytest.raises(ValueError, match="rs_binary.*asset output hash mismatch"):
+        rc.validate_embedding_provenance(inputs, {key: asset})
+
+
+def test_vintage_warning_threshold_and_missing():
+    data = {
+        "status": "available",
+        "n_investors": 100,
+        "missing_fdate": 0,
+        "after_embedding_quarter": 20,
+        "after_return_quarter": 1,
+    }
+    assert rc.vintage_warning(data) is None  # exactly 1%, not greater
+    assert "exceeds 1%" in rc.vintage_warning({**data, "after_return_quarter": 2})
+    assert "missing" in rc.vintage_warning({**data, "missing_fdate": 1})
+    assert "unavailable" in rc.vintage_warning({"status": "unavailable"})
+    assert "no retained" in rc.vintage_warning({**data, "n_investors": 0})
+
+
 def test_vintage_diagnostic_counts_late_and_missing(tmp_path):
     h = tmp_path / "holdings.parquet"
     i = tmp_path / "investors.parquet"

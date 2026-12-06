@@ -765,14 +765,51 @@ def validate_embedding_provenance(inputs, used):
     for key, path in used.items():
         meta_path = path.parent.parent / "metadata" / (path.stem + ".json")
         if not meta_path.is_file():
-            raise FileNotFoundError(f"Missing embedding metadata: {meta_path}")
+            raise FileNotFoundError(f"{key}: missing embedding metadata: {meta_path}")
         meta = json.loads(meta_path.read_text())
-        if meta["input"]["file_sha256"] != holdings_hash:
+
+        def required_hash(parts):
+            value = meta
+            for part in parts:
+                if not isinstance(value, dict) or part not in value:
+                    raise ValueError(
+                        f"{key}: metadata has no {'.'.join(parts)}; rebuild embeddings"
+                    )
+                value = value[part]
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(
+                    f"{key}: metadata has invalid {'.'.join(parts)}; rebuild embeddings"
+                )
+            return value
+
+        if required_hash(("input", "file_sha256")) != holdings_hash:
             raise ValueError(f"{key}: stale holdings input; rebuild embeddings")
-        if meta["outputs"]["asset"]["sha256"] != file_sha256(path):
+        if required_hash(("outputs", "asset", "sha256")) != file_sha256(path):
             raise ValueError(f"{key}: asset output hash mismatch; rebuild embeddings")
         metadata[key] = meta_path
     return metadata
+
+
+VINTAGE_WARNING_THRESHOLD = 0.01
+
+
+def vintage_warning(vintage, threshold=VINTAGE_WARNING_THRESHOLD):
+    """Return a warning for unavailable dates or more than 1% late vintages.
+
+    The threshold controls noise, not whether the sample is point-in-time.
+    """
+    if vintage["status"] != "available":
+        return f"Holdings vintage diagnostic unavailable: {vintage}"
+    if vintage["missing_fdate"]:
+        return f"Holdings vintage dates missing: {vintage}"
+    n = vintage["n_investors"]
+    if not n:
+        return "Holdings vintage diagnostic has no retained investors"
+    if vintage["after_return_quarter"] / n > threshold:
+        return (
+            f"Holdings vintage after return quarter exceeds {threshold:.0%}: {vintage}"
+        )
+    return None
 
 
 def vintage_diagnostic(quarter, holdings_path, investors_path):
@@ -895,14 +932,9 @@ def run(quarter, data_dir=DATA_DIR, out_dir=OUT_DIR, models=MODELS, log=print):
     used = {key: p for key, p in inputs["embeddings"].items() if Path(p).exists()}
     metadata = validate_embedding_provenance(inputs, used)
     vintage = vintage_diagnostic(quarter, inputs["holdings"], inputs["investors"])
-    if (
-        vintage["status"] != "available"
-        or vintage["missing_fdate"]
-        or vintage["after_embedding_quarter"]
-    ):
-        warnings.warn(
-            f"Holdings vintage: {vintage}; not a point-in-time backtest", stacklevel=2
-        )
+    warning = vintage_warning(vintage)
+    if warning:
+        warnings.warn(f"{warning}; not a point-in-time backtest", stacklevel=2)
     embeddings = {key: pd.read_parquet(p) for key, p in used.items()}
     tables, checks = evaluate(
         quarter, firm_quarterly, firm_monthly, embeddings, models, log
