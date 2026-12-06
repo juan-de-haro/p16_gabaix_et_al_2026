@@ -108,7 +108,13 @@ def test_every_reduction_is_a_known_method_of_a_source():
         "truncate",
         "pca",
     }
-    assert text_k.model_name("cohere_pca", 10) == "cohere_pca_k10"
+    assert text_k.model_name("cohere_pca", 10) == "cohere/pca_k10"
+    assert text_k.model_name("openai", 4) == "openai/truncate_k4"
+    paths = text_k.output_paths("cohere", 4, Q, "data")
+    assert (
+        paths["asset"].as_posix()
+        == "data/embeddings/cohere/umap_k4/asset/2022Q4.parquet"
+    )
 
 
 # ---------------------------------------------------------------- inputs
@@ -172,7 +178,7 @@ def test_run_saves_each_model_and_k_with_its_provenance(tmp_path):
                 text_k.reduce_text(vectors[source], method, k),
             )
             meta = json.loads(files["metadata"].read_text())
-            assert meta["model"] == f"{name}_k{k}"
+            assert meta["model"] == text_k.model_name(name, k)
             assert meta["parameters"] == {
                 "source": source,
                 "reduction": method,

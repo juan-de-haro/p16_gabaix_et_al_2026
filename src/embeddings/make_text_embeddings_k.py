@@ -15,11 +15,19 @@ dimensions, so this step reduces them first, with no API call:
     openai_pca   the first K principal components across the firms, a
     cohere_pca   diagnostic (embeddings.pca.principal_components, as Figure 4)
 
-None is nested in K (UMAP is a new fit for each K, and truncation rescales), so
-each K is a separate model, {name}_k{K}, as RS-L (rs_l_k4):
+UMAP and truncation are not nested in K (UMAP is a new fit for each K, and
+truncation rescales), so each K is saved on its own, inside the folder of its
+source, next to the full-size vectors, in a subfolder named by the reduction
+and K ({method}_k{K}):
 
-    DATA_DIR/embeddings/{name}_k{K}/asset/YYYYQn.parquet    quarter, permco, emb_*
-    DATA_DIR/embeddings/{name}_k{K}/metadata/YYYYQn.json    what the run used
+    DATA_DIR/embeddings/cohere/asset/YYYYQn.parquet        full size (1,024)
+    DATA_DIR/embeddings/cohere/metadata/YYYYQn.json
+    DATA_DIR/embeddings/cohere/umap_k4/asset/YYYYQn.parquet     quarter, permco, emb_*
+    DATA_DIR/embeddings/cohere/umap_k4/metadata/YYYYQn.json     what the run used
+    DATA_DIR/embeddings/cohere/{umap_k10,pca_k4,pca_k10}/...
+    DATA_DIR/embeddings/openai/{truncate_k4,truncate_k10,pca_k4,pca_k10}/...
+
+A reduced model is named after its folder: cohere/umap_k4 (model_name).
 
 Reads DATA_DIR/embeddings/{openai,cohere}/{asset,metadata}/YYYYQn.* and
 DATA_DIR/preprocessed/firm_names/YYYYQn.parquet, and stops if the saved text
@@ -93,9 +101,14 @@ UMAP_PARAMS = {"n_neighbors": 100, "min_dist": 0.0, "metric": "euclidean"}
 # ---------------------------------------------------------------- paths
 
 
+def folder_name(name, k):
+    """Subfolder of a reduced model in the folder of its source: umap_k4."""
+    return f"{REDUCTIONS[name][1]}_k{k}"
+
+
 def model_name(name, k):
-    """Name, and folder in DATA_DIR/embeddings, of a reduced model: cohere_k4."""
-    return f"{name}_k{k}"
+    """Name of a reduced model, its folder in DATA_DIR/embeddings: cohere/umap_k4."""
+    return f"{REDUCTIONS[name][0]}/{folder_name(name, k)}"
 
 
 def names_path(quarter, data_dir=DATA_DIR):
@@ -117,7 +130,7 @@ def source_paths(quarter, data_dir=DATA_DIR):
 
 def output_paths(name, k, quarter, data_dir=DATA_DIR):
     """{"asset": path, "metadata": path} of a reduced model."""
-    folder = Path(data_dir) / "embeddings" / model_name(name, k)
+    folder = Path(data_dir) / "embeddings" / REDUCTIONS[name][0] / folder_name(name, k)
     return {
         "asset": folder / "asset" / f"{quarter}.parquet",
         METADATA: folder / METADATA / f"{quarter}.json",

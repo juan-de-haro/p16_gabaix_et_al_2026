@@ -899,12 +899,14 @@ def task_text_embeddings():
 def task_text_embeddings_k():
     """Reduce the text embeddings to K = 4 and 10 dimensions (Figure 7), 2022Q4.
 
-    One subtask per reduced model and K, text_embeddings_k:<model>_k<K>:
-    OpenAI by its first K dimensions at unit length, Cohere by UMAP, and each
-    by its first K principal components (diagnostics). No API call: reads the
-    saved embeddings of task_text_embeddings and
-    _data/preprocessed/firm_names/YYYYQn.parquet, and writes
-    _data/embeddings/{openai,cohere,openai_pca,cohere_pca}_k{4,10}/
+    One subtask per reduced model and K, text_embeddings_k:<source>:<method>_k<K>
+    (text_embeddings_k:cohere:umap_k4): OpenAI by its first K dimensions at
+    unit length, Cohere by UMAP, and each by its first K principal components
+    (diagnostics). No API call: reads the saved embeddings of
+    task_text_embeddings and _data/preprocessed/firm_names/YYYYQn.parquet, and
+    writes them next to the full-size vectors, in the folder of their source:
+    _data/embeddings/cohere/{umap,pca}_k{4,10}/ and
+    _data/embeddings/openai/{truncate,pca}_k{4,10}/, each with
     {asset,metadata}/YYYYQn.* (src/embeddings/make_text_embeddings_k.py).
     The relative valuation benchmark reads them (relative_valuation:text).
 
@@ -932,7 +934,7 @@ def task_text_embeddings_k():
         for name, (source, _) in REDUCTIONS.items():
             outputs = output_paths(name, k, quarter, DATA_DIR)
             yield {
-                "name": model_name(name, k),
+                "name": model_name(name, k).replace("/", ":"),
                 "doc": f"Reduce the {source} embeddings to {model_name(name, k)}, "
                 f"{quarter}",
                 "actions": [
@@ -1344,10 +1346,15 @@ def _text_notebook_deps(model):
         RV_DIR / "results" / f"{stem}.parquet",
         RV_DIR / "split" / f"{stem}.parquet",
         text_names_path(q),
+        # The full-size vectors and their metadata, which load_sources of
+        # make_text_embeddings_k.py checks against the firm names with
+        # text_embeddings.py.
         text_source_paths(q)[model]["asset"],
+        text_source_paths(q)[model]["metadata"],
         "src/benchmarks/relative_valuation/run_relative_valuation.py",
         "src/benchmarks/relative_valuation/relative_valuation.py",
         "src/embeddings/make_text_embeddings_k.py",
+        "src/embeddings/text_embeddings.py",
         "src/embeddings/pca.py",
         "src/plots/plot_figure7.py",
     ]

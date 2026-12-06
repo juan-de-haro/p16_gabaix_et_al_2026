@@ -329,13 +329,13 @@ def test_reduced_text_models_are_loaded_by_k_in_permco_order(tmp_path):
                 f"emb_{i}" for i in range(k)
             ]
     assert hashes["firm_names"] == sha(names_path)
-    assert "cohere_k4:asset" in hashes and "openai_pca_k10:metadata" in hashes
+    assert "cohere/umap_k4:asset" in hashes and "openai/pca_k10:metadata" in hashes
 
 
 def test_missing_reduced_model_says_how_to_make_it(tmp_path):
     permcos = np.arange(1, 21)
     write_text(tmp_path, "2022Q4", permcos)
-    rv.text_input_paths("2022Q4", tmp_path)["cohere_k10"]["asset"].unlink()
+    rv.text_input_paths("2022Q4", tmp_path)["cohere/umap_k10"]["asset"].unlink()
     with pytest.raises(FileNotFoundError, match="doit text_embeddings_k"):
         rv.load_text("2022Q4", permcos, tmp_path)
 

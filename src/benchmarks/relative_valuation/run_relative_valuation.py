@@ -66,7 +66,8 @@ downloads (Appendix D.2: the API's `dimensions` option); Cohere by UMAP, as in
 the paper (Appendix D.2); and the first K principal components of each, as
 diagnostics (`cohere_pca`, `openai_pca`). It reads
 
-    DATA_DIR/embeddings/{model}_k{K}/{asset,metadata}/2022Q4.*   reduced models
+    DATA_DIR/embeddings/{cohere,openai}/{method}_k{K}/{asset,metadata}/2022Q4.*
+                                                     reduced models
     DATA_DIR/preprocessed/firm_names/2022Q4.parquet              to check them
 
 The tables are those
@@ -243,7 +244,7 @@ def text_stem(quarter):
 
 
 def text_input_paths(quarter, data_dir=DATA_DIR, dimensions=TEXT_DIMENSIONS):
-    """{cohere_k4: {"asset": path, "metadata": path}, ...}: the reduced
+    """{"cohere/umap_k4": {"asset": path, "metadata": path}, ...}: the reduced
     text-based models the --text run reads (make_text_embeddings_k.py)."""
     return text_k.all_output_paths(quarter, data_dir, dimensions)
 
@@ -729,7 +730,11 @@ def run_text(
         "content_sha256": text_hashes["firm_names:content"],
     }
     meta["parameters"]["text_models"] = {
-        name: {"source": model, "reduction": method, "folder": f"{name}_k{{K}}"}
+        name: {
+            "source": model,
+            "reduction": method,
+            "folder": f"{model}/{method}_k{{K}}",
+        }
         for name, (model, method) in text_k.REDUCTIONS.items()
     }
     meta["parameters"]["text_reduction_note"] = (
