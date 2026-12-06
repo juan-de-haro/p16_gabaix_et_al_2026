@@ -641,7 +641,9 @@ def load_text(quarter, permcos, data_dir=DATA_DIR, dimensions=TEXT_DIMENSIONS):
     """The reduced text-based models, by K ({k: {name: asset table}}, rows in
     the order of permcos), and the hashes of their files.
 
-    Raises if a model is not saved, if it was reduced from other firm names
+    Raises if a model is not saved, if it was reduced with other settings
+    (source, method, K, UMAP parameters and seed) than
+    make_text_embeddings_k.py gives now, if it was reduced from other firm names
     than the preprocessed ones on disk (a name can change while its permco
     stays the same) or from another file than the saved text embeddings on
     disk, if its asset file changed since its metadata was written, or if it
@@ -673,13 +675,20 @@ def load_text(quarter, permcos, data_dir=DATA_DIR, dimensions=TEXT_DIMENSIONS):
                     "`uv run doit text_embeddings_k`"
                 )
             meta = json.loads(paths[METADATA].read_text())
+            expected = text_k.parameters(name, k)
+            if meta["parameters"] != expected:
+                raise ValueError(
+                    f"{quarter} {label}: reduced with other settings than "
+                    f"make_text_embeddings_k.py gives now (saved "
+                    f"{meta['parameters']}, now {expected}; stale settings); {redo}"
+                )
             if meta["input"]["firm_names"]["content_sha256"] != names_hash:
                 raise ValueError(
                     f"{quarter} {label}: reduced from other firm names than "
                     f"{names_path.name} on disk (stale firm names); "
                     "rerun `uv run doit text_embeddings text_embeddings_k`"
                 )
-            source = meta["parameters"]["source"]
+            source = expected["source"]
             if meta["input"][f"{source}:asset"]["file_sha256"] != sources[source]:
                 raise ValueError(
                     f"{quarter} {label}: reduced from another {source} file than "

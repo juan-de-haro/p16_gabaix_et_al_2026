@@ -405,6 +405,27 @@ def test_model_reduced_from_another_source_file_is_rejected(tmp_path):
         rv.load_text("2022Q4", permcos, tmp_path)
 
 
+@pytest.mark.parametrize(
+    "attr, value",
+    [
+        ("UMAP_PARAMS", {"n_neighbors": 50, "min_dist": 0.0, "metric": "euclidean"}),
+        ("SEED", 1),
+    ],
+)
+def test_model_reduced_with_other_settings_is_rejected(
+    tmp_path, monkeypatch, attr, value
+):
+    # Saved with the settings of make_text_embeddings_k.py, then the settings
+    # change: the saved UMAP reduction is stale and must not be scored.
+    from embeddings import make_text_embeddings_k as text_k
+
+    permcos = np.arange(1, 21)
+    write_text(tmp_path, "2022Q4", permcos)
+    monkeypatch.setattr(text_k, attr, value)
+    with pytest.raises(ValueError, match="stale settings"):
+        rv.load_text("2022Q4", permcos, tmp_path)
+
+
 def test_reduced_model_of_other_firms_is_rejected(tmp_path):
     permcos = np.arange(1, 21)
     write_text(tmp_path, "2022Q4", permcos)
