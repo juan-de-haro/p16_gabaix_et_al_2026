@@ -144,7 +144,7 @@ def plot(table):
         color=TEXT_PRIMARY,
     )
     ax.set_title(
-        f"S12 funds, {period_note(table)}; the band is the 95% interval.",
+        f"Retrospective S12 sample, {period_note(table)}; band: 95% interval.",
         loc="left",
         fontsize=8.5,
         color=TEXT_SECONDARY,

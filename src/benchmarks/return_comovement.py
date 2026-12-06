@@ -1,5 +1,10 @@
 """Return comovement (RC) benchmark, one return quarter per run (Figure 9).
 
+Retrospective association: quarter labels do not establish public availability.
+S12 FDATE is a database vintage, not a verified release date. The run reports
+late or missing FDATEs and validates embedding provenance; it does not rebuild
+point-in-time embeddings or support a real-time trading claim.
+
 Implements the return comovement benchmark of Gabaix, Koijen, Richmond and
 Yogo, Section 4.2 (eqs. 16-17) and Section 7.2, as specified in
 design/04_models_and_benchmarks.md ("Return comovement benchmark"). Do firms
@@ -747,7 +752,89 @@ def input_paths(quarter, data_dir=DATA_DIR, models=MODELS):
     return {
         "firm_monthly": data_dir / "clean" / "crsp" / "firm_monthly.parquet",
         "firm_quarterly": data_dir / "preprocessed" / "firm_quarterly" / f"{s}.parquet",
+        "holdings": data_dir / "preprocessed" / "holdings" / f"{s}.parquet",
+        "investors": data_dir / "preprocessed" / "investors" / f"{s}.parquet",
         "embeddings": embeddings,
+    }
+
+
+def validate_embedding_provenance(inputs, used):
+    """Reject saved vectors built from other holdings or modified after creation."""
+    holdings_hash = file_sha256(inputs["holdings"])
+    metadata = {}
+    for key, path in used.items():
+        meta_path = path.parent.parent / "metadata" / (path.stem + ".json")
+        if not meta_path.is_file():
+            raise FileNotFoundError(f"{key}: missing embedding metadata: {meta_path}")
+        meta = json.loads(meta_path.read_text())
+
+        def required_hash(parts):
+            value = meta
+            for part in parts:
+                if not isinstance(value, dict) or part not in value:
+                    raise ValueError(
+                        f"{key}: metadata has no {'.'.join(parts)}; rebuild embeddings"
+                    )
+                value = value[part]
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(
+                    f"{key}: metadata has invalid {'.'.join(parts)}; rebuild embeddings"
+                )
+            return value
+
+        if required_hash(("input", "file_sha256")) != holdings_hash:
+            raise ValueError(f"{key}: stale holdings input; rebuild embeddings")
+        if required_hash(("outputs", "asset", "sha256")) != file_sha256(path):
+            raise ValueError(f"{key}: asset output hash mismatch; rebuild embeddings")
+        metadata[key] = meta_path
+    return metadata
+
+
+VINTAGE_WARNING_THRESHOLD = 0.01
+
+
+def vintage_warning(vintage, threshold=VINTAGE_WARNING_THRESHOLD):
+    """Return a warning for unavailable dates or more than 1% late vintages.
+
+    The threshold controls noise, not whether the sample is point-in-time.
+    """
+    if vintage["status"] != "available":
+        return f"Holdings vintage diagnostic unavailable: {vintage}"
+    if vintage["missing_fdate"]:
+        return f"Holdings vintage dates missing: {vintage}"
+    n = vintage["n_investors"]
+    if not n:
+        return "Holdings vintage diagnostic has no retained investors"
+    if vintage["after_return_quarter"] / n > threshold:
+        return (
+            f"Holdings vintage after return quarter exceeds {threshold:.0%}: {vintage}"
+        )
+    return None
+
+
+def vintage_diagnostic(quarter, holdings_path, investors_path):
+    """Count retained funds with later TYPE vintage dates; not a release-date test."""
+    if not Path(investors_path).is_file():
+        return {"status": "unavailable", "reason": "investors table missing"}
+    ids = pd.read_parquet(holdings_path, columns=["investor_id"])[
+        "investor_id"
+    ].unique()
+    inv = pd.read_parquet(investors_path, columns=["investor_id", "fdate"])
+    if inv["investor_id"].duplicated().any():
+        raise ValueError("Duplicate S12 investor IDs in vintage diagnostic")
+    inv = inv.set_index("investor_id").reindex(ids)
+    dates = pd.to_datetime(inv["fdate"], errors="coerce")
+    end = pd.Period(embedding_quarter(quarter), freq="Q").end_time.normalize()
+    return {
+        "status": "available",
+        "n_investors": len(ids),
+        "missing_fdate": int(dates.isna().sum()),
+        "after_embedding_quarter": int((dates > end).sum()),
+        "after_return_quarter": int(
+            (dates > pd.Period(quarter, freq="Q").end_time.normalize()).sum()
+        ),
+        "note": "FDATE is a database vintage, not verified public availability; "
+        "this is retrospective, not point-in-time validation.",
     }
 
 
@@ -771,7 +858,9 @@ def _versions():
     }
 
 
-def run_metadata(quarter, inputs, used, paths, checks, models, data_dir):
+def run_metadata(
+    quarter, inputs, used, paths, checks, models, data_dir, vintage, metadata
+):
     return {
         "benchmark": "return_comovement",
         "quarter": quarter,
@@ -810,6 +899,11 @@ def run_metadata(quarter, inputs, used, paths, checks, models, data_dir):
             "n_bootstrap": N_BOOTSTRAP,
         },
         "checks": checks,
+        "vintage_diagnostic": vintage,
+        "embedding_metadata": {
+            f"{m}:{k}": {"path": _shown(p, data_dir), "file_sha256": file_sha256(p)}
+            for (m, k), p in metadata.items()
+        },
         "code": {"script": "src/benchmarks/return_comovement.py", **git_state()},
         "versions": _versions(),
         "outputs": {
@@ -836,12 +930,19 @@ def run(quarter, data_dir=DATA_DIR, out_dir=OUT_DIR, models=MODELS, log=print):
         )
     firm_monthly = pd.read_parquet(inputs["firm_monthly"])
     used = {key: p for key, p in inputs["embeddings"].items() if Path(p).exists()}
+    metadata = validate_embedding_provenance(inputs, used)
+    vintage = vintage_diagnostic(quarter, inputs["holdings"], inputs["investors"])
+    warning = vintage_warning(vintage)
+    if warning:
+        warnings.warn(f"{warning}; not a point-in-time backtest", stacklevel=2)
     embeddings = {key: pd.read_parquet(p) for key, p in used.items()}
     tables, checks = evaluate(
         quarter, firm_quarterly, firm_monthly, embeddings, models, log
     )
     paths = save(tables, quarter, out_dir)
-    meta = run_metadata(quarter, inputs, used, paths, checks, models, data_dir)
+    meta = run_metadata(
+        quarter, inputs, used, paths, checks, models, data_dir, vintage, metadata
+    )
     meta_path = Path(out_dir) / METADATA / f"{quarter}.json"
     meta_path.parent.mkdir(parents=True, exist_ok=True)
     meta_path.write_text(json.dumps(meta, indent=2, default=_json_default) + "\n")
