@@ -3,11 +3,9 @@
 Helpers of src/notebooks/02_umap_cohere_embeddings.ipynb.py: load the
 benchmark universe and its Cohere vectors (1,024 dimensions), reduce them by
 truncation, PCA or UMAP (reduce_text and UMAP_PARAMS of
-run_relative_valuation.py, the ones of Figure 7), and score each in the
+embeddings/make_text_embeddings_k.py, the ones of Figure 7), and score each in the
 relative valuation benchmark, on its firms, target, split and ridge.
 """
-
-import warnings
 
 import numpy as np
 import pandas as pd
@@ -15,9 +13,10 @@ from threadpoolctl import threadpool_limits
 
 from benchmarks.relative_valuation import relative_valuation as rel
 from benchmarks.relative_valuation import run_relative_valuation as rv
+from embeddings import make_text_embeddings_k as text_k
 from settings import PAPER_CROSS_SECTION_QUARTER
 
-K_VALUES = rv.TEXT_DIMENSIONS  # (4, 10)
+K_VALUES = text_k.DIMENSIONS  # (4, 10)
 METHODS = {"Truncation": "truncate", "PCA": "pca", "UMAP": "umap"}
 
 
@@ -30,7 +29,7 @@ def load_cohere(quarter=PAPER_CROSS_SECTION_QUARTER):
     """
     firms, vectors, _ = rv.load_inputs(quarter)
     permcos = np.sort(pd.to_numeric(firms["permco"]).unique())
-    cohere = rv.load_text(quarter, permcos)[0]["cohere"]
+    cohere = text_k.load_sources(quarter, permcos, sources=("cohere",))[1]["cohere"]
     names = pd.read_parquet(rv.text_names_path(quarter)).set_index("permco")
     return firms, vectors["placebo"], names.loc[permcos, "name"], cohere
 
@@ -57,10 +56,7 @@ def rv_score(array, firms, placebo, quarter=PAPER_CROSS_SECTION_QUARTER):
 
 def fit_umap(data, k):
     """A k-dimensional UMAP of the firms, with UMAP_PARAMS and seed SEED."""
-    # umap-learn warns that a fixed seed forces one thread: that is intended.
-    with warnings.catch_warnings():
-        warnings.filterwarnings("ignore", message="n_jobs value", category=UserWarning)
-        return rv.reduce_text(data, "umap", k)
+    return text_k.reduce_text(data, "umap", k)
 
 
 def reduction_scores(cohere, firms, placebo):
@@ -71,7 +67,7 @@ def reduction_scores(cohere, firms, placebo):
             reduced = (
                 fit_umap(cohere, k)
                 if method == "umap"
-                else rv.reduce_text(cohere, method, k)
+                else text_k.reduce_text(cohere, method, k)
             )
             rows.append(
                 {"method": label, "K": k, "rv": rv_score(reduced, firms, placebo)}

@@ -32,6 +32,7 @@ import plotly.io as pio
 
 from benchmarks.relative_valuation import cohere_reductions as cr
 from benchmarks.relative_valuation import run_relative_valuation as rv
+from embeddings import make_text_embeddings_k as text_k
 from plots import text_reduction_figures as figures
 from settings import PAPER_CROSS_SECTION_QUARTER
 
@@ -95,16 +96,16 @@ figures.rv_by_reduction(scores)
 # is random, so it needs a seed.
 #
 # The paper gives none of these. Ours are in `UMAP_PARAMS` of
-# `run_relative_valuation.py`, the script that produces Figure 7, and this
-# table is read from there:
+# `make_text_embeddings_k.py`, the script that reduces the text embeddings
+# for Figure 7, and this table is read from there:
 
 # %%
 pd.DataFrame(
     {
         "ours (Figure 7)": {
             "n_components": "4 and 10",
-            **rv.UMAP_PARAMS,
-            "random_state": rv.SEED,
+            **text_k.UMAP_PARAMS,
+            "random_state": text_k.SEED,
         },
         "umap-learn default": {
             "n_components": 2,
@@ -160,7 +161,7 @@ check.round(4)
 #   dimensions. Truncation does not work for Cohere; the paper uses UMAP, and
 #   so do we.
 # - The paper gives no UMAP parameters. Ours, in `UMAP_PARAMS` of
-#   `run_relative_valuation.py`: **`n_neighbors` = 100, `min_dist` = 0,
+#   `make_text_embeddings_k.py`: **`n_neighbors` = 100, `min_dist` = 0,
 #   Euclidean metric**, one fit per K, seed 32800.
 # - With them, Cohere scores 0.101 at K = 4 (paper: 0.126) and 0.111 at
 #   K = 10 (paper: 0.110).
