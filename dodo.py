@@ -358,7 +358,7 @@ def task_s34_clean():
 
 
 def task_s34_history():
-    """Summarize the clean S34 data of every sample quarter (as task_s12 does)."""
+    """Summarize the clean S34 data of every sample quarter."""
     from holdings_pipeline.clean_s34 import quarter_file
     from holdings_pipeline.pull_s34 import quarter_rdate, sample_quarters
     from holdings_pipeline.s34_history import OUT_DIR, OUTPUT_FILE
@@ -379,7 +379,7 @@ def task_s34_history():
 
 
 def task_s12type5():
-    """Download the S12 fund-to-manager mapping around the paper's quarter (WRDS)."""
+    """Download the S12 fund-to-manager mapping around the paper's quarter."""
     from doit.tools import config_changed
 
     from holdings_pipeline.pull_s12type5 import (
@@ -399,7 +399,7 @@ def task_s12type5():
 
 
 def task_overlap_audit():
-    """Extension: 2022Q4 coverage and potential overlap of S12 and S34."""
+    """Extension: coverage and potential overlap of S12 and S34, quarter by quarter."""
     from data_comparison.overlap_audit import (
         OUT_DIR,
         OUTPUT_FILES,
@@ -536,6 +536,23 @@ def task_coverage_history():
         "targets": [OUT_DIR / name for name in OUTPUT_FILES],
         "clean": True,
         "verbosity": 2,
+    }
+
+
+def task_data_comparison():
+    """Extension only: its outputs, and the team benchmark its validation reads."""
+    return {
+        "actions": None,
+        "task_dep": [
+            "relative_valuation",
+            "s12type5",
+            "overlap_audit",
+            "preprocess_s34",
+            "sample_comparison",
+            "rs_embeddings_s34",
+            "source_comparison",
+            "coverage_history",
+        ],
     }
 
 
