@@ -563,10 +563,10 @@ def task_return_comovement():
                 inputs["firm_monthly"],
                 inputs["firm_quarterly"],
                 inputs["holdings"],
+                inputs["investors"],
             ]
             + embeddings
             + [p.parent.parent / "metadata" / (p.stem + ".json") for p in embeddings]
-            + ([inputs["investors"]] if inputs["investors"].exists() else [])
             + [script],
             "targets": [output_path(table, q) for table in TABLES]
             + [OUT_DIR / METADATA / f"{q}.json"],

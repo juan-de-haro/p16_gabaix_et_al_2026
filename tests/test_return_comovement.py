@@ -354,7 +354,7 @@ def _write_inputs(data_dir, quarter, data):
     pd.DataFrame(
         {"investor_id": ["s12_1"], "permco": [data["firm_quarterly"].permco.iloc[0]]}
     ).to_parquet(holdings, index=False)
-    investors = data_dir / "clean" / "s12" / s / "investors_s12.parquet"
+    investors = data_dir / "preprocessed" / "investors" / f"{s}.parquet"
     investors.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(
         {

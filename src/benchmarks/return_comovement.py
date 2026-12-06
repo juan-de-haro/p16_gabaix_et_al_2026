@@ -753,7 +753,7 @@ def input_paths(quarter, data_dir=DATA_DIR, models=MODELS):
         "firm_monthly": data_dir / "clean" / "crsp" / "firm_monthly.parquet",
         "firm_quarterly": data_dir / "preprocessed" / "firm_quarterly" / f"{s}.parquet",
         "holdings": data_dir / "preprocessed" / "holdings" / f"{s}.parquet",
-        "investors": data_dir / "clean" / "s12" / s / "investors_s12.parquet",
+        "investors": data_dir / "preprocessed" / "investors" / f"{s}.parquet",
         "embeddings": embeddings,
     }
 
@@ -778,7 +778,7 @@ def validate_embedding_provenance(inputs, used):
 def vintage_diagnostic(quarter, holdings_path, investors_path):
     """Count retained funds with later TYPE vintage dates; not a release-date test."""
     if not Path(investors_path).is_file():
-        return {"status": "unavailable", "reason": "clean S12 investors file missing"}
+        return {"status": "unavailable", "reason": "investors table missing"}
     ids = pd.read_parquet(holdings_path, columns=["investor_id"])[
         "investor_id"
     ].unique()
