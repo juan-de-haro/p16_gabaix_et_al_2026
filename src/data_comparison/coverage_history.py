@@ -22,8 +22,24 @@ code (KNOWN_BREAKS):
 
 - 2011Q1: TR regenerated its data after a 2011 migration, and S12 loses firms.
 - 2017Q4: TR records some holdings under a CUSIP the security only received
-  later, so the match rate and the number of firms fall in both sources, and S12
-  adds many funds, mostly holding non-US securities.
+  later, so the match rate and the number of firms fall in both sources. S12
+  also adds many funds, mostly holding non-US securities: from 2017Q4,
+  Thomson/Refinitiv builds S12 from its strategic collection feed, which covers
+  mutual funds outside North America, instead of the legacy SP feed (WRDS 2023).
+
+A shaded band marks our sample, START_DATE to END_DATE in settings.py.
+
+S12 also has unusually few funds in 2010Q3 (1,974, against about 5,300 to 5,500
+in the quarters around it), outside our sample. Until 2010Q2, most fund reports
+reached S12 only in later file vintages; from 2011Q1, almost all arrive in the
+quarter's own vintage. The later vintages add few 2010Q3 reports, consistent
+with the data quality issues that WRDS (2020) reports in the legacy SP feed
+around 2011. The investor counts are not checked against the limits, so this
+quarter is not a break in the sense of KNOWN_BREAKS.
+
+Sources: WRDS, "Ownership Data on WRDS", June 2020, slides 12-13; WRDS,
+"Thomson/Refinitiv Data Feed Change from Legacy SP to Strategic Collection in
+S12 Mutual Fund Holdings", January 2023.
 
 The caption ends with where our sample (START_DATE to END_DATE in settings.py)
 lies relative to these changes, with its match rates read from the tables.
@@ -87,7 +103,7 @@ SOURCES = {
 # The quarters where a series may move more than the limits, and why.
 KNOWN_BREAKS = {
     ("s12", "2011Q1"): "TR regenerated its data after a 2011 migration",
-    ("s12", "2017Q4"): "holdings under later CUSIPs; many more funds",
+    ("s12", "2017Q4"): "holdings under later CUSIPs; the new feed adds funds",
     ("s34", "2017Q4"): "holdings under later CUSIPs",
 }
 FIRM_LIMIT = 0.10  # largest change in the number of firms, as a share
@@ -176,17 +192,21 @@ def sample_sentence(histories, sample=SAMPLE):
     span = years[0] if len(years) == 1 else f"{years[0]}-{years[-1]}"
     last = max(q for _, q in KNOWN_BREAKS)
     if min(sample) <= last:
-        return f"Our benchmarks use {span}, which is not entirely after these changes."
+        return (
+            f"Our benchmarks use {span} (the shaded band), which is not entirely "
+            "after these changes."
+        )
     before = str(pd.Period(last, freq="Q") - 1)
     rates = {s: h.set_index("quarter")["match"] for s, h in histories.items()}
     now = {s: r.reindex(list(sample)).mean() for s, r in rates.items()}
     then = {s: r.get(before) for s, r in rates.items()}
     if any(pd.isna(x) for x in [*now.values(), *then.values()]):
-        return f"Our benchmarks use {span}, after both changes."
+        return f"Our benchmarks use {span} (the shaded band), after both changes."
     now_text = " and ".join(f"{now[s]:.1f}% in {s.upper()}" for s in SOURCES)
     then_text = " and ".join(f"{then[s]:.1f}%" for s in SOURCES)
     return (
-        f"Our benchmarks use {span}, after both changes. Their mean match rate is "
+        f"Our benchmarks use {span} (the shaded band), after both changes. Their "
+        "mean match rate is "
         f"{now_text}, against {then_text} in {before}, before the {last} drop."
     )
 
@@ -208,8 +228,12 @@ def caption(histories):
         "In 2011Q1, after TR regenerated its data, S12 has fewer firms. In 2017Q4, "
         "holdings recorded under CUSIPs that the securities only received later "
         "lower the match rate and the number of firms in both sources, while S12 "
-        "adds many funds. Averages over quarters on both sides of these dates "
-        "therefore mix data of different quality. " + sample_sentence(histories)
+        "adds many funds: from 2017Q4, Thomson/Refinitiv builds S12 from its "
+        "strategic collection feed, which includes mutual funds outside North "
+        "America (WRDS 2023). Averages over quarters on both sides of these dates "
+        "therefore mix data of different quality. The dip in S12 funds in 2010Q3 "
+        "lies outside our sample; WRDS (2020) reports data quality issues in the "
+        "legacy SP feed around 2011. " + sample_sentence(histories)
     )
 
 
@@ -269,9 +293,18 @@ def figure(histories):
                 label=SOURCES[source][label_key],
             )
 
+    sample_label = f"Our sample ({SAMPLE[0]}-{SAMPLE[-1]})"
     for ax, measure in zip(axes, MEASURES):
         ax.set_title(titles[measure], fontsize=11)
         ax.grid(False)
+        ax.axvspan(
+            pd.Period(SAMPLE[0], freq="Q").start_time,
+            pd.Period(SAMPLE[-1], freq="Q").end_time,
+            color="0.55",
+            alpha=0.18,
+            linewidth=0,
+            label=sample_label if ax is axes[0] else None,
+        )
 
         for quarter in sorted({q for _, q in KNOWN_BREAKS}):
             ax.axvline(
@@ -293,7 +326,9 @@ def figure(histories):
         )
 
     axes[0].legend(loc="upper left", fontsize="small")
-    axes[-1].legend(loc="lower left", fontsize="small", title="Denominator")
+    axes[-1].legend(
+        loc="lower left", fontsize="small", title="Denominator", title_fontsize="small"
+    )
     axes[-1].set_xlabel("Quarter")
 
     fig.tight_layout()

@@ -68,10 +68,7 @@ def test_the_caption_follows_the_sample():
         for s, m in match.items()
     }
     after = p.sample_sentence(histories, sample=("2022Q1", "2022Q2"))
-    assert after.startswith("Our benchmarks use 2022, after both changes.")
+    assert after.startswith("Our benchmarks use 2022 (the shaded band), after both")
     assert "98.0% in S12 and 96.5% in S34, against 99.0% and 98.0% in 2017Q3" in after
     mixed = p.sample_sentence(histories, sample=("2017Q3", "2022Q2"))
-    assert (
-        mixed
-        == "Our benchmarks use 2017-2022, which is not entirely after these changes."
-    )
+    assert "2017-2022 (the shaded band), which is not entirely after" in mixed
