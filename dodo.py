@@ -52,6 +52,7 @@ DOIT_CONFIG = {
         "sample_comparison",
         "rs_embeddings_s34",
         "source_comparison",
+        "coverage_history",
         "figures",
         "text_embeddings",
         "tables",
@@ -518,6 +519,20 @@ def task_source_comparison():
     return {
         "actions": [[sys.executable, script]],
         "file_dep": code + inputs,
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_coverage_history():
+    """Extension: S12 and S34 coverage over the full history."""
+    from data_comparison.coverage_history import OUT_DIR, OUTPUT_FILES, SOURCES
+
+    script = "src/data_comparison/coverage_history.py"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [script, *(spec["path"] for spec in SOURCES.values())],
         "targets": [OUT_DIR / name for name in OUTPUT_FILES],
         "clean": True,
         "verbosity": 2,

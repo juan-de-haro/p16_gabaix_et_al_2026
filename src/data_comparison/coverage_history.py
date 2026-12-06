@@ -1,0 +1,266 @@
+"""Extension, part 1: the coverage of S12 and S34 over the full history.
+
+This figure is the evidence for the Thomson Reuters data issues in Table A
+(sample_comparison.py), and it also serves as the data validation figure for
+coverage over time.
+
+Draws the quarterly coverage of the clean S12 and S34 data from the two history
+tables committed to the repository:
+
+    design/s12_history/quarterly_coverage.csv   2002Q1-2025Q4 (s12_history.py)
+    design/s34_history/quarterly_coverage.csv   2005Q1-2025Q4 (s34_history.py)
+
+The pipeline rebuilds these tables only for the sample quarters, so the full
+history comes from the committed copies; their READMEs say how to rebuild them.
+The figure has three panels: investors (S12 funds, S34 13F managers), firms,
+and the percent of positions matched to a CRSP security. Dashed lines mark the
+two changes that come from Thomson Reuters, not from our code (KNOWN_BREAKS):
+
+- 2011Q1: TR regenerated its data after a 2011 migration, and S12 loses firms.
+- 2017Q4: TR records some holdings under a CUSIP the security only received
+  later, so the match rate and the number of firms fall in both sources, and S12
+  adds many funds, mostly holding non-US securities.
+
+Outside these quarters, the number of firms changes by less than FIRM_LIMIT and
+the match rate by less than MATCH_LIMIT from one quarter to the next in both
+sources (tests/test_validation_coverage_history.py). S12 fund counts alternate
+between quarters: the five-day window keeps a fund only in the quarters whose
+report falls within five days of the quarter end, and more reports fall at the
+end of June and December.
+
+Outputs, in OUTPUT_DIR/data_comparison/:
+    coverage_history.png, coverage_history.pdf   the figure
+    coverage_caption.tex                         its caption, for the report
+    coverage_breaks.md, coverage_breaks.tex      the caption and the values on
+                                                 both sides of each documented
+                                                 change
+
+Usage (from the project root):
+
+    uv run python src/data_comparison/coverage_history.py
+"""
+
+import sys
+from pathlib import Path
+
+# settings.py lives in src/, one level up from this folder
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import pandas as pd
+from matplotlib.figure import Figure
+
+from settings import config
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT_DIR = Path(config("OUTPUT_DIR")) / "data_comparison"
+OUTPUT_FILES = (
+    "coverage_history.png",
+    "coverage_history.pdf",
+    "coverage_caption.tex",
+    "coverage_breaks.md",
+    "coverage_breaks.tex",
+)
+# For each source: its history table and the columns for the three panels.
+SOURCES = {
+    "s12": {
+        "label": "S12 (funds)",
+        "path": ROOT / "design" / "s12_history" / "quarterly_coverage.csv",
+        "investors": "funds",
+        "match": "candidate_match_pct",
+    },
+    "s34": {
+        "label": "S34 (13F managers)",
+        "path": ROOT / "design" / "s34_history" / "quarterly_coverage.csv",
+        "investors": "managers",
+        "match": "cusip_match_pct",
+    },
+}
+# The quarters where a series may move more than the limits, and why.
+KNOWN_BREAKS = {
+    ("s12", "2011Q1"): "TR regenerated its data after a 2011 migration",
+    ("s12", "2017Q4"): "holdings under later CUSIPs; many more funds",
+    ("s34", "2017Q4"): "holdings under later CUSIPs",
+}
+FIRM_LIMIT = 0.10  # largest change in the number of firms, as a share
+MATCH_LIMIT = 3.0  # largest change in the match rate, in percentage points
+MEASURES = ("investors", "firms", "match")
+
+
+def load_history(source, path=None):
+    """One history table, with the three measures under common names."""
+    spec = SOURCES[source]
+    table = pd.read_csv(path or spec["path"])
+    return pd.DataFrame(
+        {
+            "quarter": table["quarter"],
+            "investors": table[spec["investors"]],
+            "firms": table["firms"],
+            "match": table[spec["match"]],
+        }
+    )
+
+
+def quarter_changes(history):
+    """Change from the previous quarter: firms as a share, match in points."""
+    return pd.DataFrame(
+        {
+            "quarter": history["quarter"],
+            "firms": history["firms"].pct_change(),
+            "match": history["match"].diff(),
+        }
+    ).iloc[1:]
+
+
+def breaks(source, history):
+    """Quarters where the firms or the match rate move more than the limits."""
+    changes = quarter_changes(history)
+    large = (changes["firms"].abs() > FIRM_LIMIT) | (
+        changes["match"].abs() > MATCH_LIMIT
+    )
+    return [q for q in changes.loc[large, "quarter"]]
+
+
+def unexplained_breaks(histories):
+    """(source, quarter) pairs that move more than the limits but are not known."""
+    return [
+        (source, q)
+        for source, history in histories.items()
+        for q in breaks(source, history)
+        if (source, q) not in KNOWN_BREAKS
+    ]
+
+
+def breaks_table(histories):
+    """The values just before and at each documented change."""
+    rows = []
+    for (source, quarter), reason in KNOWN_BREAKS.items():
+        history = histories[source].set_index("quarter")
+        before = str(pd.Period(quarter, freq="Q") - 1)
+        for measure in MEASURES:
+            rows.append(
+                {
+                    "source": source,
+                    "quarter": quarter,
+                    "reason": reason,
+                    "measure": measure,
+                    "before": history.loc[before, measure],
+                    "after": history.loc[quarter, measure],
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def _value(measure, x):
+    return f"{x:.2f}" if measure == "match" else f"{x:,.0f}"
+
+
+LABELS = {"investors": "Investors", "firms": "Firms", "match": "Matched (%)"}
+
+
+def caption():
+    """What the figure shows and what it means for the results."""
+    return (
+        "Coverage of the clean S12 and S34 data by quarter, based on the history "
+        "tables in design/. Except in 2011Q1 and 2017Q4, the number of firms "
+        f"changes by less than {FIRM_LIMIT:.0%} and the match rate by less than "
+        f"{MATCH_LIMIT:.0f} percentage points from one quarter to the next in both "
+        "sources. The two exceptions both come from Thomson Reuters. In 2011Q1, "
+        "after TR regenerated its data, S12 has fewer firms. In 2017Q4, holdings "
+        "recorded under CUSIPs that the securities only received later lower the "
+        "match rate and the number of firms in both sources, while S12 adds many "
+        "funds. Averages over quarters on both sides of these dates therefore mix "
+        "data of different quality. Our benchmarks use 2022, after both changes. "
+        "By then the S12 match rate is back to its level before the 2017Q4 drop, "
+        "and the S34 match rate has recovered most of it."
+    )
+
+
+def breaks_markdown(table):
+    """The caption, then the documented changes as a Markdown table."""
+    lines = [
+        caption(),
+        "",
+        "| Source | Quarter | Measure | Quarter before | Quarter of the change |",
+        "|---|---|---|---:|---:|",
+    ]
+    for r in table.itertuples(index=False):
+        lines.append(
+            f"| {r.source.upper()} | {r.quarter} | {LABELS[r.measure]} | "
+            f"{_value(r.measure, r.before)} | {_value(r.measure, r.after)} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def breaks_latex(table):
+    """The documented changes as a LaTeX tabular (booktabs)."""
+    lines = [
+        r"\begin{tabular}{lllrr}",
+        r"\toprule",
+        r"Source & Quarter & Measure & Quarter before & Quarter of the change \\",
+        r"\midrule",
+    ]
+    for r in table.itertuples(index=False):
+        label = LABELS[r.measure].replace("%", r"\%")
+        lines.append(
+            f"{r.source.upper()} & {r.quarter} & {label} & "
+            f"{_value(r.measure, r.before)} & {_value(r.measure, r.after)} \\\\"
+        )
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+def figure(histories):
+    """Investors, firms and the match rate by quarter, with the known changes."""
+    fig = Figure(figsize=(8, 7.5))
+    axes = fig.subplots(3, 1, sharex=True)
+    for source, history in histories.items():
+        dates = pd.PeriodIndex(history["quarter"], freq="Q").to_timestamp(how="end")
+        for ax, measure in zip(axes, MEASURES):
+            ax.plot(dates, history[measure], label=SOURCES[source]["label"])
+    for ax, measure in zip(axes, MEASURES):
+        ax.set_ylabel(LABELS[measure])
+        for quarter in sorted({q for _, q in KNOWN_BREAKS}):
+            ax.axvline(
+                pd.Period(quarter, freq="Q").start_time,
+                color="grey",
+                linestyle="--",
+                linewidth=0.8,
+            )
+    for quarter in sorted({q for _, q in KNOWN_BREAKS}):
+        axes[0].annotate(
+            quarter,
+            (pd.Period(quarter, freq="Q").start_time, 1),
+            xycoords=("data", "axes fraction"),
+            xytext=(3, -12),
+            textcoords="offset points",
+            fontsize="small",
+            color="grey",
+        )
+    axes[0].legend(loc="upper left", fontsize="small")
+    axes[-1].set_xlabel("Quarter")
+    fig.tight_layout()
+    return fig
+
+
+def main(paths=None, out_dir=OUT_DIR):
+    """Draw the figure and write the table of documented changes."""
+    paths = paths or {}
+    histories = {s: load_history(s, paths.get(s)) for s in SOURCES}
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fig = figure(histories)
+    for ext in ("png", "pdf"):
+        fig.savefig(out_dir / f"coverage_history.{ext}", dpi=150)
+    table = breaks_table(histories)
+    outputs = {
+        "coverage_caption.tex": caption().replace("%", r"\%") + "\n",
+        "coverage_breaks.md": breaks_markdown(table),
+        "coverage_breaks.tex": breaks_latex(table),
+    }
+    for name, text in outputs.items():
+        (out_dir / name).write_text(text, encoding="utf-8")
+    print(breaks_markdown(table))
+
+
+if __name__ == "__main__":
+    main()
