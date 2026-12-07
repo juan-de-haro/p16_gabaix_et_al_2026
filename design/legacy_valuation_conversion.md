@@ -29,9 +29,33 @@ isolated report tree under `_output/figures/figure05_relative_valuation/` and
 from this same conversion. Do not overwrite a teammate's current `_data` or
 `_output` tree.
 
-The standard `doit` pipeline still depends on the canonical current summary,
-metadata and figure tasks and may regenerate them. This opt-in conversion is
-not an end-to-end pipeline replacement: a final integrated run must explicitly
-choose and verify its source and update-period outputs. The original metadata
-records a dirty working tree; conversion does not resolve that provenance
-limitation. Figures 7 and the 2023–2025 update are outside this conversion.
+## Opt in to the standard doit graph
+
+Set the snapshot source explicitly and use a **new, separate output directory**:
+
+```bash
+export P16_LEGACY_FIGURES_DIR=/path/to/figures-checkout
+export OUTPUT_DIR=/path/to/new-project-output
+uv run doit figures:figure05_relative_valuation \
+  figures:figure06_relative_valuation_emb_plus_chars relative_valuation_macros
+```
+
+The graph converts to a content-addressed subdirectory of `OUTPUT_DIR`, checks
+all scores through the current report generator, and installs the converted
+historical CSVs, original PDFs/PNGs and report macros into the normal report
+paths. It refuses to replace a different file already at a target path. It
+retains the conversion receipt and never changes the source snapshot. Repeating
+with the same doit database is up to date; if a previous snapshot directory is
+incomplete or the database was lost, use a new output directory rather than
+deleting or overwriting existing work.
+
+With the same environment, `uv run doit compile_latex_docs:report` uses these
+historical targets in its normal dependency graph. **It still requires all other
+report inputs**, including the update figures, Figure 7 and the project's
+normal data and model outputs; those tasks may pull data or call APIs. Opting in
+does not create 2023–2025 results, provide licensed inputs, or make a report
+complete. Unset `P16_LEGACY_FIGURES_DIR` to restore the normal pipeline, which
+recomputes historical Figures 5–6 from its current summary.
+
+The original metadata records a dirty working tree; conversion does not resolve
+that provenance limitation. PDFs and PNGs are copied, not independently redrawn.

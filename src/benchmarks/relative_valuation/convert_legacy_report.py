@@ -68,7 +68,10 @@ def convert(source, destination):
                         row["window"] = "replication"
                         writer.writerow(row)
             converted_figures.append(out)
-            shutil.copyfile(path.with_suffix(".pdf"), destination / f"{name}.pdf")
+            for extension in (".pdf", ".png"):
+                shutil.copyfile(
+                    path.with_suffix(extension), destination / f"{name}{extension}"
+                )
         meta["windows"] = {"replication": quarters}
         meta["left_out"] = {"replication": meta["left_out"]["paper"]}
         meta["outputs"]["results"]["file"] = "results.parquet"
@@ -83,7 +86,7 @@ def convert(source, destination):
             summary,
             metadata,
             *files.values(),
-            *(p.with_suffix(".pdf") for p in files.values()),
+            *(p.with_suffix(ext) for p in files.values() for ext in (".pdf", ".png")),
         ]
         receipt = {
             "description": (
