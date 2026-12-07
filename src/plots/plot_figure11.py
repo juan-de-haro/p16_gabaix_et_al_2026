@@ -15,7 +15,8 @@ in FIGURE_DIR = OUTPUT_DIR/figures/figure11_return_comovement_high_dim/:
 
 Usage, from the project root:
 
-    uv run python src/plots/plot_figure11.py
+    uv run python src/plots/plot_figure11.py        # the replication
+    uv run python src/plots/plot_figure11.py --period update   # in <name>_update/
 """
 
 import argparse
@@ -36,7 +37,7 @@ from plots.plot_figure9 import (
     load_results,
     period_note,
 )
-from settings import config
+from settings import PERIODS, config, output_name
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 OUT_NAME = "figure11_return_comovement_high_dim"
@@ -85,7 +86,7 @@ def figure_table(results):
     return pd.DataFrame(rows)
 
 
-def plot(table):
+def plot(table, period=WINDOW):
     fig, ax = style.new_figure("lines")
     k = table["n_dimensions"].to_numpy()
     style.our_line(ax, k, table["rc"], COLORS["rs_l_min"], band=table["rc_se"])
@@ -105,7 +106,7 @@ def plot(table):
         style.series_handle(COLORS["rs_l_min"]),
         style.series_handle(COLORS["os_bert"]),
     ]
-    keys, key_labels = style.line_key_handles(PAPER_PERIOD)
+    keys, key_labels = style.line_key_handles(PAPER_PERIOD, style.ours_label(period))
     style.legend(
         ax,
         handles + keys,
@@ -126,18 +127,24 @@ def plot(table):
     return fig
 
 
-def run(out_dir=OUT_DIR, output_dir=FIGURE_DIR, window=WINDOW):
-    table = figure_table(load_results(out_dir, window))
-    table.insert(0, "window", window)
-    style.save_figure(plot(table), table, output_dir, OUT_NAME)
+def run(out_dir=OUT_DIR, output_dir=None, period=WINDOW):
+    """Draw the figure for the period (a key of PERIODS), from the window of
+    the same name of the summary, in OUTPUT_DIR/figures/<name>/, where name is
+    OUT_NAME with the suffix of the period."""
+    name = output_name(OUT_NAME, period)
+    if output_dir is None:
+        output_dir = OUTPUT_DIR / "figures" / name
+    table = figure_table(load_results(out_dir, period))
+    table.insert(0, "window", period)
+    style.save_figure(plot(table, period), table, output_dir, name)
     return table
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--window", choices=("paper", "sample"), default=WINDOW)
+    parser.add_argument("--period", choices=tuple(PERIODS), default=WINDOW)
     args = parser.parse_args()
-    table = run(window=args.window)
+    table = run(period=args.period)
     print(f"Figure 11, {period_note(table)}")
     columns = ["n_dimensions", "rc", "rc_se", "chars_rc", "paper_rs_l_min_approx"]
     print(table[columns].round(4).to_string(index=False))

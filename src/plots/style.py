@@ -120,6 +120,16 @@ def paper_label(period=None):
     return f"Paper, {period}" if period else "Paper"
 
 
+# Legend label of our lines, by period of the report (a key of PERIODS in
+# settings.py): the update is not a replication.
+OURS_LABELS = {"replication": "This replication", "update": "This update"}
+
+
+def ours_label(period="replication"):
+    """Legend label of our lines in the period (a key of PERIODS)."""
+    return OURS_LABELS[period]
+
+
 def missing_note(labels):
     """Subtitle note naming models left out, or "" if there are none."""
     labels = list(labels)
@@ -426,11 +436,13 @@ def series_handle(color, linestyle="-"):
     return plt.Line2D([], [], color=color, linewidth=LINE_WIDTH, linestyle=linestyle)
 
 
-def line_legend(ax, series, period=None, loc="lower right", **kwargs):
+def line_legend(
+    ax, series, period=None, loc="lower right", ours="This replication", **kwargs
+):
     """Legend of the series colours (name -> colour, in order), then the keys
-    of our lines and of the paper's."""
+    of our lines and of the paper's (period: the paper's, for its label)."""
     handles = [series_handle(c) for c in series.values()]
-    keys, key_labels = line_key_handles(period)
+    keys, key_labels = line_key_handles(period, ours)
     return legend(ax, handles + keys, [*series, *key_labels], loc=loc, **kwargs)
 
 

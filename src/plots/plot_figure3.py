@@ -4,8 +4,9 @@ Reproduces Figure 3 of Gabaix, Koijen, Richmond and Yogo (Section 6.1): the
 share of the cross-sectional variance of the holdings explained by the RS-Binary,
 RS-Ranks, RS-L-0 and RS-L-Min embeddings, for dimensions 4 to 128. The paper
 averages the quarterly estimates over 2005Q1-2022Q4; this script averages the
-quarters of that period (PAPER_SAMPLE_QUARTERS) for which all four models have
-been estimated, the same window as Figures 5, 6 and 9. The dashed lines are the
+quarters of a period of the report (--period: REPLICATION_QUARTERS, the
+paper's, or UPDATE_QUARTERS, 2023Q1-2025Q4) for which all four models have
+been estimated, the same windows as Figures 5, 6 and 9. The dashed lines are the
 paper's curves, read from the vertices of its lines in the PDF. The style is
 that of src/plots/style.py.
 
@@ -20,9 +21,11 @@ OUTPUT_DIR/figures/figure03_rs_variance_explained/:
 
 Usage, from the project root:
 
-    uv run python src/plots/plot_figure3.py
+    uv run python src/plots/plot_figure3.py                   # the replication
+    uv run python src/plots/plot_figure3.py --period update   # in <name>_update/
 """
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -33,7 +36,7 @@ import pandas as pd
 
 from embeddings.make_rs_embeddings import MODELS
 from plots import style
-from settings import PAPER_SAMPLE_QUARTERS, config
+from settings import PERIODS, config, in_period, output_name
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
@@ -106,14 +109,8 @@ def paper_curve(model, dimensions):
     return np.interp(dimensions, k, value)
 
 
-def in_paper_window(quarter):
-    """Whether the quarter is in the paper's sample period (PAPER_SAMPLE_QUARTERS)."""
-    first, last = (pd.Period(q, freq="Q") for q in PAPER_SAMPLE_QUARTERS)
-    return first <= pd.Period(quarter, freq="Q") <= last
-
-
-def load_components(embeddings_dir=EMBEDDINGS_DIR, models=MODELS):
-    """Components of the quarters in the paper's sample period.
+def load_components(embeddings_dir=EMBEDDINGS_DIR, models=MODELS, period="replication"):
+    """Components of the quarters in the period (a key of PERIODS).
 
     Raises unless all models cover the same quarters of that period.
     """
@@ -122,12 +119,12 @@ def load_components(embeddings_dir=EMBEDDINGS_DIR, models=MODELS):
         paths = sorted(Path(embeddings_dir).glob(f"{model}/components/*.parquet"))
         if not paths:
             raise FileNotFoundError(f"No components for {model} in {embeddings_dir}")
-        paths = [p for p in paths if in_paper_window(p.stem)]
+        paths = [p for p in paths if in_period(p.stem, period)]
         if not paths:
-            first, last = PAPER_SAMPLE_QUARTERS
+            first, last = PERIODS[period]["quarters"]
             raise ValueError(
-                f"No components for {model} in the paper's sample period "
-                f"({first}-{last}, PAPER_SAMPLE_QUARTERS)"
+                f"No components for {model} in the {period} period "
+                f"({first}-{last}, PERIODS in settings.py)"
             )
         quarters[model] = [p.stem for p in paths]
         for path in paths:
@@ -157,7 +154,7 @@ def figure_table(curves):
     return table
 
 
-def plot(curves, quarters):
+def plot(curves, quarters, period="replication"):
     fig, ax = style.new_figure("lines")
     for model in curves:
         k = np.array(PAPER[model])[:, 0]
@@ -188,7 +185,11 @@ def plot(curves, quarters):
     # Legend in the vertical order of the line ends, top first.
     order = [list(curves)[j] for j in np.argsort(-ends)]
     style.line_legend(
-        ax, {LABELS[m]: COLORS[m] for m in order}, PAPER_PERIOD, loc="lower right"
+        ax,
+        {LABELS[m]: COLORS[m] for m in order},
+        PAPER_PERIOD,
+        loc="lower right",
+        ours=style.ours_label(period),
     )
     span = quarters[0] if len(quarters) == 1 else f"{quarters[0]}-{quarters[-1]}"
     style.titles(
@@ -202,17 +203,29 @@ def plot(curves, quarters):
     return fig
 
 
-def run(embeddings_dir=EMBEDDINGS_DIR, output_dir=FIGURE_DIR):
-    components = load_components(embeddings_dir)
+def run(embeddings_dir=EMBEDDINGS_DIR, output_dir=None, period="replication"):
+    """Draw the figure for the period (a key of PERIODS) in
+    OUTPUT_DIR/figures/<name>/, where name is OUT_NAME with the suffix of the
+    period."""
+    name = output_name(OUT_NAME, period)
+    if output_dir is None:
+        output_dir = OUTPUT_DIR / "figures" / name
+    components = load_components(embeddings_dir, period=period)
     quarters = sorted(components["label"].unique())
     curves = average_curves(components)
     style.save_figure(
-        plot(curves, quarters), figure_table(curves), output_dir, OUT_NAME, index=True
+        plot(curves, quarters, period),
+        figure_table(curves),
+        output_dir,
+        name,
+        index=True,
     )
     return curves, quarters
 
 
 if __name__ == "__main__":
-    curves, quarters = run()
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--period", choices=tuple(PERIODS), default="replication")
+    curves, quarters = run(period=parser.parse_args().period)
     print(f"Figure 3 from {len(quarters)} quarters ({', '.join(quarters)})")
     print((100 * curves.loc[[4, 10, 128]]).round(1).rename(columns=LABELS))

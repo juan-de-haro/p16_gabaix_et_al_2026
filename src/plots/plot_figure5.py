@@ -27,7 +27,8 @@ in FIGURE_DIR = OUTPUT_DIR/figures/figure05_relative_valuation/:
 
 Usage, from the project root:
 
-    uv run python src/plots/plot_figure5.py
+    uv run python src/plots/plot_figure5.py         # the replication
+    uv run python src/plots/plot_figure5.py --period update   # in <name>_update/
 """
 
 import argparse
@@ -55,12 +56,14 @@ from plots.relative_valuation_bars import (
     select,
 )
 from plots.relative_valuation_bars import load_left_out as read_left_out
-from settings import config
+from settings import PERIODS, config, output_name
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 OUT_NAME = "figure05_relative_valuation"
 FIGURE_DIR = OUTPUT_DIR / "figures" / OUT_NAME
-WINDOW = "paper"
+# The period drawn by default (PERIODS in settings.py), the window of the
+# summary of the same name.
+WINDOW = "replication"
 
 # The bars of the paper's figure, in its order. RS-L and Word2Vec have no
 # embeddings yet; they are drawn once the summary has them.
@@ -136,7 +139,7 @@ def load_results(out_dir=OUT_DIR, window=WINDOW):
     if results.empty:
         raise ValueError(
             f"The summary has no {window!r} window: no scored quarter is in the "
-            "paper's sample period (PAPER_SAMPLE_QUARTERS)"
+            "period (PERIODS in settings.py)"
         )
     return results
 
@@ -231,18 +234,24 @@ def plot(table):
     return fig
 
 
-def run(out_dir=OUT_DIR, output_dir=FIGURE_DIR, window=WINDOW):
-    table = figure_table(load_results(out_dir, window), load_left_out(out_dir, window))
-    table.insert(0, "window", window)
-    style.save_figure(plot(table), table, output_dir, OUT_NAME)
+def run(out_dir=OUT_DIR, output_dir=None, period=WINDOW):
+    """Draw the figure for the period (a key of PERIODS), from the window of
+    the same name of the summary, in OUTPUT_DIR/figures/<name>/, where name is
+    OUT_NAME with the suffix of the period."""
+    name = output_name(OUT_NAME, period)
+    if output_dir is None:
+        output_dir = OUTPUT_DIR / "figures" / name
+    table = figure_table(load_results(out_dir, period), load_left_out(out_dir, period))
+    table.insert(0, "window", period)
+    style.save_figure(plot(table), table, output_dir, name)
     return table
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--window", choices=("paper", "sample"), default=WINDOW)
+    parser.add_argument("--period", choices=tuple(PERIODS), default=WINDOW)
     args = parser.parse_args()
-    table = run(window=args.window)
+    table = run(period=args.period)
     print(f"Figure 5, {period_note(table)}")
     print(
         table[["label", "bar", "n_dimensions", "rv", "rv_se_quarters", "paper_approx"]]

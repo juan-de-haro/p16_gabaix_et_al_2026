@@ -13,7 +13,7 @@ from plots import plot_figure9, plot_figure10, plot_figure11
 OUTSIDE = ("rs_l", "word2vec")
 
 
-def _write_summary(out_dir, estimated=(), windows=("paper", "sample")):
+def _write_summary(out_dir, estimated=(), windows=("replication", "update")):
     # The summary has no rows for a model whose embeddings are not saved.
     rows = []
     for window in windows:
@@ -70,12 +70,15 @@ def test_models_without_results_are_left_out_and_named(tmp_path):
     assert plot_figure9.period_note(table) == "returns 2022Q2-2022Q4 (9 months)"
 
 
-def test_a_missing_paper_window_raises(tmp_path):
-    _write_summary(tmp_path / "out", estimated=OUTSIDE, windows=("sample",))
-    with pytest.raises(ValueError, match="paper"):
+def test_a_missing_window_raises(tmp_path):
+    _write_summary(tmp_path / "out", estimated=OUTSIDE, windows=("update",))
+    with pytest.raises(ValueError, match="replication"):
         plot_figure9.run(tmp_path / "out", tmp_path / "fig")
-    table = plot_figure9.run(tmp_path / "out", tmp_path / "fig", window="sample")
-    assert table["window"].eq("sample").all()
+    table = plot_figure9.run(tmp_path / "out", tmp_path / "fig", period="update")
+    assert table["window"].eq("update").all()
+    # The update is named after its period.
+    for ext in ("png", "pdf", "csv"):
+        assert (tmp_path / "fig" / f"{plot_figure9.OUT_NAME}_update.{ext}").exists()
 
 
 def test_missing_summary_says_what_to_run(tmp_path):

@@ -9,7 +9,14 @@ A data science project
 
 ### S12 data contribution
 
-The main build includes quarterly S12 holdings from 2002Q1 through 2025Q4.
+The main build includes quarterly S12 holdings from 2005Q1 through 2025Q4.
+The benchmarks and the paper's figures and tables are made once for each
+period of the report (`PERIODS` in `src/settings.py`): the **replication**,
+2005Q1–2022Q4, the paper's period, with single cross sections in 2022Q4; and
+the **update**, 2023Q1–2025Q4, with single cross sections in 2025Q4. The
+update's outputs go in folders with `_update` added to the name, such as
+`_output/figures/figure09_return_comovement_update/`. Each figure script takes
+`--period replication|update`; doit has one subtask per figure and period.
 Set `WRDS_USERNAME` in the local, Git-ignored `.env` and use your existing WRDS
 PostgreSQL login. The fixed dates live in `src/settings.py`. A date in the
 environment, the dotenv file or the doit command line raises an error.
@@ -55,7 +62,7 @@ The dependency lock pins PyArrow 19.0.1 for compatibility with NumPy 1.26.4.
 S34 (TR 13F institutional holdings) and JKP (firm characteristics) scripts and
 tests live in `src/holdings_pipeline/`. Like S12, S34 covers every quarter from
 `START_DATE` to `END_DATE` in `src/settings.py`: doit runs one task per quarter
-(`s34_pull:<YYYYQn>`, `s34_clean:<YYYYQn>`), and the default run includes them.
+(`s34_pull:<YYYYQn>`, `s34_clean:<YYYYQn>`); the default run leaves them out.
 On Windows, also set `USER=<your name>` in `.env`, because `dodo.py` reads it.
 
 ```bash
@@ -154,20 +161,25 @@ placebo embeddings, run `uv run doit relative_valuation`. Subtask
 `relative_valuation:<quarter>` scores the placebo, market-beta,
 four-characteristic and RS models of one quarter on one common set of firms, at
 4 (base), 10 (large) and 128 embedding dimensions, alone and with the four
-characteristics; `relative_valuation:summary` averages the quarters (eq. 15).
-`relative_valuation:text` scores the Cohere and OpenAI text embeddings in 2022Q4
-only, with the RS models on the same split (Figure 7): OpenAI reduced to K
+characteristics; `relative_valuation:summary` averages the quarters (eq. 15),
+in one window per period (`replication` and `update`).
+`relative_valuation:text:<quarter>` scores the Cohere and OpenAI text embeddings
+in the cross section of each period (2022Q4 and 2025Q4) only, with the RS
+models on the same split (Figure 7): OpenAI reduced to K
 dimensions by truncation and Cohere by UMAP, as in Appendix D.2 of the paper.
 Tables are saved in `_data/benchmarks/relative_valuation/<table>/<quarter>.parquet`
-(`text_2022Q4.parquet` for Figure 7) and `summary/`, and `uv run doit figures`
-draws Figures 5, 6 and 7 in `_output/figures/`. The [2022 handoff](design/relative_valuation_2022_handoff.md)
+(`text_2022Q4.parquet` and `text_2025Q4.parquet` for Figure 7) and `summary/`,
+and `uv run doit figures` draws Figures 5, 6 and 7, and their update, in
+`_output/figures/`. The [2022 handoff](design/relative_valuation_2022_handoff.md)
 describes the inputs, outputs and limits.
 
 ### Managed portfolio benchmark (Figures 12 and 13)
 
 `uv run doit managed_portfolio figures:figure12_managed_portfolio
 figures:figure13_managed_portfolio_high_dim` hides the second largest position
-of 1,067 held-out funds in 2022Q4 and scores how well each model predicts it:
+of 1,067 held-out funds in 2022Q4 (and, for the update, in 2025Q4:
+`managed_portfolio:2025Q4` and the `_update` figures) and scores how well each
+model predicts it:
 placebo, market beta, six characteristics, and the four PCA recommender systems
 re-estimated on the training funds (RS-L-Min also at 4 to 128 dimensions for
 Figure 13). It needs the preprocessed 2022Q4 tables and the placebo embeddings,
@@ -178,6 +190,21 @@ and the figures in `_output/figures/figure12_managed_portfolio/` and
 PS-BERT are not replicated yet. The [layer 4 notes](design/04_models_and_benchmarks.md#managed-portfolio-benchmark)
 describe the method, the choices where the paper is silent, and the comparison
 with the paper.
+
+### Data-comparison extension (S12 and S34)
+
+`uv run doit data_comparison` compares the two Thomson Reuters sources, S12 fund
+holdings and S34 13F holdings: the samples next to the paper's (Tables A and B),
+their coverage over the full history, how far the same holdings can appear in
+both, and the relative valuation benchmark with S12-only and S34-only
+embeddings. The comparison and the sample counts use the four quarters of 2022,
+the year of the paper's cross section (`QUARTERS` in
+`src/holdings_pipeline/preprocess_s34.py`); the overlap audit covers the quarters
+of the fund-to-manager mapping, 2021Q1-2023Q4, and the coverage figure the full
+history. It is not part of the default `uv run doit`, which leaves S34 out;
+`uv run doit data_comparison` runs it. Tables and figures are in
+`_output/data_comparison/`; `src/data_comparison/__init__.py` describes every
+part and the four validation tests, which skip without the WRDS outputs.
 
 ### Paper figures and their style
 
@@ -260,7 +287,7 @@ ran the tasks:
 | Relative valuation, with the text embeddings of 2022Q4 (`relative_valuation`, `text_embeddings`, `text_embeddings_k`) | 17 min | 14 s |
 | Monthly firm data and return comovement (`firm_monthly`, `return_comovement`) | 7 min | 5 s |
 | Managed portfolio, 2022Q4 (`managed_portfolio`) | 3 min | — |
-| Figures, tables and examples (`figures`, `tables`, `summary_stats`, `example_plot`) | 15 s | — |
+| Figures and tables (`figures`, `tables`) | 15 s | — |
 | Notebooks, LaTeX and the ChartBook site (`run_notebooks`, `compile_latex_docs`, `build_chartbook_site`) | 1.5 min | — |
 | Tests (`run_pytest`) | 2.5 min | — |
 
@@ -301,22 +328,18 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
   valuation benchmark.
 - `src/plots/`: every figure of the paper, one `plot_figure<N>.py` script per
   figure (3 to 13), and `style.py`, the style they share (see
-  [Paper figures and their style](#paper-figures-and-their-style)); also
-  `example_plot.py`, the template's example plot.
+  [Paper figures and their style](#paper-figures-and-their-style)).
 - `src/notebooks/`: the ChartBook notebooks, as jupytext sources
   (`NN_name.ipynb.py`), built into `_output/notebooks/`; how to write one is in
   [src/notebooks/README.md](src/notebooks/README.md).
-- `src/` examples, kept as starting points: `notebooks/01_example_notebook_interactive.ipynb.py`
-  (a ChartBook notebook), and `plots/example_plot.py`, `example_table.py` and
-  `pandas_to_latex_demo.py`, which write the figure and tables that the example
-  reports include. They use synthetic data.
+- `src/notebooks/01_example_notebook_interactive.ipynb.py`: the template's
+  example ChartBook notebook, kept as a starting point. It uses synthetic data.
 - `design/`: design notes and handoff documents.
 - `data_manual/`: hand-curated inputs that cannot be recreated; tracked in Git.
 - `reports/`: the project report, `report.tex`, with one file per section in
-  `reports/sections/`; LaTeX headers, bibliography, and the template's example
-  reports and slides (`*_example.tex`). `uv run doit compile_latex_docs:report`
-  builds the report after every figure and table it includes;
-  `uv run doit compile_latex_docs` builds the examples as well.
+  `reports/sections/`, its LaTeX headers and bibliography.
+  `uv run doit compile_latex_docs` builds the report after every figure and
+  table it includes.
 - `assets/`: figures made by hand rather than by code (e.g. `star_network_n_nodes`,
   an [Ipe](https://ipe.otfried.org/) drawing and its PDF). Unlike `_output/`,
   they cannot be regenerated, so they are tracked in Git.

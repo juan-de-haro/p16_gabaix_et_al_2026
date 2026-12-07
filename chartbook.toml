@@ -80,8 +80,9 @@ ridge regression fitted on 80% of the firms and scored on the other 20%.
 - `rc`: the out-of-sample R2 of eq. (17), averaged over every month of the
   window; `rc_se` its bootstrap standard error across test firms,
   `rc_se_months` the SD of the monthly R2 over the square root of `n_months`.
-- `window`: `paper` (return quarters within 2005Q1-2022Q4, Figure 9) or
-  `sample` (every quarter scored); `first_quarter`, `last_quarter`.
+- `window`: `replication` (return quarters 2005Q2-2022Q4, Figure 9) or
+  `update` (return quarters 2023Q2-2025Q4, its update); `first_quarter`,
+  `last_quarter`.
 - `spec`: `embeddings`, or `plus_chars` (a large model plus the six
   characteristics, Figure 10); `size`: `base` (6), `large` (10), `high_dim`
   (RS-L-Min, Figure 11) or `plus_chars`. A model without saved embeddings
@@ -119,8 +120,9 @@ firms and scored on the other 20%.
 - `rv`: the out-of-sample R2 of eq. (15), the mean over the quarters of the
   window; `rv_se_quarters` the SD of the quarterly RV over the square root of
   `n_quarters`.
-- `window`: `paper` (quarters within 2005Q1-2022Q4, Figures 5 and 6) or
-  `sample` (every quarter scored); `first_quarter`, `last_quarter`.
+- `window`: `replication` (quarters 2005Q1-2022Q4, Figures 5 and 6) or
+  `update` (quarters 2023Q1-2025Q4, their update); `first_quarter`,
+  `last_quarter`.
 - `spec`: `embeddings`, or `plus_chars` (the embeddings plus the four
   characteristics, Figure 6); `n_dimensions`: 4 (base), 10 (large) or 128.
 - `r2_sse`: a diagnostic with sums of squares instead of variances.
