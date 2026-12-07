@@ -9,10 +9,9 @@ A data science project
 
 ### S12 data contribution
 
-The main build includes quarterly S12 holdings from 2002Q1 through 2025Q4.
-Set `WRDS_USERNAME` in the local, Git-ignored `.env` and use your existing WRDS
-PostgreSQL login. The fixed dates live in `src/settings.py`. A date in the
-environment, the dotenv file or the doit command line raises an error.
+The main build pulls quarterly S12 holdings for the sample fixed in
+[`src/settings.py`](src/settings.py). Set `WRDS_USERNAME` as described in
+[Local configuration](#local-configuration) and use your existing WRDS PostgreSQL login.
 
 ```bash
 uv sync --locked
@@ -126,7 +125,7 @@ or provide final portfolio weights. It is an input to Juan's final-sample stage.
 
 ### Provisional 2022Q4 company characteristics
 
-With the same ignored `.env` date range and WRDS access, run:
+With WRDS access configured, run the 2022Q4 task from the repository root.
 
 ```bash
 conda run -n finm python -m doit firm_characteristics
@@ -276,11 +275,32 @@ Dependencies are defined in `pyproject.toml` and locked in `uv.lock`.
 ```bash
 uv sync --locked      # install the locked environment
 uv add <package>      # add a dependency
-uv run doit list      # list the pipeline tasks
+uv run doit list      # list the pipeline tasks (set USER first on Windows)
 ```
 
 Compiling LaTeX reports in `reports/` requires TeX Live (or another LaTeX
 distribution) on your path.
+
+### Local configuration
+
+If you need local settings, copy [`.env.example`](.env.example) to `.env` in
+the repository root. Uncomment the settings you need and leave unused API keys empty.
+Git ignores `.env`. If you already have one, keep it and add any missing entries.
+
+| Variable | When to set it |
+| --- | --- |
+| `DATA_DIR` | Optional. Downloaded and processed data go in `_data` by default. |
+| `OUTPUT_DIR` | Optional. Figures, tables and reports go in `_output` by default. |
+| `USER` | On Windows, set this to your local username if your shell does not already provide it. `dodo.py` reads it when loading tasks. |
+| `WRDS_USERNAME` | Required when pulling data from WRDS. Use your WRDS account name and existing PostgreSQL login. |
+| `OPENAI_API_KEY` | Only needed for calls to OpenAI by `text_embeddings` or the optional `openai_dimension_check` task. |
+| `COHERE_API_KEY` | Only needed for calls to Cohere by `text_embeddings`. |
+
+Relative data and output paths resolve from the repository root. The example
+also lists the defaults for the manual input directory, project root and
+operating system. The sample dates (`START_DATE` and `END_DATE`) are fixed in
+[`src/settings.py`](src/settings.py). Setting either in `.env`, the shell or
+the command line raises an error.
 
 ## Tests and formatting
 
