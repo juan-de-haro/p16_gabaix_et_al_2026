@@ -62,7 +62,7 @@ The dependency lock pins PyArrow 19.0.1 for compatibility with NumPy 1.26.4.
 S34 (TR 13F institutional holdings) and JKP (firm characteristics) scripts and
 tests live in `src/holdings_pipeline/`. Like S12, S34 covers every quarter from
 `START_DATE` to `END_DATE` in `src/settings.py`: doit runs one task per quarter
-(`s34_pull:<YYYYQn>`, `s34_clean:<YYYYQn>`), and the default run includes them.
+(`s34_pull:<YYYYQn>`, `s34_clean:<YYYYQn>`); the default run leaves them out.
 On Windows, also set `USER=<your name>` in `.env`, because `dodo.py` reads it.
 
 ```bash
@@ -201,8 +201,8 @@ embeddings. The comparison and the sample counts use the four quarters of 2022,
 the year of the paper's cross section (`QUARTERS` in
 `src/holdings_pipeline/preprocess_s34.py`); the overlap audit covers the quarters
 of the fund-to-manager mapping, 2021Q1-2023Q4, and the coverage figure the full
-history. It is part of the default `uv run doit`, and
-`uv run doit data_comparison` runs it alone. Tables and figures are in
+history. It is not part of the default `uv run doit`, which leaves S34 out;
+`uv run doit data_comparison` runs it. Tables and figures are in
 `_output/data_comparison/`; `src/data_comparison/__init__.py` describes every
 part and the four validation tests, which skip without the WRDS outputs.
 
