@@ -25,9 +25,10 @@ Reconciliation of our CRSP universe with the CRSP index, comparisons of JKP
 market equity with our CRSP construction, and broader filter and coverage
 checks remain to be completed. Because JKP market equity also draws on CRSP,
 that comparison can detect construction or alignment differences, but is not
-an independent validation of CRSP itself.
-\placeholder{Confirm the data and quarter coverage of the checks actually
-run for the final build and report their outcomes.}
+an independent validation of CRSP itself. Both JKP filter-log tests passed on
+the locally saved 2022 pilot log. This check covers that pilot log, not the
+complete final sample or the correctness of each characteristic. Final-sample
+outcomes of the CRSP and JKP checks have not been confirmed here.
 
 \subsection{S12 fund holdings}
 The S12 checks examine the consistency and uniqueness of fund--security and
@@ -79,5 +80,11 @@ particular, S12 file dates are database vintages rather than verified public
 release dates; the retrospective dataset alone does not establish a
 point-in-time trading exercise.
 
-\placeholder{State the final validation takeaways and unresolved exceptions
-after the S12 and S34 outputs have been reviewed.}
+The S12 validation supports the internal consistency of the tested saved
+quarters and confirms that flagged ownership observations match the documented
+exception list; it does not resolve those exceptions. The Brookfield sensitivity
+is limited to the particular model and exclusion tested. The coverage history
+also shows that identifier matching and reported holdings change through time;
+differences between sources and their match-rate denominators require care when
+interpreting comparisons. The final S34 filter exhibits and any broader
+CRSP/JKP reconciliations must be verified before drawing stronger conclusions.
