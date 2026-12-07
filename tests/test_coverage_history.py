@@ -61,20 +61,16 @@ def test_outputs(tmp_path):
 
 
 def test_the_caption_places_the_update():
-    quarters = ["2017Q3", "2017Q4", "2023Q1", "2023Q2"]
-    match = {"s12": [99.0, 91.0, 98.0, 98.0], "s34": [98.0, 90.0, 96.0, 97.0]}
-    histories = {
-        s: pd.DataFrame({"quarter": quarters, "investors": 1, "firms": 1.0, "match": m})
-        for s, m in match.items()
-    }
-    after = p.update_sentence(histories, update=("2023Q1", "2023Q2"))
-    assert after.startswith(
-        "The update after the paper's sample period (2023, shaded) lies after both"
+    after = p.update_sentence(update=("2023Q1", "2023Q2"))
+    assert after == (
+        "The update period (2023, shaded) lies after both changes and is left out "
+        "of the comparison."
     )
-    assert "98.0% in S12 and 96.5% in S34, against 99.0% and 98.0% in 2017Q3" in after
-    mixed = p.update_sentence(histories, update=("2017Q3", "2023Q2"))
-    assert "(2017-2023, shaded) is not entirely after these changes." in mixed
-    assert p.update_sentence(histories, update=()) == ""
+    mixed = p.update_sentence(update=("2017Q3", "2022Q2"))
+    assert mixed == (
+        "The update period (2017-2022, shaded) is not entirely after these changes."
+    )
+    assert p.update_sentence(update=()) == ""
 
 
 def test_the_update_is_the_update_period():
@@ -84,9 +80,8 @@ def test_the_update_is_the_update_period():
     assert not set(p.UPDATE) & set(p.COMPARED)
 
 
-def test_the_caption_places_the_2010q3_dip(monkeypatch):
+def test_the_figure_draws_each_source_once():
     histories = {s: p.load_history(s) for s in p.SOURCES}
-    monkeypatch.setattr(p, "COMPARED", ("2010Q3", "2010Q4"))
-    assert "2010Q3 lies inside the compared quarters" in p.caption(histories)
-    monkeypatch.setattr(p, "COMPARED", ("2022Q4",))
-    assert "2010Q3 lies outside the compared quarters" in p.caption(histories)
+    legend = p.figure(histories).axes[0].get_legend()
+    labels = [text.get_text() for text in legend.get_texts()]
+    assert len(labels) == len(set(labels)) == len(p.SOURCES) + bool(p.UPDATE)

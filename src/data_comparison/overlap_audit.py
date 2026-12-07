@@ -312,8 +312,25 @@ def _latex_escape(text):
     return text
 
 
+# The statistics that the report shows; the Markdown output has every statistic.
+LATEX_KEYS = (
+    "s12_funds_in_snapshot",
+    "s12_funds_linked",
+    "s12_value_linked",
+    "s34_managers_linked_to_s12",
+    "groups_common",
+    "smaller_value_of_s12",
+    "smaller_value_of_s34",
+    "ratio_median",
+)
+
+
+LATEX_NOTE = NOTE + " The Markdown output lists every statistic of the audit."
+
+
 def to_latex(stats):
-    """LaTeX tabular (booktabs) with one header row per section."""
+    """The key statistics (LATEX_KEYS) as a LaTeX tabular, one row per section."""
+    stats = stats[stats["key"].isin(LATEX_KEYS)]
     lines = [
         r"\begin{tabular}{lrrr}",
         r"\toprule",
@@ -329,9 +346,10 @@ def to_latex(stats):
         for r in rows.itertuples(index=False):
             cells = [r.statistic, r.value, r.out_of, r.share]
             lines.append(" & ".join(_latex_escape(c) for c in cells) + r" \\")
+    note = _latex_escape(LATEX_NOTE)
     lines += [
         r"\bottomrule",
-        rf"\multicolumn{{4}}{{p{{12cm}}}}{{\footnotesize {_latex_escape(NOTE)}}} \\",
+        rf"\multicolumn{{4}}{{p{{12cm}}}}{{\footnotesize {note}}} \\",
         r"\end{tabular}",
     ]
     return "\n".join(lines) + "\n"
