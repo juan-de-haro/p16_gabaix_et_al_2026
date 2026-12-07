@@ -34,12 +34,12 @@ DOIT_CONFIG = {
         "s12_preflight",
         "s12",
         "jkp",
+        "firm_monthly",
         "preprocess",
         "rs_embeddings",
         "placebo_embeddings",
         "rs_l_embeddings",
         "relative_valuation",
-        "firm_monthly",
         "return_comovement",
         "managed_portfolio",
         "figures",
@@ -447,6 +447,31 @@ def task_jkp():
     }
 
 
+def task_firm_monthly():
+    """Build firm_monthly, the monthly return and market cap of every CRSP firm.
+
+    Layer 2: reads the raw CRSP monthly files of the sample years
+    (_data/raw/crsp/msf_v2/<year>.parquet, task_crsp) and writes
+    _data/clean/crsp/firm_monthly.parquet, which the return comovement
+    benchmark reads.
+    """
+    from doit.tools import config_changed
+
+    from holdings_pipeline.clean_firm_monthly import OUT_PATH, sample_years
+
+    script = "src/holdings_pipeline/clean_firm_monthly.py"
+    years = list(sample_years())
+    return {
+        "actions": [[sys.executable, script]],
+        "task_dep": ["crsp"],
+        "file_dep": [pull_crsp.monthly_path(y) for y in years]
+        + [script, "src/holdings_pipeline/clean_s12.py"],
+        "targets": [OUT_PATH],
+        "uptodate": [config_changed({"years": years})],
+        "clean": [],
+    }
+
+
 def task_preprocess():
     """Apply the common sample filters to the clean tables, one quarter at a time.
 
@@ -570,31 +595,6 @@ def task_placebo_embeddings():
             + [out / METADATA / f"{q}.json"],
             "clean": [],
         }
-
-
-def task_firm_monthly():
-    """Build firm_monthly, the monthly return and market cap of every CRSP firm.
-
-    Layer 2: reads the raw CRSP monthly files of the sample years
-    (_data/raw/crsp/msf_v2/<year>.parquet, task_crsp) and writes
-    _data/clean/crsp/firm_monthly.parquet, which the return comovement
-    benchmark reads.
-    """
-    from doit.tools import config_changed
-
-    from holdings_pipeline.clean_firm_monthly import OUT_PATH, sample_years
-
-    script = "src/holdings_pipeline/clean_firm_monthly.py"
-    years = list(sample_years())
-    return {
-        "actions": [[sys.executable, script]],
-        "task_dep": ["crsp"],
-        "file_dep": [pull_crsp.monthly_path(y) for y in years]
-        + [script, "src/holdings_pipeline/clean_s12.py"],
-        "targets": [OUT_PATH],
-        "uptodate": [config_changed({"years": years})],
-        "clean": [],
-    }
 
 
 def task_return_comovement():
