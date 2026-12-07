@@ -1,30 +1,59 @@
-% Data validation: checks of the data against independent facts, each run as a
-% test with a tolerance fixed in advance, and at least one table and one
-% figure of our own showing what they found.
+% Data validation: report-level synthesis. The S12 tests and the S34/extension
+% exhibits are maintained separately; keep their outcomes and final references
+% as placeholders until the corresponding runs and integrations are verified.
+% Every reported number must come from a code-generated macro or table.
 \section{Data Validation}
 \label{sec:data-validation}
 
-Unit tests check the code against inputs we built; the checks in this section
-check the data against facts we know independently. Each runs as a test in the
-pipeline, with a tolerance fixed before we saw the result.
+We assess the holdings data using structural checks, reconciliations to
+independently obtained source counts where available, economic diagnostics,
+and coverage checks. These checks address different risks: a successful code
+test alone does not establish the accuracy of the underlying data, and a
+change in coverage does not by itself identify its cause.
 
-\placeholder{One paragraph per check, every count a macro:}
-\begin{itemize}
-  \item \placeholder{Reconciliation with a second source: e.g.\ S12 holdings
-    against CRSP shares outstanding, or our sample against the paper's counts.}
-  \item \placeholder{Identities: ownership of a firm by all funds at most one;
-    portfolio weights sum to one.}
-  \item \placeholder{Filters: observations removed by each filter, against
-    what we expected.}
-  \item \placeholder{Coverage through time: no unexplained breaks in funds,
-    firms or holdings per quarter.}
-\end{itemize}
+\subsection{CRSP and JKP}
+\placeholder{Summarize the CRSP and JKP checks that actually ran, including
+their inputs, tolerances, sample coverage, findings and outstanding checks.}
 
-\PendingTable{tab:filter-counts}{Observations Removed by Each Sample
-Filter}{\placeholder{takeaway: which filter removes most, and whether that
-matches expectations.}}{Funds, firms and holdings before and after each
-filter, for the cross-section quarter and over the full history.}
+\subsection{S12 fund holdings}
+The S12 checks examine the consistency and uniqueness of fund--security and
+fund--firm records, portfolio weights, the aggregation of security holdings to
+firms, report-date eligibility, and the coverage of related tables. Source row
+counts are reconciled to independent WRDS counts where those counts are
+available. The ownership diagnostic compares reported fund holdings with CRSP
+shares outstanding. Observations above the threshold are flagged for review;
+a flag does not by itself identify which individual position is incorrect.
 
-\PendingFigure{fig:s12-coverage}{S12 Coverage Through Time}{\placeholder{takeaway:
-any breaks, and what they mean for trusting the results.}}{Funds, firms and
-holdings per quarter, with the paper's window marked.}
+\placeholder{Insert Zonglin's verified real-data test outcomes, sample
+coverage, tolerances, ownership exceptions and treatment, using code-generated
+values. Distinguish tests that passed from warnings and skipped tests.}
+
+\subsection{S34 manager holdings and source coverage}
+The data-comparison extension is intended to present the S12 and S34 sample filters and
+coverage through time. The sources differ in their investor units, coverage and
+matching-rate denominators; a difference in matching-rate levels is therefore
+not by itself a like-for-like comparison. The final section should refer to the
+extension's accepted table and figure rather than reproduce them here.
+
+\placeholder{Add cross-references to Yanne's final accepted table and figure,
+the verified S34 test outcomes and sample range, and the meaning of documented
+coverage changes. Reconcile overlapping counts where definitions match.}
+
+\PendingTable{tab:filter-counts}{Holdings Sample Filter Counts}
+{\placeholder{Explain the verified filter counts and their implications.}}
+{Pending: the agreed pipeline-generated filter table and its sample window.}
+
+\PendingFigure{fig:s12-coverage}{S12 and S34 Coverage Through Time}
+{\placeholder{Explain the verified coverage breaks and differing denominators.}}
+{Pending: the agreed pipeline-generated coverage figure; state each source's
+actual first and last quarters.}
+
+\subsection{Implications for the analysis}
+The interpretation depends on the checks actually completed, while ownership
+flags, identifier coverage and reporting vintages remain limitations. In
+particular, S12 file dates are database vintages rather than verified public
+release dates; the retrospective dataset alone does not establish a
+point-in-time trading exercise.
+
+\placeholder{State the final validation takeaways and unresolved exceptions
+after the S12 and S34 outputs have been reviewed.}
