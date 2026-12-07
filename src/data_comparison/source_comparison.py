@@ -50,6 +50,8 @@ Outputs, in OUTPUT_DIR/data_comparison/:
     source_comparison.md               the summary table, then S12 - S34 by quarter
     source_comparison.tex              the summary table, one column group per K
     source_comparison_note.tex         its note, which names the quarters
+    source_comparison_findings.tex     a sentence for the report: in what share
+                                       of quarters S12 scores higher, by K
     source_comparison.png, .pdf        S12 and S34 bars by RS variant, at every K
 
 Usage (from the project root):
@@ -93,6 +95,7 @@ OUTPUT_FILES = (
     f"{NAME}.md",
     f"{NAME}.tex",
     f"{NAME}_note.tex",
+    f"{NAME}_findings.tex",
     f"{NAME}.png",
     f"{NAME}.pdf",
 )
@@ -448,6 +451,24 @@ def to_latex(summary):
     return "\n".join(lines) + "\n"
 
 
+def findings(summary):
+    """A sentence for the report, from the data: in what share of the quarter and
+    RS variant pairs S12 scores higher than S34, by K, over the compared quarters."""
+    rs = summary[summary["model"].isin(RS_VARIANTS)]
+    if rs.empty:
+        return ""
+    shares = [
+        (k, f"{share:.0%}".replace("%", r"\%"))
+        for k, share in rs.groupby("n_dimensions")["s12_ahead"].mean().items()
+    ]
+    parts = [f"{shares[0][1]} of the quarter--variant pairs at $K = {shares[0][0]}$"]
+    parts += [f"{share} at $K = {k}$" for k, share in shares[1:]]
+    text = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    n = int(rs["n_quarters"].max())
+    quarters = f"{n} compared quarter" + ("" if n == 1 else "s")
+    return f"Over the {quarters}, S12 scores higher than S34 in {text}."
+
+
 def figure(summary):
     """Bars of S12 and S34 by RS variant, one panel per K (4, 10 and 128)."""
     fig = Figure(figsize=(12, 3.6))
@@ -481,6 +502,7 @@ def write_outputs(results, summary, out_dir=OUT_DIR):
         f"{NAME}.md": to_markdown(summary, results),
         f"{NAME}.tex": to_latex(summary),
         f"{NAME}_note.tex": note(quarters) + "\n",
+        f"{NAME}_findings.tex": findings(summary) + "\n",
     }
     for name, text in outputs.items():
         (out_dir / name).write_text(text, encoding="utf-8")

@@ -184,6 +184,9 @@ def test_outputs_over_several_quarters(panel, tmp_path):
     latex = (tmp_path / "source_comparison.tex").read_text()
     assert "[" in latex  # the Newey-West SE under S12 - S34
     assert "Newey-West" in (tmp_path / "source_comparison_note.tex").read_text()
+    findings = (tmp_path / "source_comparison_findings.tex").read_text()
+    assert findings.startswith("Over the 16 compared quarters, S12 scores higher")
+    assert r"94\% of the quarter--variant pairs at $K = 1$" in findings  # 15 of 16
 
 
 def test_numbers_have_no_minus_sign_on_zero():
