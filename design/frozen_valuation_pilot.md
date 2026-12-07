@@ -1,9 +1,10 @@
 # Frozen 2022Q4 asset embeddings: relative valuation pilot
 
-**Status: synthetic tests only.** This is a separate, single-model/single-K,
-single-evaluation-quarter pilot. It has not been run on post-2022 data. It is
-not wired into the default pipeline, the main benchmark, the report or
-ChartBook. Juan's post-2022 quarterly retraining is a different analysis.
+The original pilot demonstrates one model, one dimension setting and one
+evaluation quarter with synthetic tests. The [12-quarter update](frozen_valuation_update/README.md)
+uses this same scorer with real 2023Q1–2025Q4 data and fixed 2022Q4 asset
+embeddings. Both are opt-in. The default pipeline, main benchmark, report
+and ChartBook tasks are unchanged.
 
 ## Question and boundaries
 
