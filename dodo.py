@@ -42,9 +42,15 @@ DOIT_CONFIG = {
         "firm_monthly",
         "return_comovement",
         "managed_portfolio",
-        # The data-comparison extension (src/data_comparison/) is left out: it
-        # pulls and cleans S34 for every compared quarter. Run it by name,
-        # `uv run doit data_comparison`.
+        # The data-comparison extension (src/data_comparison/). It pulls and
+        # cleans the S34 data it needs through its file dependencies.
+        "s12type5",
+        "overlap_audit",
+        "preprocess_s34",
+        "sample_comparison",
+        "rs_embeddings_s34",
+        "source_comparison",
+        "coverage_history",
         "figures",
         "text_embeddings",
         "text_embeddings_k",
@@ -547,10 +553,12 @@ def task_coverage_history():
 
 def task_data_comparison():
     """Extension only: its outputs, and the team benchmark its validation reads."""
+    from holdings_pipeline.preprocess_s34 import QUARTERS
+
     return {
         "actions": None,
         "task_dep": [
-            "relative_valuation",
+            *(f"relative_valuation:{q}" for q in QUARTERS),
             "s12type5",
             "overlap_audit",
             "preprocess_s34",
