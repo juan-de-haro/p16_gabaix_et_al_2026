@@ -548,7 +548,7 @@ def task_data_comparison():
     return {
         "actions": None,
         "task_dep": [
-            "relative_valuation",
+            "relative_valuation:summary",
             "s12type5",
             "overlap_audit",
             "preprocess_s34",
@@ -1527,6 +1527,28 @@ def task_example_plot():
     }
 
 
+def _data_comparison_notebook_deps():
+    """Inputs of the notebook on the data-comparison extension (04)."""
+    from data_comparison import coverage_history, source_comparison
+
+    outputs = [
+        "sample_rules.parquet",
+        "sample_counts.parquet",
+        "overlap_audit.parquet",
+        "source_comparison.parquet",
+        "source_comparison_summary.parquet",
+    ]
+    return (
+        [source_comparison.OUT_DIR / name for name in outputs]
+        + [spec["path"] for spec in coverage_history.SOURCES.values()]
+        + [
+            "src/data_comparison/coverage_history.py",
+            "src/data_comparison/overlap_audit.py",
+            "src/data_comparison/source_comparison.py",
+        ]
+    )
+
+
 def _text_notebook_deps(model):
     """Inputs of the notebooks on the Figure 7 text reductions (02, 03)."""
     from benchmarks.relative_valuation.run_relative_valuation import (
@@ -1597,6 +1619,7 @@ NOTEBOOK_DEPS = {
         "src/benchmarks/relative_valuation/cohere_reductions.py",
         "src/plots/text_reduction_figures.py",
     ],
+    "04_data_comparison.ipynb.py": _data_comparison_notebook_deps(),
 }
 
 # Inputs that must not be file_deps (see _openai_check_state): the notebook
