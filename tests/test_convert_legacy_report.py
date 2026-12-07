@@ -1,0 +1,130 @@
+"""Exercise the isolated historical-valuation conversion and safety gates."""
+
+import hashlib
+import json
+
+import pandas as pd
+import pytest
+
+from benchmarks.relative_valuation.convert_legacy_report import convert
+
+
+@pytest.fixture
+def legacy(tmp_path):
+    source = tmp_path / "source"
+    summary_dir = source / "_data/benchmarks/relative_valuation/summary"
+    summary_dir.mkdir(parents=True)
+    records = []
+    for model in ("rs_binary", "rs_ranks", "rs_l_0", "rs_l_min", "rs_l"):
+        for spec, k, rv in (
+            ("embeddings", 4, 0.2),
+            ("embeddings", 10, 0.4),
+            ("plus_chars", 10, 0.5),
+        ):
+            records.append(
+                dict(
+                    window="paper",
+                    model=model,
+                    spec=spec,
+                    n_dimensions=k,
+                    rv=rv,
+                    first_quarter="2005Q1",
+                    last_quarter="2022Q4",
+                    n_quarters=72,
+                )
+            )
+    records.append(
+        dict(
+            window="paper",
+            model="chars",
+            spec="embeddings",
+            n_dimensions=4,
+            rv=0.1,
+            first_quarter="2005Q1",
+            last_quarter="2022Q4",
+            n_quarters=72,
+        )
+    )
+    frame = pd.DataFrame(records)
+    summary = summary_dir / "results.parquet"
+    frame.to_parquet(summary, index=False)
+    metadata = {
+        "windows": {
+            "paper": [f"{y}Q{q}" for y in range(2005, 2023) for q in range(1, 5)]
+        },
+        "left_out": {
+            "paper": [
+                {"model": "word2vec", "n_dimensions": k, "n_quarters_scored": 0}
+                for k in (4, 10)
+            ]
+        },
+        "outputs": {
+            "results": {"sha256": hashlib.sha256(summary.read_bytes()).hexdigest()}
+        },
+        "code": {"dirty": True},
+    }
+    (summary_dir / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
+    for name, rows in (
+        ("figure05_relative_valuation", frame[frame.spec.eq("embeddings")]),
+        (
+            "figure06_relative_valuation_emb_plus_chars",
+            frame[frame.n_dimensions.eq(10)],
+        ),
+    ):
+        folder = source / "_output/figures" / name
+        folder.mkdir(parents=True)
+        rows.to_csv(folder / f"{name}.csv", index=False)
+        (folder / f"{name}.pdf").write_bytes(b"example")
+    return source
+
+
+def test_conversion_validates_and_records_provenance(legacy, tmp_path):
+    destination = tmp_path / "out"
+    convert(legacy, destination)
+    assert "{72}" in (destination / "relative_valuation_macros.tex").read_text()
+    receipt = json.loads((destination / "conversion_receipt.json").read_text())
+    assert receipt["original_code"]["dirty"] is True
+    assert set(pd.read_parquet(destination / "results.parquet")["window"]) == {
+        "replication"
+    }
+    assert (
+        "paper"
+        in (
+            legacy / "_data/benchmarks/relative_valuation/summary/metadata.json"
+        ).read_text()
+    )
+    original = pd.read_csv(
+        legacy
+        / "_output/figures/figure05_relative_valuation/figure05_relative_valuation.csv",
+        dtype=str,
+    )
+    converted = pd.read_csv(destination / "figure05_relative_valuation.csv", dtype=str)
+    original["window"] = "replication"
+    pd.testing.assert_frame_equal(original, converted)
+
+
+def test_conversion_rejects_changed_summary_and_existing_output(legacy, tmp_path):
+    destination = tmp_path / "out"
+    destination.mkdir()
+    with pytest.raises(ValueError, match="new directory"):
+        convert(legacy, destination)
+    (
+        legacy / "_data/benchmarks/relative_valuation/summary/results.parquet"
+    ).write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="summary hash"):
+        convert(legacy, tmp_path / "fresh")
+    assert not (tmp_path / "fresh").exists()
+
+
+def test_conversion_rejects_mismatched_figure(legacy, tmp_path):
+    path = (
+        legacy
+        / "_output/figures/figure05_relative_valuation/figure05_relative_valuation.csv"
+    )
+    figure = pd.read_csv(path)
+    figure.loc[figure.model.eq("chars"), "rv"] = 0.9
+    figure.to_csv(path, index=False)
+    destination = tmp_path / "out"
+    with pytest.raises(ValueError, match="Figure score disagrees"):
+        convert(legacy, destination)
+    assert not destination.exists()
