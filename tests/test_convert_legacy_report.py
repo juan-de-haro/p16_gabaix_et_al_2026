@@ -1,10 +1,13 @@
 """Exercise the isolated historical-valuation conversion and safety gates."""
 
+import base64
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pandas as pd
@@ -79,7 +82,7 @@ def legacy(tmp_path):
         folder.mkdir(parents=True)
         rows.to_csv(folder / f"{name}.csv", index=False)
         (folder / f"{name}.pdf").write_bytes(b"example")
-        (folder / f"{name}.png").write_bytes(b"example png")
+        (folder / f"{name}.png").write_bytes(f"PNG fixture for {name}".encode())
     return source
 
 
@@ -136,13 +139,18 @@ def test_conversion_rejects_mismatched_figure(legacy, tmp_path):
 
 
 def test_doit_historical_mode_and_collision_protection(legacy, tmp_path):
-    """The actual graph uses the snapshot and refuses a conflicting PDF."""
+    """Install both ChartBook pages and detect conflicting outputs on a rerun."""
     root = Path(__file__).resolve().parents[1]
+    names = (
+        "figure05_relative_valuation",
+        "figure06_relative_valuation_emb_plus_chars",
+    )
+    output = tmp_path / "_output"
     env = os.environ.copy()
     env.update(
         {
             "P16_LEGACY_FIGURES_DIR": str(legacy),
-            "OUTPUT_DIR": str(tmp_path / "output"),
+            "OUTPUT_DIR": str(output),
             "DATA_DIR": str(tmp_path / "data"),
             "MPLCONFIGDIR": str(tmp_path / "mpl"),
             "PYTHONPATH": os.pathsep.join(
@@ -156,23 +164,35 @@ def test_doit_historical_mode_and_collision_protection(legacy, tmp_path):
         "doit",
         "--db-file",
         str(tmp_path / "doit.sqlite"),
-        "figures:figure05_relative_valuation",
-        "figures:figure06_relative_valuation_emb_plus_chars",
+        *(f"figures:{name}" for name in names),
         "relative_valuation_macros",
     ]
     subprocess.run(args, cwd=root, env=env, check=True, capture_output=True, text=True)
-    output = tmp_path / "output"
     assert (
         output / "figures/figure05_relative_valuation/relative_valuation_macros.tex"
     ).is_file()
-    installed = (
-        output / "figures/figure05_relative_valuation/figure05_relative_valuation.pdf"
-    )
-    installed.write_bytes(b"replaced after install")
-    result = subprocess.run(args, cwd=root, env=env, capture_output=True, text=True)
-    assert result.returncode != 0
-    assert "Refusing to replace a different output" in result.stderr + result.stdout
-    assert installed.read_bytes() == b"replaced after install"
+    charts = tomllib.loads((root / "chartbook.toml").read_text(encoding="utf-8"))[
+        "charts"
+    ]
+    for name in names:
+        page = tmp_path / charts[name]["path"]
+        (payload,) = re.findall(
+            r'src="data:image/png;base64,([^"]+)"', page.read_text(encoding="utf-8")
+        )
+        original_png = legacy / "_output" / "figures" / name / f"{name}.png"
+        assert base64.b64decode(payload, validate=True) == original_png.read_bytes()
+
+    for installed in (
+        output / "figures" / names[0] / f"{names[0]}.pdf",
+        tmp_path / charts[names[1]]["path"],
+    ):
+        original = installed.read_bytes()
+        installed.write_bytes(b"replaced after install")
+        result = subprocess.run(args, cwd=root, env=env, capture_output=True, text=True)
+        assert result.returncode != 0
+        assert "Refusing to replace a different output" in result.stderr + result.stdout
+        assert installed.read_bytes() == b"replaced after install"
+        installed.write_bytes(original)
     collision_output = tmp_path / "other_output"
     figure = (
         collision_output

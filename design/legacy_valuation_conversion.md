@@ -43,7 +43,10 @@ uv run doit figures:figure05_relative_valuation \
 The graph converts to a content-addressed subdirectory of `OUTPUT_DIR`, checks
 all scores through the current report generator, and installs the converted
 historical CSVs, original PDFs/PNGs and report macros into the normal report
-paths. It refuses to replace a different file already at a target path. It
+paths. For each of Figures 5 and 6, it also generates the ChartBook HTML page
+from that figure's original PNG and records the page hash in the receipt.
+Reruns compare each installed page with its snapshot copy. The installer
+refuses to replace a different file already at a target path. It
 retains the conversion receipt and never changes the source snapshot. Repeating
 with the same doit database is up to date; if a previous snapshot directory is
 incomplete or the database was lost, use a new output directory rather than

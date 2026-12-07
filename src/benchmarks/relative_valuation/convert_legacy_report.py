@@ -16,6 +16,7 @@ from pathlib import Path
 import pandas as pd
 
 from benchmarks.relative_valuation.report_macros import generate
+from chart_html import write_chart_html
 
 
 def sha256(path):
@@ -72,6 +73,7 @@ def convert(source, destination):
                 shutil.copyfile(
                     path.with_suffix(extension), destination / f"{name}{extension}"
                 )
+            write_chart_html(destination / f"{name}.png")
         meta["windows"] = {"replication": quarters}
         meta["left_out"] = {"replication": meta["left_out"]["paper"]}
         meta["outputs"]["results"]["file"] = "results.parquet"

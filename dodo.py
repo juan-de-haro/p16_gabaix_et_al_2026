@@ -962,6 +962,7 @@ def legacy_valuation_snapshot():
     scripts = [
         Path("src/benchmarks/relative_valuation/convert_legacy_report.py"),
         Path("src/benchmarks/relative_valuation/report_macros.py"),
+        Path("src/chart_html.py"),
     ]
     digest = hashlib.sha256()
     for path in inputs + scripts:
@@ -983,9 +984,7 @@ def task_legacy_valuation_snapshot():
         "figure05_relative_valuation",
         "figure06_relative_valuation_emb_plus_chars",
     )
-    targets = [
-        dest / f"{name}.{ext}" for name in names for ext in ("csv", "pdf", "png")
-    ]
+    targets = [dest / target.name for name in names for target in figure_targets(name)]
     targets += [
         dest / name
         for name in (
@@ -1131,7 +1130,8 @@ def task_figures():
                 and module in (plot_figure5, plot_figure6)
             ):
                 _, dest, _ = snapshot
-                files = [f"{name}.{ext}" for ext in ("png", "pdf", "csv")]
+                targets = figure_targets(name)
+                files = [target.name for target in targets]
                 installer = (
                     "src/benchmarks/relative_valuation/install_legacy_snapshot.py"
                 )
@@ -1150,7 +1150,7 @@ def task_figures():
                         ]
                     ],
                     "file_dep": [*(dest / file for file in files), installer],
-                    "targets": figure_targets(name),
+                    "targets": targets,
                     "uptodate": [
                         partial(
                             legacy_outputs_match,
