@@ -5,8 +5,8 @@
 `src/holdings_pipeline/s34_history.py` documents. The pipeline writes the same
 table for the sample quarters only, to `_output/s34_history/quarterly_coverage.csv`.
 This copy keeps the full history, which takes hours to rebuild, as
-`design/s12_history/` does for S12. It starts in 2002Q1, the start of the
-paper's sample; `design/s12_history/` starts in 2002Q1.
+`design/s12_history/` does for S12. Both start in 2002Q1, before the paper's
+quarterly sample, which starts in 2005Q1.
 
 ## How it was made
 
