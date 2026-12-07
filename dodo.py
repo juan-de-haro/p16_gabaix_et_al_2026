@@ -916,6 +916,97 @@ def figure_targets(name):
     ]
 
 
+def legacy_outputs_match(snapshot, destination, names):
+    """Rerun the installer when an installed artifact changes or disappears."""
+    import hashlib
+
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).digest()
+
+    return all(
+        (snapshot / name).is_file()
+        and (destination / name).is_file()
+        and digest(snapshot / name) == digest(destination / name)
+        for name in names
+    )
+
+
+def legacy_valuation_snapshot():
+    """Return a content-addressed opt-in snapshot, or None in normal mode."""
+    import hashlib
+
+    raw = environ.get("P16_LEGACY_FIGURES_DIR")
+    if not raw:
+        return None
+    source = Path(raw).expanduser().resolve()
+    output = Path(OUTPUT_DIR).resolve()
+    if output == source or source in output.parents:
+        raise ValueError("OUTPUT_DIR must be outside P16_LEGACY_FIGURES_DIR")
+    summary = source / "_data/benchmarks/relative_valuation/summary"
+    names = (
+        "figure05_relative_valuation",
+        "figure06_relative_valuation_emb_plus_chars",
+    )
+    inputs = [summary / "results.parquet", summary / "metadata.json"]
+    inputs += [
+        source / "_output/figures" / name / f"{name}.{ext}"
+        for name in names
+        for ext in ("csv", "pdf", "png")
+    ]
+    scripts = [
+        Path("src/benchmarks/relative_valuation/convert_legacy_report.py"),
+        Path("src/benchmarks/relative_valuation/report_macros.py"),
+    ]
+    digest = hashlib.sha256()
+    for path in inputs + scripts:
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return (
+        source,
+        output / "historical_valuation_snapshots" / digest.hexdigest(),
+        inputs + scripts,
+    )
+
+
+def task_legacy_valuation_snapshot():
+    """Convert the explicitly selected historical snapshot, without changing it."""
+    snapshot = legacy_valuation_snapshot()
+    if snapshot is None:
+        return
+    source, dest, inputs = snapshot
+    names = (
+        "figure05_relative_valuation",
+        "figure06_relative_valuation_emb_plus_chars",
+    )
+    targets = [
+        dest / f"{name}.{ext}" for name in names for ext in ("csv", "pdf", "png")
+    ]
+    targets += [
+        dest / name
+        for name in (
+            "results.parquet",
+            "metadata.json",
+            "relative_valuation_macros.tex",
+            "conversion_receipt.json",
+        )
+    ]
+    yield {
+        "name": "convert",
+        "actions": [
+            [
+                sys.executable,
+                "src/benchmarks/relative_valuation/convert_legacy_report.py",
+                "--source",
+                str(source),
+                "--destination",
+                str(dest),
+            ]
+        ],
+        "file_dep": inputs,
+        "targets": targets,
+        "clean": [],
+    }
+
+
 def task_figures():
     """Plot the figures of the paper, one subtask per figure and period.
 
@@ -969,6 +1060,7 @@ def task_figures():
     def script(module):
         return f"src/plots/{module.__name__.split('.')[-1]}.py"
 
+    snapshot = legacy_valuation_snapshot()
     for period, spec in PERIODS.items():
         # The single cross section of the period: Figures 4, 7, 12 and 13.
         q = spec["cross_section"]
@@ -1026,6 +1118,43 @@ def task_figures():
         }
         for module, file_dep in inputs.items():
             name = output_name(module.OUT_NAME, period)
+            if (
+                snapshot is not None
+                and period == "replication"
+                and module in (plot_figure5, plot_figure6)
+            ):
+                _, dest, _ = snapshot
+                files = [f"{name}.{ext}" for ext in ("png", "pdf", "csv")]
+                installer = (
+                    "src/benchmarks/relative_valuation/install_legacy_snapshot.py"
+                )
+                yield {
+                    "name": name,
+                    "doc": f"Install verified historical snapshot for {name}",
+                    "actions": [
+                        [
+                            sys.executable,
+                            installer,
+                            "--snapshot",
+                            str(dest),
+                            "--destination",
+                            str(Path(OUTPUT_DIR) / "figures" / name),
+                            *files,
+                        ]
+                    ],
+                    "file_dep": [*(dest / file for file in files), installer],
+                    "targets": figure_targets(name),
+                    "uptodate": [
+                        partial(
+                            legacy_outputs_match,
+                            dest,
+                            Path(OUTPUT_DIR) / "figures" / name,
+                            files,
+                        )
+                    ],
+                    "clean": [],
+                }
+                continue
             yield {
                 "name": name,
                 "doc": f"{module.__doc__.splitlines()[0]} ({period})",
@@ -1679,6 +1808,30 @@ def task_run_notebooks():
 
 def task_relative_valuation_macros():
     """Generate checked numerical macros for the relative valuation report."""
+    snapshot = legacy_valuation_snapshot()
+    if snapshot is not None:
+        _, dest, _ = snapshot
+        installer = "src/benchmarks/relative_valuation/install_legacy_snapshot.py"
+        name = "relative_valuation_macros.tex"
+        return {
+            "actions": [
+                [
+                    sys.executable,
+                    installer,
+                    "--snapshot",
+                    str(dest),
+                    "--destination",
+                    str(RV_REPORT_MACROS.parent),
+                    name,
+                ]
+            ],
+            "file_dep": [dest / name, installer],
+            "targets": [RV_REPORT_MACROS],
+            "uptodate": [
+                partial(legacy_outputs_match, dest, RV_REPORT_MACROS.parent, [name])
+            ],
+            "clean": [],
+        }
     figure5 = (
         OUTPUT_DIR
         / "figures/figure05_relative_valuation/figure05_relative_valuation.csv"
@@ -1791,6 +1944,32 @@ def task_sample_period_macros():
         "uptodate": [config_changed(text)],
         "clean": True,
     }
+
+
+def tex_output_path(output):
+    """Use TeX-compatible slashes for Windows drives, rejecting shell syntax."""
+    import re
+
+    output = str(output).replace("\\", "/")
+    if not re.fullmatch(r"(?:[A-Za-z]:)?[\w ./-]+", output):
+        raise ValueError("OUTPUT_DIR contains unsupported shell or TeX characters")
+    return output
+
+
+def compile_report(output_dir):
+    """Compile against the configured output directory, not a stale default."""
+    import subprocess
+
+    output = tex_output_path(Path(output_dir).resolve())
+    pretex = rf"\def\PathToOutput{{\detokenize{{{output}}}}}"
+    subprocess.run(
+        ["latexmk", "-xelatex", "-halt-on-error", "-usepretex=" + pretex, "report.tex"],
+        cwd="reports",
+        check=True,
+    )
+    subprocess.run(
+        ["latexmk", "-xelatex", "-c", "report.tex"], cwd="reports", check=True
+    )
 
 
 SAMPLE_COVERAGE_DIR = Path(OUTPUT_DIR) / "figures/sample_coverage"
@@ -1998,10 +2177,7 @@ def task_compile_latex_docs():
     }
     yield {
         "name": "report",
-        "actions": [
-            "latexmk -xelatex -halt-on-error -cd ./reports/report.tex",
-            "latexmk -xelatex -c -cd ./reports/report.tex",
-        ],
+        "actions": [(compile_report, (OUTPUT_DIR,))],
         "file_dep": [
             "./reports/report.tex",
             FROZEN_VALUATION_PDF,
@@ -2027,7 +2203,11 @@ def task_compile_latex_docs():
                 for n in (output_name(name, period) for name in names)
             ],
         ],
-        "uptodate": [config_changed(extension)],
+        "uptodate": [
+            config_changed(
+                {"extension": extension, "output_dir": str(OUTPUT_DIR.resolve())}
+            )
+        ],
         "targets": ["./reports/report.pdf"],
         "clean": True,
     }

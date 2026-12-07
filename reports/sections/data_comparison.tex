@@ -12,7 +12,8 @@
 % output shows a visible DRAFT box, which must not survive into the submitted
 % report.
 
-\providecommand{\DCOutputDir}{../_output/data_comparison}
+\providecommand{\PathToOutput}{../_output}
+\providecommand{\DCOutputDir}{\PathToOutput/data_comparison}
 \providecommand{\DCInput}[1]{%
   \IfFileExists{\DCOutputDir/#1}{\input{\DCOutputDir/#1}}{%
     \fbox{\parbox{0.9\linewidth}{\centering
