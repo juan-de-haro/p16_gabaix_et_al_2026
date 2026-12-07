@@ -5,14 +5,19 @@
 \subsection{Data sources}
 \begin{itemize}
   \item \textbf{Thomson Reuters S12} (WRDS): quarterly holdings of US mutual
-    funds. \placeholder{one sentence on the report-selection rule and the
-    report-date window.}
+    funds. Each quarter we keep each fund's last report of the quarter, as
+    first filed, and only if it is dated within five days of the quarter's
+    end.
+  \item \textbf{Thomson Reuters S34} (WRDS): quarterly 13F holdings of
+    institutional managers, each report as first filed. Used only to check
+    the data (Section~\ref{sec:data-validation}) and in the extension
+    (Section~\ref{sec:extension}), not in the main analysis.
   \item \textbf{CRSP} (WRDS): security identifiers used to link holdings to
     firms (PERMCO), prices, shares outstanding and returns.
   \item \textbf{JKP} \citep{jensen2023replication}: firm characteristics used
     by the benchmarks and the firm universe.
   \item \textbf{Text embeddings} (OpenAI and Cohere): embeddings of firms'
-    business descriptions. \placeholder{source of the text.}
+    CRSP company names, as in the paper.
 \end{itemize}
 
 \subsection{Sample}
@@ -27,10 +32,23 @@ periods that do not overlap:
     single cross section use the last one, \UpdateQuarter{}.
 \end{itemize}
 Table~\ref{tab:sample-periods} lists, for each output, the quarters it uses in
-each period.
+each period, and Figure~\ref{fig:sample_coverage} the funds and firms of every
+quarter.
 
-\placeholder{Number of quarters, funds and firms after preprocessing, in each
-period, as macros.}
+\OutputFigure{sample_coverage}{Funds and Firms per Quarter After
+Preprocessing}{The number of firms is stable; the number of funds is not. It
+falls to \CoverageFundsMin{} in \CoverageFundsMinQuarter{}, nearly doubles in
+\CoverageFundsJumpQuarter{}, and in the early years dips in the first and
+third quarters. The update therefore rests on more funds per quarter than most
+of the replication.}
+
+After preprocessing, the replication has \CoverageReplicationQuarters{}
+quarters with on average \CoverageReplicationMeanFunds{} funds and
+\CoverageReplicationMeanFirms{} firms each (\CoverageReplicationCrossFunds{}
+and \CoverageReplicationCrossFirms{} in \PaperQuarter{}); the update has
+\CoverageUpdateQuarters{} quarters with \CoverageUpdateMeanFunds{} funds and
+\CoverageUpdateMeanFirms{} firms (\CoverageUpdateCrossFunds{} and
+\CoverageUpdateCrossFirms{} in \UpdateQuarter{}).
 
 \PendingTable{tab:sample-periods}{The Quarters Behind Each Output, in the
 Replication and the Update}{\placeholder{takeaway: every output is computed

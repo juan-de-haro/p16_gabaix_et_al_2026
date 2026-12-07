@@ -47,6 +47,8 @@ DOIT_CONFIG = {
         "text_embeddings_k",
         "tables",
         "sample_period_macros",
+        "findings_macros",
+        "sample_coverage",
         # The provisional S12/S34 pilot (holdings_provisional,
         # firm_characteristics) is left out. Run it by name.
         "run_notebooks",
@@ -1509,6 +1511,79 @@ def task_sample_period_macros():
     }
 
 
+SAMPLE_COVERAGE_DIR = Path(OUTPUT_DIR) / "figures/sample_coverage"
+SAMPLE_COVERAGE_MACROS = SAMPLE_COVERAGE_DIR / "sample_coverage_macros.tex"
+
+
+def task_sample_coverage():
+    """Plot funds and firms per quarter after preprocessing (Sample section),
+    and write the macros of its caption."""
+    import pandas as pd
+
+    from settings import PERIODS
+
+    script = "src/plots/plot_sample_coverage.py"
+    logs = [
+        DATA_DIR / "preprocessed/filter_log" / f"{q}.parquet"
+        for spec in PERIODS.values()
+        for q in pd.period_range(*spec["quarters"], freq="Q").astype(str)
+    ]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [script, "src/plots/style.py", *logs],
+        "targets": [
+            *[
+                SAMPLE_COVERAGE_DIR / f"sample_coverage.{e}"
+                for e in ("png", "pdf", "csv")
+            ],
+            SAMPLE_COVERAGE_MACROS,
+        ],
+        "clean": True,
+    }
+
+
+FINDINGS_MACROS = Path(OUTPUT_DIR) / "findings_macros.tex"
+
+
+def task_findings_macros():
+    """Write the macros of the main findings of the introduction,
+    _output/findings_macros.tex, after checking each finding still holds."""
+    from settings import PERIODS, output_name
+
+    script = "src/report_findings.py"
+    names = [
+        "figure03_rs_variance_explained",
+        "figure04_variance_explained_chars_text",
+        "figure05_relative_valuation",
+        "figure06_relative_valuation_emb_plus_chars",
+        "figure09_return_comovement",
+        "figure10_return_comovement_emb_plus_chars",
+        "figure12_managed_portfolio",
+    ]
+    csvs = [
+        OUTPUT_DIR / "figures" / n / f"{n}.csv"
+        for period in PERIODS
+        for n in (output_name(name, period) for name in names)
+    ]
+    benchmarks = DATA_DIR / "benchmarks"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            *csvs,
+            benchmarks / "relative_valuation/summary/results.parquet",
+            *[
+                benchmarks
+                / "managed_portfolio/differences"
+                / f"{PERIODS[p]['cross_section']}.parquet"
+                for p in PERIODS
+            ],
+        ],
+        "targets": [FINDINGS_MACROS],
+        "clean": True,
+    }
+
+
 def task_compile_latex_docs():
     """Compile the project report, reports/report.tex, to a PDF."""
     from settings import PAPER_FIGURES, PAPER_TABLES, PERIODS, output_name
@@ -1535,6 +1610,9 @@ def task_compile_latex_docs():
             RV_REPORT_MACROS,
             RV_FIGURE7_MACROS,
             SAMPLE_PERIOD_MACROS,
+            FINDINGS_MACROS,
+            SAMPLE_COVERAGE_MACROS,
+            SAMPLE_COVERAGE_DIR / "sample_coverage.pdf",
             *[
                 OUTPUT_DIR / kind / n / f"{n}.{ext}"
                 for period in PERIODS

@@ -101,6 +101,8 @@
 \InputMacros{\PathToOutput/figures/figure05_relative_valuation/relative_valuation_macros.tex}
 \InputMacros{\PathToOutput/figures/figure07_relative_valuation_text/figure7_report_macros.tex}
 \InputMacros{\PathToOutput/sample_period_macros.tex}
+\InputMacros{\PathToOutput/findings_macros.tex}
+\InputMacros{\PathToOutput/figures/sample_coverage/sample_coverage_macros.tex}
 
 %% Sample periods %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % The report has two periods, and every benchmark section shows each output
@@ -128,10 +130,21 @@
 \maketitle
 
 \begin{abstract}
-\placeholder{100--150 words: what the paper does, what we replicated with S12
-data over \ReplicationPeriod{}, whether the results match within our
-tolerances, whether they hold in the update over \UpdatePeriod{}, and the
-extension.}
+\citet{gabaix2026embeddings} describe each firm by an asset embedding, a
+short vector learned from the investors who hold it, and test these embeddings
+on three benchmarks: relative valuation, return comovement and the prediction
+of fund holdings. We replicate their recommender-system results over
+\ReplicationPeriod{} with Thomson Reuters S12 mutual fund holdings in place of
+the paper's FactSet data, and we test them on new data over \UpdatePeriod{}.
+The share of holdings the embeddings explain is close to the paper's. On the
+benchmarks the levels differ: our relative valuation scores are lower than the
+paper's, and most of our return comovement and managed portfolio scores
+slightly higher. The paper's conclusions on valuations and returns hold in
+both periods: the embeddings explain valuations far better than firm
+characteristics, and add to characteristics in explaining returns. In
+predicting fund holdings, unlike in the paper, the best embedding does better
+than the characteristics. As an extension, we study how the 13F institutional holdings
+of S34 could be combined with S12.
 \end{abstract}
 
 \tableofcontents
