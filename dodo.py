@@ -2034,8 +2034,7 @@ SAMPLE_COVERAGE_MACROS = SAMPLE_COVERAGE_DIR / "sample_coverage_macros.tex"
 
 
 def task_sample_coverage():
-    """Plot funds and firms per quarter after preprocessing (Sample section),
-    and write the macros of its caption."""
+    """Plot post-filter fund, firm and position counts and write the caption macros."""
     import pandas as pd
 
     from settings import PERIODS
