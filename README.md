@@ -357,9 +357,33 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
 
 ## Documentation site (ChartBook)
 
+The site is published at
+<https://juan-de-haro.github.io/p16_gabaix_et_al_2026-site/>.
+
 `uv run doit build_chartbook_site` (or `uv run chartbook docs build -f`)
 builds the site into `docs/`. That folder is generated and ignored by Git, so
-never edit it: every build replaces it. The content comes from these sources:
+never edit it: every build replaces it.
+
+### Publishing the site
+
+GitHub Pages serves the site from a separate public repository,
+[juan-de-haro/p16_gabaix_et_al_2026-site](https://github.com/juan-de-haro/p16_gabaix_et_al_2026-site),
+which holds only the built site, never code or data. Every team member has
+write access to it (accept the invitation GitHub emailed you first). To update
+the published site, build it and publish it:
+
+```bash
+uv run doit build_chartbook_site
+uv run python src/publish_site.py
+```
+
+`src/publish_site.py` replaces the site repository's contents with `docs/`,
+commits, and pushes; Pages updates a minute or two later. Do not turn on
+GitHub Pages in this repository, and do not edit the site repository by hand.
+
+### Where the content comes from
+
+The content comes from these sources:
 
 | To change | Edit |
 |---|---|

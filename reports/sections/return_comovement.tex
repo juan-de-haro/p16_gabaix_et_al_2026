@@ -49,21 +49,31 @@ $t-1$ were not necessarily known at the start of quarter $t$.
 \OutputFigure{figure09_return_comovement}{Return Comovement, Base and Large
 Models}{Return comovement score of each model at the base and large
 dimensions, averaged over \ReplicationPeriod{}; whiskers are $\pm 1.96$
-bootstrap standard errors and dark marks the paper's values.
-\placeholder{takeaway}}
+bootstrap standard errors and dark marks the paper's values. The six
+characteristics (\RCChars{}) explain returns significantly better than any RS
+embedding alone, the best being \RCBestLabel{} (\RCBest{}); every embedding
+scores higher with 10 dimensions than with 6. Our scores are within
+\FindRCMaxGap{} of the paper's.}
 
 \OutputFigure{figure10_return_comovement_emb_plus_chars}{Return Comovement,
 Embeddings Plus Characteristics}{Return comovement score of each large
 embedding alone and combined with the six characteristics, averaged over
-\ReplicationPeriod{}. \placeholder{takeaway: whether embeddings add information
-beyond characteristics.}}
+\ReplicationPeriod{}. Adding any embedding raises the characteristics' score
+significantly, to between \RCPlusLow{} and \RCPlusHigh{}: the embeddings
+carry information on returns that the characteristics do not.}
 
 \OutputFigure{figure11_return_comovement_high_dim}{Return Comovement at High
 Dimensions}{Return comovement score of RS-L-Min from 4 to 128 dimensions,
 averaged over \ReplicationPeriod{}, with its 95\% bootstrap band; dashed lines are
-the paper's. \placeholder{takeaway}}
+the paper's. The score rises with the dimensions and, from \RCCross{}
+dimensions on, is significantly above the characteristics'; with 128 it is
+\RCHighTop{}, against \RCHighTopPaper{} in the paper.}
 
-\placeholder{Comparison with the paper and models not replicated.}
+The paper's three conclusions for this benchmark hold
+(Table~\ref{tab:replication_summary}), and our scores are close to its values.
+Word2Vec is not estimated, and the transformer model of
+Figure~\ref{fig:figure11_return_comovement_high_dim}, OS-BERT, appears only
+through the paper's values.
 
 \subsection{Update}
 Figures~\ref{fig:figure09_return_comovement_update}--\ref{fig:figure11_return_comovement_high_dim_update}
@@ -71,24 +81,32 @@ average over the return quarters of the update period, \UpdatePeriod, whose
 embeddings of quarter $t-1$ are also in it: the first return quarter is the
 second of the period. The paper's marks are its values for its own period,
 kept as a reference: the update is compared with our replication.
-\placeholder{Does the ranking of models hold? Compare with
-Figures~\ref{fig:figure09_return_comovement}--\ref{fig:figure11_return_comovement_high_dim}
-and cite Table~\ref{tab:update-summary}.}
+
+The three conclusions hold again (Table~\ref{tab:update_summary}), and the
+ranking of the models stays close to the replication's (rank correlation
+\RCUpdateRank{} in Figure~\ref{fig:figure09_return_comovement_update}). No
+score moves significantly from the replication. The characteristics score
+\RCUpdateChars{}, still above every embedding alone (at most \RCUpdateBest{},
+\RCUpdateBestLabel{}); adding an embedding raises them to between
+\RCUpdatePlusLow{} and \RCUpdatePlusHigh{}; and RS-L-Min overtakes them later
+than in the replication, from \RCUpdateCross{} dimensions.
 
 \UpdateFigure{figure09_return_comovement}{Return Comovement, Base and Large
 Models, Update}{Return comovement score of each model at the base and large
 dimensions, averaged over the update period; whiskers are $\pm 1.96$
 bootstrap standard errors and dark marks the paper's values, for
-\ReplicationPeriod. \placeholder{takeaway}}
+\ReplicationPeriod. As in the replication, the characteristics explain
+returns better than any embedding alone.}
 
 \UpdateFigure{figure10_return_comovement_emb_plus_chars}{Return Comovement,
 Embeddings Plus Characteristics, Update}{Return comovement score of each large
 embedding alone and combined with the six characteristics, averaged over the
-update period; dark marks the paper's values, for \ReplicationPeriod.
-\placeholder{takeaway: whether embeddings still add information beyond
-characteristics.}}
+update period; dark marks the paper's values, for \ReplicationPeriod. Every
+embedding still adds significantly to the characteristics.}
 
 \UpdateFigure{figure11_return_comovement_high_dim}{Return Comovement at High
 Dimensions, Update}{Return comovement score of RS-L-Min from 4 to 128
 dimensions, averaged over the update period, with its 95\% bootstrap band;
-dashed lines are the paper's, for \ReplicationPeriod. \placeholder{takeaway}}
+dashed lines are the paper's, for \ReplicationPeriod. RS-L-Min is
+significantly above the characteristics from \RCUpdateCross{} dimensions, and
+scores \RCUpdateHighTop{} with 128.}

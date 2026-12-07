@@ -20,6 +20,22 @@
 \usepackage{my_article_header}
 \usepackage{my_common_header}
 
+%% Page and float placement %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% geometry is loaded without options by my_common_header, which leaves the
+% text only 70% of the page; one-inch margins give room for two figures a page.
+\geometry{margin=1in}
+
+% LaTeX's defaults put any float taller than 70% of the page on a page of its
+% own, and accept a page of floats that is only half full. These let a figure
+% share a page with text, and two figures share a page.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+
 %% Report helpers %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Visible marker for text, numbers or results that are still missing.
 \newcommand{\placeholder}[1]{\textcolor{red}{\textbf{[PENDING: #1]}}}
@@ -48,7 +64,7 @@
     \centering
     \caption{#2}
     \label{fig:#1}
-    \includegraphicsifexists[width=\linewidth]{\PathToOutput/figures/#1/#1.pdf}
+    \includegraphicsifexists[width=0.9\linewidth]{\PathToOutput/figures/#1/#1.pdf}
     \caption*{#3}
   \end{figure}}
 
@@ -101,6 +117,10 @@
 \InputMacros{\PathToOutput/figures/figure05_relative_valuation/relative_valuation_macros.tex}
 \InputMacros{\PathToOutput/figures/figure07_relative_valuation_text/figure7_report_macros.tex}
 \InputMacros{\PathToOutput/sample_period_macros.tex}
+\InputMacros{\PathToOutput/findings_macros.tex}
+\InputMacros{\PathToOutput/figures/sample_coverage/sample_coverage_macros.tex}
+\InputMacros{\PathToOutput/tables/replication_summary/replication_summary_macros.tex}
+\InputMacros{\PathToOutput/section_macros.tex}
 
 %% Sample periods %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % The report has two periods, and every benchmark section shows each output
@@ -128,10 +148,21 @@
 \maketitle
 
 \begin{abstract}
-\placeholder{100--150 words: what the paper does, what we replicated with S12
-data over \ReplicationPeriod{}, whether the results match within our
-tolerances, whether they hold in the update over \UpdatePeriod{}, and the
-extension.}
+\citet{gabaix2026embeddings} describe each firm by an asset embedding, a
+short vector learned from the investors who hold it, and test these embeddings
+on three benchmarks: relative valuation, return comovement and the prediction
+of fund holdings. We replicate their recommender-system results over
+\ReplicationPeriod{} with Thomson Reuters S12 mutual fund holdings in place of
+the paper's FactSet data, and we test them on new data over \UpdatePeriod{}.
+The share of holdings the embeddings explain is close to the paper's. On the
+benchmarks the levels differ: our relative valuation scores are lower than the
+paper's, and most of our return comovement and managed portfolio scores
+slightly higher. The paper's conclusions on valuations and returns hold in
+both periods: the embeddings explain valuations far better than firm
+characteristics, and add to characteristics in explaining returns. In
+predicting fund holdings, unlike in the paper, the best embedding does better
+than the characteristics. As an extension, we study how the 13F institutional holdings
+of S34 could be combined with S12.
 \end{abstract}
 
 \tableofcontents
@@ -152,13 +183,9 @@ extension.}
 \input{sections/managed_portfolio}
 \input{sections/data_validation}
 \input{sections/extension}
-\input{sections/lessons}
 
 \newpage
 \bibliographystyle{jpe}
 \bibliography{bibliography}
-
-\newpage
-\input{sections/appendix}
 
 \end{document}
