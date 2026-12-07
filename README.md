@@ -207,6 +207,67 @@ The look is shared: every script draws with `src/plots/style.py`.
 
 Change a colour, size or font there, not in a figure script.
 
+### Full historical run in the background
+
+The whole pipeline (`uv run doit`, every default task) over a long sample
+takes hours, so run it in the background. Set the sample first in
+`FIXED_SETTINGS` in `src/settings.py` (`START_DATE` and `END_DATE`), for
+example `datetime(2005, 1, 1)` to `datetime(2022, 12, 31)` for the paper's
+sample. Then, from the project folder:
+
+```bash
+PYTHONUNBUFFERED=1 nohup caffeinate -ims uv run doit --continue > ~/doit_p16_$(date +%Y%m%d_%H%M).log 2>&1 &
+echo $!
+```
+
+- `nohup` keeps the run going if the terminal closes, and `caffeinate -ims`
+  keeps the Mac awake (macOS only). It works on AC power only and does not stop
+  sleep when the lid closes, so keep the Mac plugged in with the lid open.
+- `--continue` keeps running the tasks that do not depend on a failed one,
+  instead of stopping at the first failure.
+- `PYTHONUNBUFFERED=1` writes the output to the log as it comes, not in blocks.
+- Do not switch branches or edit the code while it runs: doit reads the files
+  on disk at each task.
+
+Follow the run:
+
+```bash
+tail -f ~/doit_p16_*.log                   # the output as it comes (Ctrl-C stops following, not the run)
+pgrep -fl "doit --continue"                # is it still running?
+grep -E "^\.  " ~/doit_p16_*.log | tail -1  # the last task started
+grep -nE "Traceback|TaskFailed|TaskError" ~/doit_p16_*.log  # failures
+pkill -f "doit --continue"                 # stop the run
+```
+
+In the log, a line starting with `.  ` is a task that ran, and a line starting
+with `-- ` is a task that was up to date. The run is over when the last task,
+`run_pytest`, prints its summary.
+
+For reference, a first run from scratch of 2005Q1–2022Q4 (72 quarters, nothing
+cached) took about 2 h 45 min on a laptop (December 2026). The times are
+approximate, read from the times the outputs were written, in the order doit
+ran the tasks:
+
+| Step (doit tasks) | Time | Per quarter |
+|---|---|---|
+| S12 pull from WRDS, one file per year, and CRSP (`s12_year`, `crsp`) | 22 min | — |
+| S12 cleaning and validation (`s12_quarter`, `s12`) | 4.5 min | 4 s |
+| JKP pull and cleaning (`jkp`) | 3 min | — |
+| Preprocessing (`preprocess`) | 2 min | 1.5 s |
+| RS embeddings, four models (`rs_embeddings`) | 8 min | 7 s |
+| Placebo embeddings (`placebo_embeddings`) | 30 s | < 1 s |
+| RS-L embeddings, K = 4, 6 and 10 (`rs_l_embeddings`) | 1 h 33 min | 75 s, more in the later quarters |
+| Relative valuation, with the text embeddings of 2022Q4 (`relative_valuation`, `text_embeddings`, `text_embeddings_k`) | 17 min | 14 s |
+| Monthly firm data and return comovement (`firm_monthly`, `return_comovement`) | 7 min | 5 s |
+| Managed portfolio, 2022Q4 (`managed_portfolio`) | 3 min | — |
+| Figures, tables and examples (`figures`, `tables`, `summary_stats`, `example_plot`) | 15 s | — |
+| Notebooks, LaTeX and the ChartBook site (`run_notebooks`, `compile_latex_docs`, `build_chartbook_site`) | 1.5 min | — |
+| Tests (`run_pytest`) | 2.5 min | — |
+
+The RS-L embeddings take more than half of the run. The WRDS pull depends on
+the connection and on the load on WRDS. A later run only does the tasks whose
+inputs changed, so it is much shorter.
+
 ## Setup
 
 This project uses [uv](https://docs.astral.sh/uv/) for dependency management.
