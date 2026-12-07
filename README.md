@@ -1,5 +1,4 @@
-P16. Asset and Investor Embeddings
-==================================
+# P16. Asset and Investor Embeddings
 
 ## What the project is about
 
@@ -25,19 +24,50 @@ the documentation site is at
 
 Team: Juan de Haro, Shuxin Zhang, Yanne Guo, Zonglin Li.
 
+## Setup
+
+1. Install the environment with [uv](https://docs.astral.sh/uv/):
+
+   ```bash
+   uv sync --locked
+   ```
+
+2. Copy [`.env.example`](.env.example) to `.env` and set `WRDS_USERNAME`, your
+   WRDS account. `OPENAI_API_KEY` and `COHERE_API_KEY` are only needed for the
+   text embeddings. On Windows, also set `USER`. Git ignores `.env`. The sample
+   dates are fixed in `src/settings.py`; setting them in `.env` or on the
+   command line raises an error.
+
+3. To compile the report, install a LaTeX distribution such as TeX Live.
+
+Run the pipeline:
+
+```bash
+uv run doit                  # replication and update, from the WRDS pulls to the report; a first run takes about 3 hours
+uv run doit data_comparison  # the extension, left out of the default run because it needs S34
+uv run doit list             # every task, to run one by name
+```
+
+Tests and formatting, which CI also runs on every push:
+
+```bash
+uv run pytest
+uv run ruff check . --fix
+uv run ruff format .
+```
+
+Publish the documentation site:
+
+```bash
+uv run doit build_chartbook_site
+uv run python src/publish_site.py
+```
+
 ## Replicate
 
 We replicate Figures 3–7 and 9–13 and Table 2 of the paper. RS-L, Word2Vec and
 PS-BERT are not replicated in the managed portfolio benchmark (Figures 12 and
 13).
-
-The default run builds everything, from the WRDS pulls to the report (see
-[Setup](#setup) for WRDS access):
-
-```bash
-uv run doit          # the whole pipeline; a first run takes a few hours
-uv run doit list     # the tasks, to run one by name
-```
 
 The pipeline goes S12, CRSP and JKP data → common sample (`preprocess`) →
 embeddings → benchmarks (`relative_valuation`, `return_comovement`,
@@ -51,10 +81,9 @@ share their style through `src/plots/style.py`.
 ## Update
 
 The update makes the same outputs, in the same way, over 2023Q1–2025Q4, with
-2025Q4 as the single cross section. The default run builds it with the
-replication. Its outputs have `_update` added to the folder name, for example
-`_output/figures/figure09_return_comovement_update/`. Each figure script takes
-`--period replication|update`.
+2025Q4 as the single cross section. Its outputs have `_update` added to the
+folder name, for example `_output/figures/figure09_return_comovement_update/`.
+Each figure script takes `--period replication|update`.
 
 ## Extension
 
@@ -68,44 +97,6 @@ The extension agreed at the consultation has two parts:
    in S12, such as Vanguard), and compare relative valuation with S12-only and
    S34-only embeddings.
 
-The default run leaves S34 out, so run the extension by name:
-
-```bash
-uv run doit data_comparison
-```
-
 Its tables and figures go in `_output/data_comparison/`, and the report's
 Extension section is
 [`reports/sections/data_comparison.tex`](reports/sections/data_comparison.tex).
-
-## Setup
-
-Install the environment with [uv](https://docs.astral.sh/uv/):
-
-```bash
-uv sync --locked
-```
-
-Copy [`.env.example`](.env.example) to `.env` and set `WRDS_USERNAME` (your
-WRDS account; Git ignores `.env`). `OPENAI_API_KEY` and `COHERE_API_KEY` are
-only needed for the text embeddings. On Windows, also set `USER`. The sample
-dates are fixed in `src/settings.py`; setting them in `.env` or on the command
-line raises an error.
-
-Compiling the report needs a LaTeX distribution such as TeX Live.
-
-Tests and formatting, which CI also runs on every push:
-
-```bash
-uv run pytest
-uv run ruff check . --fix
-uv run ruff format .
-```
-
-To publish the documentation site, build it and push it to the site
-repository:
-
-```bash
-uv run doit build_chartbook_site
-uv run python src/publish_site.py
-```
