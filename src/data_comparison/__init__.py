@@ -55,7 +55,7 @@ to DATA_DIR/embeddings_s34/, and every table and figure to
 OUTPUT_DIR/data_comparison/.
 
 Run and check: `uv run doit data_comparison` builds the extension and the team's
-relative valuation that its checks read. It is also part of the default `doit`
+relative valuation that its checks read. It is not part of the default `doit`
 run. The validation tests skip without the WRDS outputs, as in CI.
 - tests/test_validation_sample_counts.py: in Table B, the counts never rise
   within a section, and the cleaning and preprocessing layers agree.
