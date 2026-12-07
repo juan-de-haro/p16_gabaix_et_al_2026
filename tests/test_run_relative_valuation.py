@@ -1,3 +1,5 @@
+"""Test valuation inputs, quarterly results and sample summaries with synthetic data."""
+
 import hashlib
 import json
 
