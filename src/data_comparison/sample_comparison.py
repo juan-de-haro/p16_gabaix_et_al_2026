@@ -50,7 +50,7 @@ OUT_DIR = Path(config("OUTPUT_DIR")) / "data_comparison"
 QUARTER = str(pd.Period(PAPER_CROSS_SECTION_QUARTER, freq="Q"))
 # Our sample, START_DATE to END_DATE in settings.py, for the rules that name it.
 SAMPLE = QUARTERS[0] if len(QUARTERS) == 1 else f"{QUARTERS[0]}-{QUARTERS[-1]}"
-# The compared quarters follow the paper's window when the sample covers it.
+# Applied when the compared quarters are the paper's whole sample period.
 PERIOD_STATUS = (
     "Applied" if (QUARTERS[0], QUARTERS[-1]) == REPLICATION_QUARTERS else "Adapted"
 )

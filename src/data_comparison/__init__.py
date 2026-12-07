@@ -13,7 +13,7 @@ quarters of the year of the paper's cross section, 2022Q1-2022Q4. Two parts use
 other quarters.
 - The coverage figure spans the full history of the tables committed to design/,
   2002Q1-2025Q4 for both sources.
-  A shaded band marks the update after the paper's sample period.
+  A shaded band marks the update period (UPDATE_QUARTERS in settings.py).
 - The overlap audit covers the sample quarters inside the S12TYPE5 mapping
   window, 2021Q1-2023Q4.
 

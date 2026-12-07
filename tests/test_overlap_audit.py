@@ -153,7 +153,8 @@ def test_main_writes_the_three_outputs(tmp_path):
 
     latex = (out / "overlap_audit.tex").read_text(encoding="utf-8")
     assert r"\textit{Manager-firm groups}" in latex
-    assert r"by more than 1\%" in latex
+    assert "Smaller of S12 and S34 value in common groups (of S12 value)" in latex
+    assert "Funds in the S12TYPE5 snapshot" not in latex  # the key statistics only
     # Every dollar and percent sign is escaped.
     assert not re.search(r"(?<!\\)[$%]", latex)
 

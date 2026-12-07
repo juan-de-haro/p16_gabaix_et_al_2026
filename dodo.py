@@ -1489,6 +1489,52 @@ def task_relative_valuation():
     }
 
 
+# The extension's outputs that notebook 08 reads (_data_comparison_notebook_state).
+DATA_COMPARISON_NOTEBOOK_OUTPUTS = (
+    "sample_rules.parquet",
+    "sample_counts.parquet",
+    "overlap_audit.parquet",
+    "source_comparison.parquet",
+    "source_comparison_summary.parquet",
+)
+
+
+def _data_comparison_notebook_deps():
+    """Inputs of the notebook on the data-comparison extension (08): its code and
+    the committed history tables. The extension's outputs are not file_deps (see
+    _data_comparison_notebook_state)."""
+    from data_comparison import coverage_history
+
+    return [spec["path"] for spec in coverage_history.SOURCES.values()] + [
+        "src/data_comparison/coverage_history.py",
+        "src/data_comparison/overlap_audit.py",
+        "src/data_comparison/source_comparison.py",
+    ]
+
+
+def _data_comparison_notebook_state():
+    """The extension's outputs, for notebook 08's `uptodate`.
+
+    Not file_deps: they are targets of the extension's tasks, which pull and
+    clean S34 and are not in the default run, so doit would run them to build
+    the notebook. With config_changed, the notebook runs again when the
+    extension is run or its outputs are deleted, and never triggers it. Without
+    the outputs, the notebook skips the sections that read them.
+    """
+    import hashlib
+
+    from data_comparison.source_comparison import OUT_DIR
+
+    return {
+        name: (
+            hashlib.sha256((OUT_DIR / name).read_bytes()).hexdigest()
+            if (OUT_DIR / name).exists()
+            else "missing"
+        )
+        for name in DATA_COMPARISON_NOTEBOOK_OUTPUTS
+    }
+
+
 def _text_notebook_deps(model):
     """Inputs of the notebooks on the Figure 7 text reductions (02, 03)."""
     from benchmarks.relative_valuation.run_relative_valuation import (
@@ -1559,12 +1605,17 @@ NOTEBOOK_DEPS = {
         "src/benchmarks/relative_valuation/cohere_reductions.py",
         "src/plots/text_reduction_figures.py",
     ],
+    "07_validate_s34.ipynb.py": _data_comparison_notebook_deps()
+    + ["src/data_comparison/sample_comparison.py"],
+    "08_data_comparison.ipynb.py": _data_comparison_notebook_deps(),
 }
 
 # Inputs that must not be file_deps (see _openai_check_state): the notebook
 # runs again when the value changes.
 NOTEBOOK_STATE = {
     "03_openai_embedding_dimensions.ipynb.py": _openai_check_state,
+    "07_validate_s34.ipynb.py": _data_comparison_notebook_state,
+    "08_data_comparison.ipynb.py": _data_comparison_notebook_state,
 }
 
 notebook_tasks = {
@@ -1739,6 +1790,16 @@ def task_sample_period_macros():
 
 def task_compile_latex_docs():
     """Compile the project report, reports/report.tex, to a PDF."""
+    import hashlib
+
+    from doit.tools import config_changed
+
+    from data_comparison import (
+        coverage_history,
+        overlap_audit,
+        sample_comparison,
+        source_comparison,
+    )
     from settings import PAPER_FIGURES, PAPER_TABLES, PERIODS, output_name
 
     # The project report. Its sections are in reports/sections/; it includes
@@ -1750,6 +1811,26 @@ def task_compile_latex_docs():
         "./reports/my_common_header.sty",
         "./reports/bibliography.bib",
     ]
+    # The extension's tables, figures and captions that sections/data_comparison.tex
+    # reads: the .tex and .pdf outputs of its tasks. They are not file_deps: the
+    # extension needs S34, which the default run leaves out, so doit would run it
+    # to build the report. With config_changed, the report is compiled again when
+    # the extension is run or its outputs are deleted, and never triggers it.
+    extension = {
+        name: (
+            hashlib.sha256((module.OUT_DIR / name).read_bytes()).hexdigest()
+            if (module.OUT_DIR / name).exists()
+            else "missing"
+        )
+        for module in (
+            sample_comparison,
+            coverage_history,
+            overlap_audit,
+            source_comparison,
+        )
+        for name in module.OUTPUT_FILES
+        if name.endswith((".tex", ".pdf"))
+    }
     yield {
         "name": "report",
         "actions": [
@@ -1775,6 +1856,7 @@ def task_compile_latex_docs():
                 for n in (output_name(name, period) for name in names)
             ],
         ],
+        "uptodate": [config_changed(extension)],
         "targets": ["./reports/report.pdf"],
         "clean": True,
     }

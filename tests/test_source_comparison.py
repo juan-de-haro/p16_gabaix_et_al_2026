@@ -130,6 +130,13 @@ def test_outputs(results, tmp_path):
     assert "| RS-L-Min | 2 |" in (tmp_path / "source_comparison.md").read_text()
 
 
+def test_the_latex_summary_has_one_column_group_per_k(results):
+    latex = sc.to_latex(sc.summarize(results))
+    rs = results[results["model"].isin(sc.RS_VARIANTS)]
+    assert latex.count(r"\multicolumn{3}{c}") == rs["n_dimensions"].nunique()
+    assert "Placebo" in latex and "Chars" in latex
+
+
 def test_newey_west():
     assert [sc.newey_west_lags(n) for n in (21, 24, 27, 72)] == [2, 2, 2, 3]
     assert np.isnan(sc.newey_west_se(np.ones(sc.MIN_NW_QUARTERS - 1)))
@@ -174,7 +181,16 @@ def test_outputs_over_several_quarters(panel, tmp_path):
     assert sorted(f.name for f in tmp_path.iterdir()) == sorted(sc.OUTPUT_FILES)
     markdown = (tmp_path / "source_comparison.md").read_text()
     assert "the 16 quarters 2009Q1 to 2012Q4" in markdown and " [" in markdown
-    assert r"\%" in (tmp_path / "source_comparison.tex").read_text()
+    latex = (tmp_path / "source_comparison.tex").read_text()
+    assert "[" in latex  # the Newey-West SE under S12 - S34
+    latex_note = (tmp_path / "source_comparison_note.tex").read_text()
+    assert "Newey-West" in latex_note and "S12 $-$ S34" in latex_note
+    assert "S12 ahead" not in latex_note  # the LaTeX table has no such column
+    span = (tmp_path / "source_comparison_span.tex").read_text()
+    assert span == "the 16 quarters 2009Q1--2012Q4%\n"
+    findings = (tmp_path / "source_comparison_findings.tex").read_text()
+    assert findings.startswith("Over the 16 compared quarters, S12 scores higher")
+    assert r"94\% of the quarter--variant pairs at $K = 1$" in findings  # 15 of 16
 
 
 def test_numbers_have_no_minus_sign_on_zero():

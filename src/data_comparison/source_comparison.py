@@ -49,7 +49,11 @@ Outputs, in OUTPUT_DIR/data_comparison/:
     source_comparison.parquet          one row per quarter, model and K
     source_comparison_summary.parquet  the average over the quarters, by model and K
     source_comparison.md               the summary table, then S12 - S34 by quarter
-    source_comparison.tex              the summary table; its note names the quarters
+    source_comparison.tex              the summary table, one column group per K
+    source_comparison_note.tex         its note, which names the quarters
+    source_comparison_span.tex         the quarters averaged, for the captions
+    source_comparison_findings.tex     a sentence for the report: in what share
+                                       of quarters S12 scores higher, by K
     source_comparison.png, .pdf        S12 and S34 bars by RS variant, at every K
 
 Usage (from the project root):
@@ -82,7 +86,7 @@ from benchmarks.relative_valuation.run_relative_valuation import (
 from data_comparison.s34_embeddings import output_paths as s34_embedding_paths
 from embeddings.make_rs_embeddings import file_sha256
 from holdings_pipeline.preprocess_s34 import QUARTERS
-from settings import config
+from settings import REPLICATION_QUARTERS, config
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUT_DIR = Path(config("OUTPUT_DIR")) / "data_comparison"
@@ -92,6 +96,9 @@ OUTPUT_FILES = (
     f"{NAME}_summary.parquet",
     f"{NAME}.md",
     f"{NAME}.tex",
+    f"{NAME}_note.tex",
+    f"{NAME}_span.tex",
+    f"{NAME}_findings.tex",
     f"{NAME}.png",
     f"{NAME}.pdf",
 )
@@ -390,23 +397,95 @@ def to_markdown(summary, results):
     return "\n".join(lines) + "\n"
 
 
-def to_latex(summary, quarters):
-    """The summary as a LaTeX tabular (booktabs)."""
+def to_latex(summary):
+    """The summary as a LaTeX tabular (booktabs), one column group per K.
+
+    Under S12 - S34 come its paired bootstrap SE, in parentheses, and its
+    Newey-West SE, in brackets. Beta and Chars, which do not depend on K, come
+    last. The note is a file of its own (NAME_note.tex), so that the report can
+    set it under the table at the full width.
+    """
+    ks = sorted(
+        summary.loc[summary["model"].isin(RS_VARIANTS), "n_dimensions"].unique()
+    )
+    cells = summary.set_index(["model", "n_dimensions"])
+    groups = " & ".join(rf"\multicolumn{{3}}{{c}}{{$K = {k}$}}" for k in ks)
     lines = [
-        r"\begin{tabular}{lrrrrr}",
+        r"\begin{tabular}{l" + "rrr" * len(ks) + "}",
         r"\toprule",
-        r"Model & $K$ & S12 & S34 & S12 $-$ S34 (SE) [NW SE] & S12 ahead \\",
+        rf" & {groups} \\",
+        " ".join(rf"\cmidrule(lr){{{2 + 3 * i}-{4 + 3 * i}}}" for i in range(len(ks))),
+        "Model & " + " & ".join([r"S12 & S34 & S12 $-$ S34"] * len(ks)) + r" \\",
         r"\midrule",
     ]
-    lines += [
-        " & ".join(_cells(r)).replace("%", r"\%") + r" \\" for r in summary.itertuples()
-    ]
-    lines += [
-        r"\bottomrule",
-        rf"\multicolumn{{6}}{{p{{11cm}}}}{{\footnotesize {note(quarters)}}} \\",
-        r"\end{tabular}",
-    ]
+    for model in [*RS_VARIANTS, "placebo"]:
+        values, ses, nws = [LABELS.get(model, model)], [""], [""]
+        for k in ks:
+            if (model, k) not in cells.index:
+                values += ["", "", ""]
+                ses += ["", "", ""]
+                nws += ["", "", ""]
+                continue
+            r = cells.loc[(model, k)]
+            has_se = not np.isnan(r["difference_se"])
+            has_nw = not np.isnan(r["difference_se_nw"])
+            values += [
+                _fmt(r["s12_rv"]),
+                _fmt(r["s34_rv"]),
+                _fmt(r["difference"]) if has_se else "",
+            ]
+            ses += ["", "", f"({_fmt(r['difference_se'])})" if has_se else ""]
+            nws += ["", "", f"[{_fmt(r['difference_se_nw'])}]" if has_nw else ""]
+        lines.append(" & ".join(values) + r" \\")
+        extra = [row for row in (ses, nws) if any(row[1:])]
+        for i, row in enumerate(extra):
+            lines.append(
+                " & ".join(row) + (r" \\[2pt]" if i == len(extra) - 1 else r" \\")
+            )
+    baselines = summary[summary["model"].isin(["beta", "chars"])]
+    if not baselines.empty:
+        lines.append(r"\midrule")
+        for r in baselines.itertuples():
+            label = f"{LABELS.get(r.model, r.model)} ({int(r.n_dimensions)})"
+            rest = [""] * (3 * len(ks) - 2)
+            values = [label, _fmt(r.s12_rv), _fmt(r.s34_rv), *rest]
+            lines.append(" & ".join(values) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
     return "\n".join(lines) + "\n"
+
+
+def latex_note(quarters):
+    """The note of the LaTeX summary table, which has no S12 ahead column."""
+    return note(quarters, ahead=False).replace("S12 - S34", r"S12 $-$ S34") + "\n"
+
+
+def span_latex(quarters):
+    """The quarters averaged, for the report's captions, e.g. "the 4 quarters
+    2022Q1--2022Q4". It ends with % so that no space
+    follows it where the report inputs it."""
+    first, last = min(quarters), max(quarters)
+    text = first if first == last else f"the {len(quarters)} quarters {first}--{last}"
+    if (first, last) == tuple(REPLICATION_QUARTERS):
+        text += ", the paper's sample period"
+    return text + "%\n"
+
+
+def findings(summary):
+    """A sentence for the report, from the data: in what share of the quarter and
+    RS variant pairs S12 scores higher than S34, by K, over the compared quarters."""
+    rs = summary[summary["model"].isin(RS_VARIANTS)]
+    if rs.empty:
+        return ""
+    shares = [
+        (k, f"{share:.0%}".replace("%", r"\%"))
+        for k, share in rs.groupby("n_dimensions")["s12_ahead"].mean().items()
+    ]
+    parts = [f"{shares[0][1]} of the quarter--variant pairs at $K = {shares[0][0]}$"]
+    parts += [f"{share} at $K = {k}$" for k, share in shares[1:]]
+    text = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    n = int(rs["n_quarters"].max())
+    quarters = f"{n} compared quarter" + ("" if n == 1 else "s")
+    return f"Over the {quarters}, S12 scores higher than S34 in {text}."
 
 
 def figure(summary):
@@ -440,7 +519,10 @@ def write_outputs(results, summary, out_dir=OUT_DIR):
     quarters = sorted(results["quarter"].unique())
     outputs = {
         f"{NAME}.md": to_markdown(summary, results),
-        f"{NAME}.tex": to_latex(summary, quarters),
+        f"{NAME}.tex": to_latex(summary),
+        f"{NAME}_note.tex": latex_note(quarters),
+        f"{NAME}_span.tex": span_latex(quarters),
+        f"{NAME}_findings.tex": findings(summary) + "\n",
     }
     for name, text in outputs.items():
         (out_dir / name).write_text(text, encoding="utf-8")
