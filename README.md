@@ -273,8 +273,8 @@ ran the tasks:
 | Monthly firm data and return comovement (`firm_monthly`, `return_comovement`) | 7 min | 5 s |
 | Managed portfolio, 2022Q4 (`managed_portfolio`) | 3 min | — |
 | Figures, tables and examples (`figures`, `tables`, `summary_stats`, `example_plot`) | 15 s | — |
-| Notebooks, LaTeX and the ChartBook site (`run_notebooks`; `chartbook run paper` and `chartbook run docs`) | 1.5 min | — |
-| Tests (`chartbook run test`) | 2.5 min | — |
+| Notebooks, LaTeX and the ChartBook site (`run_notebooks`, `compile_latex_docs`, `build_chartbook_site`) | 1.5 min | — |
+| Tests (`run_pytest`) | 2.5 min | — |
 
 The RS-L embeddings take more than half of the run. The WRDS pull depends on
 the connection and on the load on WRDS. A later run only does the tasks whose
@@ -356,14 +356,15 @@ uv run chartbook run          # runs `doit`, then checks that every declared out
 uv run chartbook run --check  # checks the manifest, builds nothing
 ```
 
-`doit` alone builds the results only (`default_tasks` in `dodo.py`). The rest
-are named scripts of `chartbook.toml`:
+`chartbook run` runs `doit`, every default task (`default_tasks` in
+`dodo.py`): the whole pipeline, the report, the ChartBook site and the tests,
+like `uv run doit`. The named scripts of `chartbook.toml` run one part:
 
 | Command | Runs |
 |---|---|
-| `uv run chartbook run test` | `doit run_pytest` |
 | `uv run chartbook run paper` | `doit compile_latex_docs` (the report, with its macros, and the examples) |
 | `uv run chartbook run docs` | `doit build_chartbook_site` |
+| `uv run chartbook run test` | `doit run_pytest` |
 
 Read a declared output from Python by its name, e.g.
 `data.load("preprocessed_holdings")` (`from chartbook import data`); a glob of
@@ -379,8 +380,11 @@ by other pipelines; `chartbook run` does not do it.
 
 ## Documentation site (ChartBook)
 
-`uv run chartbook run docs` (or `uv run chartbook docs build -f`)
-builds the site into `docs/`. That folder is generated and ignored by Git, so
+`uv run doit build_chartbook_site` (or `uv run chartbook run docs`) builds the
+site into `docs/`. It first runs the tasks that write the outputs declared in
+`chartbook.toml` (the site checks that they exist), skipping those that are up
+to date. `uv run chartbook docs build -f` builds the site alone, from what is
+already there. That folder is generated and ignored by Git, so
 never edit it: every build replaces it. The content comes from these sources:
 
 | To change | Edit |
@@ -403,8 +407,8 @@ docs_path = "./docs_src/dataframes/my_table.md"
 name = "My chart"
 description = "One-line summary"
 dataframe = "my_table"               # key of the dataframe it plots
-path = "./_output/my_chart.html"     # charts must be HTML: for a matplotlib PNG,
-                                     # add chart_html_action to its doit task
+path = "./_output/my_chart.html"     # charts must be HTML: task_figures writes
+                                     # <name>.html around each figure's PNG
 docs_path = "./docs_src/charts/my_chart.md"
 ```
 

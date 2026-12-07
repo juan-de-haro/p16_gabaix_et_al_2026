@@ -8,8 +8,9 @@ os_compatibility = ["Windows", "Linux", "macOS"]
 requires_chartbook = ">=0.6.0"
 
 # `chartbook run` runs `build` and fails if it did not write every path declared
-# below. `build` makes the results only (DOIT_CONFIG["default_tasks"] in
-# dodo.py); the rest are named scripts, run with `chartbook run <name>`.
+# below. `build` is `doit`, every default task (DOIT_CONFIG["default_tasks"] in
+# dodo.py): the pipeline, the report, the site and the tests. The other scripts
+# run one part, with `chartbook run <name>`.
 [scripts]
 build = "doit"
 test = "doit run_pytest"

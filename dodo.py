@@ -47,15 +47,15 @@ DOIT_CONFIG = {
         "text_embeddings",
         "text_embeddings_k",
         "tables",
+        "sample_period_macros",
+        # The provisional S12/S34 pilot (holdings_provisional,
+        # firm_characteristics) is left out. Run it by name.
+        "summary_stats",
+        "example_plot",
         "run_notebooks",
-        # Results only: `doit` is the build of `chartbook run`, which checks
-        # that it wrote everything chartbook.toml declares. The provisional
-        # S12/S34 pilot (holdings_provisional, firm_characteristics) is left
-        # out. Run it by name. The rest are scripts of chartbook.toml:
-        #   chartbook run paper   compile_latex_docs (with the macros of the
-        #                         report and the example figure and tables)
-        #   chartbook run docs    build_chartbook_site
-        #   chartbook run test    run_pytest
+        "compile_latex_docs",
+        "build_chartbook_site",
+        "run_pytest",
     ],
 }
 
@@ -1661,7 +1661,23 @@ def task_build_chartbook_site():
         ],  # Use docs as build destination
         "targets": sphinx_targets,
         "file_dep": file_dep,
+        # Every task that writes an output declared in chartbook.toml: the site
+        # checks that they exist, so running this task alone builds them first
+        # (the up-to-date ones are skipped).
         "task_dep": [
+            "s12",
+            "jkp",
+            "firm_monthly",
+            "preprocess",
+            "rs_embeddings",
+            "rs_l_embeddings",
+            "placebo_embeddings",
+            "text_embeddings",
+            "relative_valuation",
+            "return_comovement",
+            "managed_portfolio",
+            "figures",
+            "tables",
             "run_notebooks",
         ],
         "clean": True,
