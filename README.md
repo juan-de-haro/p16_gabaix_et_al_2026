@@ -43,10 +43,17 @@ Team: Juan de Haro, Shuxin Zhang, Yanne Guo, Zonglin Li.
 Run the pipeline:
 
 ```bash
-uv run doit                  # replication and update, from the WRDS pulls to the report; a first run takes about 3 hours
-uv run doit data_comparison  # the extension, left out of the default run because it needs S34
+uv run doit data_comparison  # extension first; needs S34 and the 2022 comparison inputs
+uv run doit                  # replication, update, report and local ChartBook
 uv run doit list             # every task, to run one by name
 ```
+
+The extension is not part of the default run. Build it before the report so its
+tables and figures are available when LaTeX reads them. A full first run can
+take several hours and depends on WRDS and embedding inputs; the previously
+recorded approximately three-hour run covered 2005Q1–2022Q4, not the full
+2005Q1–2025Q4 sample. Check the generated report for pending items and missing
+exhibits; a successful CI run does not establish a complete real-data build.
 
 Tests and formatting, which CI also runs on every push:
 
@@ -62,6 +69,10 @@ Publish the documentation site:
 uv run doit build_chartbook_site
 uv run python src/publish_site.py
 ```
+
+Before publishing, inspect the generated site for licensed row-level data and
+run the public-site checks provided by the final merged ChartBook configuration.
+The public Pages repository must contain only reviewed outputs.
 
 ## Replicate
 
@@ -85,6 +96,11 @@ The update makes the same outputs, in the same way, over 2023Q1–2025Q4, with
 folder name, for example `_output/figures/figure09_return_comovement_update/`.
 Each figure script takes `--period replication|update`.
 
+The report also includes a separate frozen-embedding valuation experiment: it
+holds the 2022Q4 embeddings fixed while evaluating later quarters. It is not a
+substitute for every model and benchmark in the full update. See
+[`design/frozen_valuation_update/README.md`](design/frozen_valuation_update/README.md).
+
 ## Extension
 
 The extension agreed at the consultation has two parts:
@@ -93,9 +109,11 @@ The extension agreed at the consultation has two parts:
    whole replication and update on Thomson Reuters S12 mutual fund holdings.
 2. **How S34 could have been integrated.** S34 holds the 13F filings of every
    institution. We compare the S12 and S34 samples with the paper's, measure
-   how far the two sources overlap (S34 includes fund families that are also
-   in S12, such as Vanguard), and compare relative valuation with S12-only and
-   S34-only embeddings.
+   potential overlap (S34 includes fund families also in S12), and compare
+   relative valuation with S12-only and S34-only embeddings. The valuation
+   comparison covers 2022Q1–2022Q4. The overlap audit is limited by the
+   2021Q1–2023Q4 fund–manager mapping and does not establish actual duplicated
+   holdings; the coverage history uses a wider period.
 
 Its tables and figures go in `_output/data_comparison/`, and the report's
 Extension section is
