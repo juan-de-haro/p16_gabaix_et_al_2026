@@ -10,9 +10,12 @@ embeddings of firms' text) on three benchmarks that need a single cross
 section of data: relative valuation, return comovement, and a managed
 portfolio prediction task.
 
-Our assignment was to replicate the paper's Figures 3--7 and 9--13 and its
-Table~2, to update them with the data that came out after the paper, and to
-deliver the extension agreed at the consultation (Section~\ref{sec:extension}).
+Our assignment was to replicate the paper's Figures 3 and 4 (the variation in
+holdings the embeddings explain), Figures 5 and 6 (relative valuation),
+Figure 9 (return comovement) and Figure 12 (managed portfolio); to update them
+with the data that came out after the paper; and to deliver the extension
+agreed at the consultation (Section~\ref{sec:extension}). Beyond the
+assignment, we also provide Figures 7, 10 and 11 and Table~2.
 The paper uses FactSet holdings; we use Thomson Reuters S12 mutual fund
 holdings from WRDS.
 
@@ -23,14 +26,44 @@ outputs are computed as in the paper and compared with the paper's values. The
 outputs, computed in the same way on new data, tell us whether the paper's
 results hold out of sample.
 
-\placeholder{One paragraph with the main findings, every number a macro: how
-many of the replicated figures match within tolerance, whether the ranking of
-models holds in the update over \UpdatePeriod{}, and the extension's result.}
+We judge the replication by whether the paper's conclusions hold, and by how
+far our scores are from the paper's (Section~\ref{sec:replication-approach}). The variation in holdings that the
+embeddings explain is close to the paper's: within \FindFigThreeMaxGap{} at
+every dimension in Figure~3, and within \FindFigFourMaxGap{} at every point
+the paper reports in Figure~4. On the benchmarks, our ranking of the models
+agrees with the paper's, with a rank correlation between \FindRankPaperLow{}
+and \FindRankPaperHigh{} across Figures 5, 6, 9 and 12, but some levels
+differ. In relative valuation, every embedding, even the weakest
+(\FindRVWeakest{}), explains valuations better than the four characteristics
+(\FindRVChars{}), as in the paper; but our embeddings score \FindRVGapLow{} to
+\FindRVGapHigh{} below the paper's. RS-L-Min scores \FindRVMinBase{} with four
+dimensions, against \FindRVMinBasePaper{} in the paper, and \FindRVMinHigh{}
+with 128. In return comovement, our scores are within \FindRCMaxGap{} of the
+paper's and, as in the paper, the six characteristics (\FindRCChars{}) explain
+returns better than any embedding alone (at most \FindRCBest{}), while adding
+any embedding to them raises the score. In the managed portfolio benchmark,
+the characteristics score as in the paper (\FindMPChars{}, against
+\FindMPCharsPaper{}), but our embeddings score up to \FindMPGapHigh{} higher
+than the paper's, and this changes the conclusion: the best of them
+(\FindMPBest{}) predicts holdings significantly better than the
+characteristics, while in the paper none reaches them (at most
+\FindMPBestPaper{}).
+
+In the update, over \UpdatePeriod{}, the ranking of the models holds: its rank
+correlation with our replication is between \FindRankUpdateLow{} and
+\FindRankUpdateHigh{} in the same four figures, and each of the conclusions
+above holds again. The levels move, without changing them. In relative
+valuation, the characteristics fall to \FindRVCharsUpdate{} while every
+embedding rises, and RS-L-Min with 128 dimensions reaches
+\FindRVMinHighUpdate{}. No return comovement score moves significantly from
+the replication. In the managed portfolio benchmark, every score rises, by
+\FindMPRiseLow{} to \FindMPRiseHigh{}, the characteristics' included.
+\placeholder{The extension's result, once Section~\ref{sec:extension} is
+written.}
 
 The rest of the report describes the data and the pipeline
 (Section~\ref{sec:data}), how we judge a replication
 (Section~\ref{sec:replication-approach}), each benchmark in the paper's order
 (Sections~\ref{sec:embeddings}--\ref{sec:managed-portfolio}), the checks on
-the data (Section~\ref{sec:data-validation}), the extension
-(Section~\ref{sec:extension}), and what went well and what was hard
-(Section~\ref{sec:lessons}).
+the data (Section~\ref{sec:data-validation}), and the extension
+(Section~\ref{sec:extension}).
