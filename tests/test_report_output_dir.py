@@ -6,13 +6,20 @@ from pathlib import Path
 import pytest
 
 
+@pytest.fixture
+def dodo_module(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    import dodo
+
+    return dodo
+
+
 @pytest.mark.skipif(
     not shutil.which("latexmk") or not shutil.which("xelatex"),
     reason="LaTeX unavailable",
 )
-def test_compile_report_uses_configured_output(tmp_path, monkeypatch):
-    import dodo
-
+def test_compile_report_uses_configured_output(tmp_path, monkeypatch, dodo_module):
+    dodo = dodo_module
     reports = tmp_path / "reports"
     reports.mkdir()
     selected = tmp_path / "selected output"
@@ -39,8 +46,6 @@ def test_compile_report_uses_configured_output(tmp_path, monkeypatch):
     assert (reports / "report.pdf").is_file()
 
 
-def test_compile_report_rejects_unsafe_path(tmp_path):
-    import dodo
-
+def test_compile_report_rejects_unsafe_path(tmp_path, dodo_module):
     with pytest.raises(ValueError, match="unsupported"):
-        dodo.compile_report(tmp_path / 'bad"path')
+        dodo_module.compile_report(tmp_path / 'bad"path')
