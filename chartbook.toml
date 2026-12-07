@@ -6,6 +6,8 @@ maintainer = "Juan de Haro, Shuxin Zhang, Yanne Guo, Zonglin Li"
 contributors = ["Juan de Haro", "Shuxin Zhang", "Yanne Guo", "Zonglin Li"]
 os_compatibility = ["Windows", "Linux", "macOS"]
 requires_chartbook = ">=0.6.0"
+# The site's front page; README.md stays the guide for developers.
+readme = "./docs_src/home.md"
 
 # `chartbook run` runs `build` and fails if it did not write every path declared
 # below. `build` is `doit`, every default task (DOIT_CONFIG["default_tasks"] in

@@ -12,7 +12,11 @@ by itself. It is in the plotted values (`drawn` = false) but not in the figure,
 as in the paper. The whiskers are ±1.96 bootstrap standard errors across test
 firms, and the short dark marks are the paper's values.
 
-Made by `doit figures:figure10_return_comovement_emb_plus_chars`
-(`src/plots/plot_figure10.py`) from the dataframe `return_comovement_results`.
-It writes the PNG, a PDF and the plotted values to
-`_output/figures/figure10_return_comovement_emb_plus_chars/`.
+The scores pool the months of the period, as in Figure 9: return quarters
+2005Q2–2022Q4 in the replication, 2023Q2–2025Q4 in the update.
+
+Made by `doit figures:figure10_return_comovement_emb_plus_chars` and, for the update,
+`doit figures:figure10_return_comovement_emb_plus_chars_update` (`src/plots/plot_figure10.py` with
+`--period`).
+Both read the dataframe `return_comovement_results` and write the PNG, a PDF
+and the plotted values to their folder in `_output/figures/`.

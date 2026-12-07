@@ -10,18 +10,18 @@
 
 ## Sample period
 
-One build covers the S12 holdings from **2002Q1 to 2025Q4**, and it serves
-both the replication and the update. There are no separate builds.
+One build covers the S12 holdings from **2005Q1 to 2025Q4**, and it serves
+both periods of the report. There are no separate builds.
 
 | Output | Replication | Update |
 |--------|-------------|--------|
-| Figure 3 and the benchmarks of Figures 5, 6 and 9–11 | Averages over the quarters of the paper's window, 2005Q1–2022Q4 | The same outputs over the full sample, through 2025Q4 |
-| Figures 4, 7, 12 and 13, and Table 2 | A single cross section, 2022Q4, as in the paper | A later quarter of the sample |
+| Figure 3 and the benchmarks of Figures 5, 6 and 9–11 | Averages over 2005Q1–2022Q4, the paper's sample (return quarters 2005Q2–2022Q4) | Averages over 2023Q1–2025Q4 (return quarters 2023Q2–2025Q4) |
+| Figures 4, 7, 12 and 13, and Table 2 | A single cross section, 2022Q4, as in the paper | A single cross section, 2025Q4 |
 
-The sample is set once in `src/settings.py` (`FIXED_SETTINGS`). The paper's
-windows are separate constants in the same file (`PAPER_SAMPLE_QUARTERS` and
-`PAPER_CROSS_SECTION_QUARTER`), so the replicated figures stay comparable with
-the paper whatever the sample.
+The sample is fixed in `src/settings.py` (`FIXED_SETTINGS`), and so are the two
+periods (`PERIODS`). Each figure and table is drawn once per period; the
+update's have `_update` added to their name. Both are compared with the
+paper's values.
 
 ## Success criteria
 

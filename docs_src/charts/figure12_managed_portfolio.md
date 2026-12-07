@@ -1,7 +1,8 @@
 Reproduces Figure 12 of Gabaix, Koijen, Richmond and Yogo (Section 7.3), the
-managed portfolio benchmark, in 2022Q4, the only quarter the paper reports.
-Each model predicts the second largest position of 1,067 held-out S12 funds
-from their other positions.
+managed portfolio benchmark, in a single cross section: 2022Q4, the only
+quarter the paper reports, in the replication, and 2025Q4 in the update. Each
+model predicts the second largest position of held-out S12 funds from their
+other positions (1,067 funds in 2022Q4, 1,005 in 2025Q4).
 
 The MP score (eq. 19) is 0 for a uniform guess and 1 for a perfect one. Our
 `mp` uses the candidate-normalized form of the 2024 draft. Eq. (19) as printed
@@ -17,12 +18,14 @@ How to read it:
 - The whiskers are ±1.96 bootstrap standard errors across test funds: the
   uncertainty of each score, not of a comparison. The paired standard errors of
   the differences, much smaller, are in
-  `_data/benchmarks/managed_portfolio/differences/2022Q4.parquet`.
+  `_data/benchmarks/managed_portfolio/differences/<quarter>.parquet`.
 - The y-axis is the paper's, 0 to 0.30, widened if a value falls outside it.
-- RS-L and Word2Vec are left out, and named in the subtitle, until their
-  estimators are in the pipeline.
+- Word2Vec is left out, and named in the subtitle, until its estimator is in
+  the pipeline.
 
-Made by `doit figures:figure12_managed_portfolio`
-(`src/plots/plot_figure12.py`) from the dataframe `managed_portfolio_results`.
-It writes the PNG, a PDF and the plotted values to
-`_output/figures/figure12_managed_portfolio/`.
+Made by `doit figures:figure12_managed_portfolio` and, for the update,
+`doit figures:figure12_managed_portfolio_update` (`src/plots/plot_figure12.py` with
+`--period`). They read
+the dataframes `managed_portfolio_results` (2022Q4) and
+`managed_portfolio_results_update` (2025Q4), and write the PNG, a PDF and the
+plotted values to their folder in `_output/figures/`.

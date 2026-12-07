@@ -12,11 +12,12 @@ principal components) and the placebo embeddings. The panels explain:
 - **C** the Cohere vectors;
 - **D** the OpenAI vectors.
 
-Each reports the pooled R². The text embeddings exist only for 2022Q4, so the
-figure is that one cross section.
+Each reports the pooled R². The text embeddings are downloaded for one
+quarter per period, so the figure is a single cross section: 2022Q4 in the
+replication, 2025Q4 in the update.
 
-Made by `doit figures:figure04_variance_explained_chars_text`
-(`src/plots/plot_figure4.py`), which writes the PNG, a PDF and the plotted
-values (the dataframe `figure04_variance_explained_chars_text`, long format:
-`quarter`, `panel`, `target`, `method`, `dimension`, `r2`) to
-`_output/figures/figure04_variance_explained_chars_text/`.
+Made by `doit figures:figure04_variance_explained_chars_text` and, for the update,
+`doit figures:figure04_variance_explained_chars_text_update` (`src/plots/plot_figure4.py` with
+`--period`). Each
+writes the PNG, a PDF and the plotted values (long format: `quarter`, `panel`,
+`target`, `method`, `dimension`, `r2`) to its folder in `_output/figures/`.

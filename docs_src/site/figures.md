@@ -56,5 +56,6 @@ The score is MP (eq. 19): 0 for a uniform guess, 1 for a perfect one.
 | [Figure 12](<project:/cb/charts/juan-de-haro--p16_gabaix_et_al_2026.figure12_managed_portfolio.md>) | Each model at the base (6) and large (10) dimensions | 2022Q4, [plotted values](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/figure12_managed_portfolio.md>) | [2025Q4](<project:/cb/charts/juan-de-haro--p16_gabaix_et_al_2026.figure12_managed_portfolio_update.md>), [plotted values](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/figure12_managed_portfolio_update.md>) |
 | [Figure 13](<project:/cb/charts/juan-de-haro--p16_gabaix_et_al_2026.figure13_managed_portfolio_high_dim.md>) | RS-L-Min at 4 to 128 dimensions | 2022Q4, [plotted values](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/figure13_managed_portfolio_high_dim.md>) | [2025Q4](<project:/cb/charts/juan-de-haro--p16_gabaix_et_al_2026.figure13_managed_portfolio_high_dim_update.md>), [plotted values](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/figure13_managed_portfolio_high_dim_update.md>) |
 
-The scores of every model, dimension and quarter are on the [Data](data.md)
-page, under "Benchmark results".
+The scores of every model and dimension are on the
+[Benchmark results](data/benchmark_results.md) page, and the numbers behind
+each figure on [Plotted values of the figures](data/figure_values.md).

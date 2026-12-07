@@ -42,8 +42,8 @@ split, so the models can be compared directly.
 
 ## Implementation notes
 
-- **Fixed dates.** The sample, 2002Q1–2025Q4, is fixed in `src/settings.py`
-  (`FIXED_SETTINGS`). It cannot be set from `.env` or the command line, so
+- **Fixed dates.** The sample, 2005Q1–2025Q4, and the two periods of the
+  report are fixed in `src/settings.py` (`FIXED_SETTINGS` and `PERIODS`). It cannot be set from `.env` or the command line, so
   every collaborator builds the same sample.
 - **Return comovement is retrospective.** It is an association, not a
   point-in-time trading backtest. See "Timing: a retrospective benchmark" in
