@@ -659,7 +659,16 @@ def test_metadata_keeps_the_table_names_under_symlinks(tmp_path):
     data = tmp_path / "data"
     data.mkdir()
     for folder in ("preprocessed", "embeddings"):
-        os.symlink(tmp_path / "real" / folder, data / folder)
+        try:
+            os.symlink(
+                tmp_path / "real" / folder,
+                data / folder,
+                target_is_directory=True,
+            )
+        except OSError as exc:
+            if os.name == "nt" and getattr(exc, "winerror", None) == 1314:
+                pytest.skip("Windows requires permission to create directory symlinks.")
+            raise
     mp.run("2022Q4", data, data / "out", {"placebo": (6,)}, log=_quiet)
     meta = json.loads((data / "out" / "metadata" / "2022Q4.json").read_text())
     assert meta["input"]["holdings"]["path"] == "preprocessed/holdings/2022Q4.parquet"
