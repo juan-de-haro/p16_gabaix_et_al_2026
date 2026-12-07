@@ -7,6 +7,6 @@ averages every quarter of the sample for which all four models are estimated
 (the `components` tables of the RS embeddings).
 
 Made by `doit figures:figure03_rs_variance_explained`
-(`src/embeddings/plot_figure3.py`), which writes the PNG, a PDF and the plotted
+(`src/plots/plot_figure3.py`), which writes the PNG, a PDF and the plotted
 values (the dataframe `figure03_rs_variance_explained`) to
 `_output/figures/figure03_rs_variance_explained/`.

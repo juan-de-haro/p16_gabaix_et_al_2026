@@ -16,7 +16,7 @@ Each reports the pooled R². The text embeddings exist only for 2022Q4, so the
 figure is that one cross section.
 
 Made by `doit figures:figure04_variance_explained_chars_text`
-(`src/embeddings/plot_figure4.py`), which writes the PNG, a PDF and the plotted
+(`src/plots/plot_figure4.py`), which writes the PNG, a PDF and the plotted
 values (the dataframe `figure04_variance_explained_chars_text`, long format:
 `quarter`, `panel`, `target`, `method`, `dimension`, `r2`) to
 `_output/figures/figure04_variance_explained_chars_text/`.

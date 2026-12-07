@@ -754,11 +754,11 @@ def task_figures():
         yield {
             "name": module.OUT_NAME,
             "doc": doc,
-            "actions": [[sys.executable, script]],
+            "actions": [[sys.executable, script], chart_html_action(module)],
             "file_dep": file_dep,
             "targets": [
                 module.FIGURE_DIR / f"{module.OUT_NAME}.{ext}"
-                for ext in ("png", "pdf", "csv")
+                for ext in ("png", "pdf", "csv", "html")
             ],
             "clean": True,
         }
@@ -779,7 +779,7 @@ def task_figures():
     yield {
         "name": plot_figure7.OUT_NAME,
         "doc": "Figure 7: relative valuation, text-based embeddings (2022Q4)",
-        "actions": [[sys.executable, script]],
+        "actions": [[sys.executable, script], chart_html_action(plot_figure7)],
         # Figure 7 imports the bars and labels of Figure 5.
         "file_dep": [
             rv_output_path("results", text_stem(q)),
@@ -791,7 +791,7 @@ def task_figures():
         ],
         "targets": [
             plot_figure7.FIGURE_DIR / f"{plot_figure7.OUT_NAME}.{ext}"
-            for ext in ("png", "pdf", "csv")
+            for ext in ("png", "pdf", "csv", "html")
         ],
         "clean": True,
     }
@@ -815,11 +815,11 @@ def task_figures():
         yield {
             "name": module.OUT_NAME,
             "doc": doc,
-            "actions": [[sys.executable, script]],
+            "actions": [[sys.executable, script], chart_html_action(module)],
             "file_dep": file_dep,
             "targets": [
                 module.FIGURE_DIR / f"{module.OUT_NAME}.{ext}"
-                for ext in ("png", "pdf", "csv")
+                for ext in ("png", "pdf", "csv", "html")
             ],
             "clean": True,
         }
@@ -842,11 +842,11 @@ def task_figures():
         yield {
             "name": module.OUT_NAME,
             "doc": doc,
-            "actions": [[sys.executable, script]],
+            "actions": [[sys.executable, script], chart_html_action(module)],
             "file_dep": file_dep,
             "targets": [
                 module.FIGURE_DIR / f"{module.OUT_NAME}.{ext}"
-                for ext in ("png", "pdf", "csv")
+                for ext in ("png", "pdf", "csv", "html")
             ],
             "clean": True,
         }
