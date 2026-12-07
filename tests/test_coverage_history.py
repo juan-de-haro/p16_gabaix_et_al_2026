@@ -63,13 +63,12 @@ def test_outputs(tmp_path):
 def test_the_caption_places_the_update():
     after = p.update_sentence(update=("2023Q1", "2023Q2"))
     assert after == (
-        "The update after the paper's sample period (2023, shaded) lies after both "
-        "changes and is left out of the comparison."
+        "The update period (2023, shaded) lies after both changes and is left out "
+        "of the comparison."
     )
     mixed = p.update_sentence(update=("2017Q3", "2022Q2"))
     assert mixed == (
-        "The update after the paper's sample period (2017-2022, shaded) is not "
-        "entirely after these changes."
+        "The update period (2017-2022, shaded) is not entirely after these changes."
     )
     assert p.update_sentence(update=()) == ""
 

@@ -460,8 +460,8 @@ def latex_note(quarters):
 
 
 def span_latex(quarters):
-    """The quarters averaged, for the report's captions, e.g. "the 72 quarters
-    2005Q1--2022Q4, the paper's sample period". It ends with % so that no space
+    """The quarters averaged, for the report's captions, e.g. "the 4 quarters
+    2022Q1--2022Q4". It ends with % so that no space
     follows it where the report inputs it."""
     first, last = min(quarters), max(quarters)
     text = first if first == last else f"the {len(quarters)} quarters {first}--{last}"

@@ -31,8 +31,8 @@ A shaded band marks the update: the sample quarters of the update period
 (UPDATE_QUARTERS in settings.py), which the S12/S34 comparison leaves out.
 
 S12 also has unusually few funds in 2010Q3 (1,974, against about 5,300 to 5,500
-in the quarters around it), inside the paper's window and so inside the
-comparison. Until 2010Q2, most fund reports
+in the quarters around it), inside the paper's sample period but outside the
+comparison, which uses 2022. Until 2010Q2, most fund reports
 reached S12 only in later file vintages; from 2011Q1, almost all arrive in the
 quarter's own vintage. The later vintages add few 2010Q3 reports, consistent
 with the data quality issues that WRDS (2020) reports in the legacy SP feed
@@ -206,7 +206,7 @@ def update_sentence(update=UPDATE):
     left_out = (
         "" if set(update) & set(COMPARED) else " and is left out of the comparison"
     )
-    band = f"The update after the paper's sample period ({span}, shaded)"
+    band = f"The update period ({span}, shaded)"
     return f"{band} {where}{left_out}."
 
 

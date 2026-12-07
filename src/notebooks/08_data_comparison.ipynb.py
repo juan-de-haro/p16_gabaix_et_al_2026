@@ -142,9 +142,9 @@ else:
 # The pipeline builds S12 and S34 only for the sample quarters, so the full
 # history comes from the history tables committed to `design/`. Dashed lines
 # mark the two changes that come from Thomson Reuters, not from our code, and the
-# shaded band marks the update after the paper's sample period, which the
-# comparison leaves out. S12 also has unusually few funds in 2010Q3, a quarter inside the
-# comparison. The caption is the one the pipeline writes for the report.
+# shaded band marks the update period, which the comparison leaves out. S12 also
+# has unusually few funds in 2010Q3. The caption is the one the pipeline writes
+# for the report.
 #
 # The two match rates have different denominators. For S12, they are the
 # positions whose CUSIP the SQL pull has already found in the CRSP names table;
