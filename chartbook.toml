@@ -36,6 +36,26 @@ name = "Smaller OpenAI embeddings: truncation, the API and PCA (Figure 7)"
 description = "Why Figure 7 reduces the 3,072-dimensional OpenAI embeddings to 4 and 10 dimensions; why asking the API for K dimensions, the paper's method, is the same as truncating, which is what Figure 7 does; and why PCA, a diagnostic, scores higher."
 path = "_output/notebooks/03_openai_embedding_dimensions.ipynb"
 
+[notebooks.04_validate_crsp]
+name = "Data validation: CRSP"
+description = "The checks of the CRSP monthly file and the firm-month table against identities, filter counts, CRSP's own index and coverage through time. Placeholder: the checks are listed, the exhibits are still to be built."
+path = "_output/notebooks/04_validate_crsp.ipynb"
+
+[notebooks.05_validate_jkp]
+name = "Data validation: JKP"
+description = "The checks of the JKP firm characteristics: one row per firm-quarter, market equity against our CRSP market cap, the universe filter counts and coverage. Placeholder: the checks are listed, the exhibits are still to be built."
+path = "_output/notebooks/05_validate_jkp.ipynb"
+
+[notebooks.06_validate_s12]
+name = "Data validation: S12"
+description = "The checks of the S12 fund holdings: the 15 checks of every quarter, filter counts, the sample against WRDS and the paper, and coverage 2002Q1-2025Q4. Placeholder: the checks are listed, the exhibits are still to be built."
+path = "_output/notebooks/06_validate_s12.ipynb"
+
+[notebooks.07_validate_s34]
+name = "Data validation: S34"
+description = "The checks of the S34 13F holdings: filter counts, ownership, overlap with S12 and coverage through time. Placeholder: the checks are listed, the exhibits (PRs #9 and #39) are still to be added."
+path = "_output/notebooks/07_validate_s34.ipynb"
+
 [dataframes]
 
 [dataframes.return_comovement_results]
@@ -66,8 +86,9 @@ scores do not measure real-time trading performance.
 - `rc`: the out-of-sample R2 of eq. (17), averaged over every month of the
   window; `rc_se` its bootstrap standard error across test firms,
   `rc_se_months` the SD of the monthly R2 over the square root of `n_months`.
-- `window`: `paper` (return quarters within 2005Q1-2022Q4, Figure 9) or
-  `sample` (every quarter scored); `first_quarter`, `last_quarter`.
+- `window`: `replication` (return quarters 2005Q2-2022Q4, Figure 9) or
+  `update` (return quarters 2023Q2-2025Q4, its update); `first_quarter`,
+  `last_quarter`.
 - `spec`: `embeddings`, or `plus_chars` (a large model plus the six
   characteristics, Figure 10); `size`: `base` (6), `large` (10), `high_dim`
   (RS-L-Min, Figure 11) or `plus_chars`. The summary includes model
@@ -105,8 +126,9 @@ firms and scored on the other 20%.
 - `rv`: the out-of-sample R2 of eq. (15), the mean over the quarters of the
   window; `rv_se_quarters` the SD of the quarterly RV over the square root of
   `n_quarters`.
-- `window`: `paper` (quarters within 2005Q1-2022Q4, Figures 5 and 6) or
-  `sample` (every quarter scored); `first_quarter`, `last_quarter`.
+- `window`: `replication` (quarters 2005Q1-2022Q4, Figures 5 and 6) or
+  `update` (quarters 2023Q1-2025Q4, their update); `first_quarter`,
+  `last_quarter`.
 - `spec`: `embeddings`, or `plus_chars` (the embeddings plus the four
   characteristics, Figure 6); `n_dimensions`: 4 (base), 10 (large) or 128.
 - `r2_sse`: a diagnostic with sums of squares instead of variances.

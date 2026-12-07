@@ -1,0 +1,133 @@
+% !TeX root = report.tex
+\newcommand*{\PathToAssets}{../assets}%
+\newcommand*{\PathToOutput}{../_output}%
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Project report. One file per section in sections/, organised by the
+%% paper's benchmarks. Compiled by `doit compile_latex_docs` (XeLaTeX), from
+%% this folder, so the paths above are relative to reports/.
+%%
+%% Rules for every section:
+%%  - No number is typed by hand. Each script that produces a statistic
+%%    writes a .tex file of \newcommand macros next to its outputs; load it
+%%    below with \InputMacros and use the macro in the text.
+%%  - Every figure and table caption says what the reader should take away.
+%%  - No code, commands or file paths in the text.
+%%  - \placeholder{...} marks what is still missing. None may remain in the
+%%    submitted report.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[12pt]{article}
+\usepackage{my_article_header}
+\usepackage{my_common_header}
+
+%% Report helpers %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Visible marker for text, numbers or results that are still missing.
+\newcommand{\placeholder}[1]{\textcolor{red}{\textbf{[PENDING: #1]}}}
+
+% Load a file of macros written by the code. A missing file is skipped here;
+% the doit task lists every macro file as a dependency, so a release build
+% cannot run without them, and an undefined macro stops the compilation.
+\newcommand{\InputMacros}[1]{\IfFileExists{#1}{\input{#1}}{}}
+
+% Input a section file, or typeset a titled placeholder while the section is
+% still in an open pull request.
+\newcommand{\InputSection}[3]{%
+  \IfFileExists{sections/#1.tex}{\input{sections/#1}}{%
+    \section{#2}\label{#3}
+    \placeholder{this section has not been merged yet}}}
+
+% Every figure and table has two captions: a short title above it (numbered,
+% and the entry in any list of figures) and, below it, a note that says what
+% the reader should take away.
+
+% A figure written by the pipeline to _output/figures/<name>/<name>.pdf.
+% #1: folder name (PAPER_FIGURES in settings.py), #2: title, #3: takeaway.
+% Label: fig:<name>.
+\newcommand{\OutputFigure}[3]{%
+  \begin{figure}[htbp]
+    \centering
+    \caption{#2}
+    \label{fig:#1}
+    \includegraphicsifexists[width=\linewidth]{\PathToOutput/figures/#1/#1.pdf}
+    \caption*{#3}
+  \end{figure}}
+
+% A table written by the pipeline to _output/tables/<name>/<name>.tex.
+% #1: folder name (PAPER_TABLES in settings.py), #2: title, #3: takeaway.
+% Label: tab:<name>.
+\newcommand{\OutputTable}[3]{%
+  \begin{table}[htbp]
+    \centering
+    \caption{#2}
+    \label{tab:#1}
+    \inputifexists{\PathToOutput/tables/#1/#1.tex}
+    \caption*{#3}
+  \end{table}}
+
+% A figure or table the pipeline does not write yet: a box saying what it will
+% show, with the same two captions. #1: label (fig:... or tab:...), #2: title,
+% #3: takeaway, #4: what it will show.
+\newcommand{\PendingBox}[1]{%
+  \fbox{\parbox[c][0.15\textheight][c]{0.9\linewidth}{\centering
+    \placeholder{output not built yet}\\[0.5em] #1}}}
+\newcommand{\PendingFigure}[4]{%
+  \begin{figure}[htbp]
+    \centering
+    \caption{#2}
+    \label{#1}
+    \PendingBox{#4}
+    \caption*{#3}
+  \end{figure}}
+\newcommand{\PendingTable}[4]{%
+  \begin{table}[htbp]
+    \centering
+    \caption{#2}
+    \label{#1}
+    \PendingBox{#4}
+    \caption*{#3}
+  \end{table}}
+
+%% Macros written by the code %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% One line per macro file, added by the pull request that writes it.
+\InputMacros{\PathToOutput/figures/figure05_relative_valuation/relative_valuation_macros.tex}
+\InputMacros{\PathToOutput/figures/figure07_relative_valuation_text/figure7_report_macros.tex}
+
+\begin{document}
+
+\title{Asset and Investor Embeddings:\\
+  A Replication and Update with Thomson Reuters S12 Holdings}
+\author{Juan de Haro \and Xinyi Guo \and Zonglin Li \and Shuxin Zhang}
+\date{\today}
+\maketitle
+
+\begin{abstract}
+\placeholder{100--150 words: what the paper does, what we replicated with S12
+data, whether the results match within our tolerances, whether they hold in the
+update through 2025, and the extension.}
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\onehalfspacing
+\input{sections/introduction}
+\input{sections/data_and_pipeline}
+\input{sections/replication_approach}
+% Benchmark sections, in the order of the paper. Each has the same three
+% parts: method, replication, and update.
+\input{sections/embeddings}
+\InputSection{relative_valuation}{Relative Valuation}{sec:relative-valuation}
+\input{sections/return_comovement}
+\input{sections/managed_portfolio}
+\input{sections/data_validation}
+\input{sections/extension}
+\input{sections/lessons}
+
+\newpage
+\bibliographystyle{jpe}
+\bibliography{bibliography}
+
+\newpage
+\input{sections/appendix}
+
+\end{document}

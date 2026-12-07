@@ -81,6 +81,8 @@ Start from this header, then alternate markdown and code cells:
 # What the notebook shows, and the question it answers.
 
 # %%
+"""Compare replicated estimates with the results in the paper."""
+
 from IPython.display import HTML, display
 
 from settings import PAPER_CROSS_SECTION_QUARTER

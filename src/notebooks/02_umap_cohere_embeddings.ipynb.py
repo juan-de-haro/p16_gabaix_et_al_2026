@@ -25,6 +25,8 @@
 # which parameters. This notebook documents the parameters we use.
 
 # %%
+"""Compare truncation, PCA and UMAP for Cohere embeddings in Figure 7."""
+
 import os
 
 import pandas as pd

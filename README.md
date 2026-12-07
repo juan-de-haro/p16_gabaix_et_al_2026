@@ -9,7 +9,14 @@ A data science project
 
 ### S12 data contribution
 
-The main build includes quarterly S12 holdings from 2002Q1 through 2025Q4.
+The main build includes quarterly S12 holdings from 2005Q1 through 2025Q4.
+The benchmarks and the paper's figures and tables are made once for each
+period of the report (`PERIODS` in `src/settings.py`): the **replication**,
+2005Q1–2022Q4, the paper's period, with single cross sections in 2022Q4; and
+the **update**, 2023Q1–2025Q4, with single cross sections in 2025Q4. The
+update's outputs go in folders with `_update` added to the name, such as
+`_output/figures/figure09_return_comovement_update/`. Each figure script takes
+`--period replication|update`; doit has one subtask per figure and period.
 Set `WRDS_USERNAME` in the local, Git-ignored `.env` and use your existing WRDS
 PostgreSQL login. The fixed dates live in `src/settings.py`. A date in the
 environment, the dotenv file or the doit command line raises an error.
@@ -154,20 +161,25 @@ placebo embeddings, run `uv run doit relative_valuation`. Subtask
 `relative_valuation:<quarter>` scores the placebo, market-beta,
 four-characteristic and RS models of one quarter on one common set of firms, at
 4 (base), 10 (large) and 128 embedding dimensions, alone and with the four
-characteristics; `relative_valuation:summary` averages the quarters (eq. 15).
-`relative_valuation:text` scores the Cohere and OpenAI text embeddings in 2022Q4
-only, with the RS models on the same split (Figure 7): OpenAI reduced to K
+characteristics; `relative_valuation:summary` averages the quarters (eq. 15),
+in one window per period (`replication` and `update`).
+`relative_valuation:text:<quarter>` scores the Cohere and OpenAI text embeddings
+in the cross section of each period (2022Q4 and 2025Q4) only, with the RS
+models on the same split (Figure 7): OpenAI reduced to K
 dimensions by truncation and Cohere by UMAP, as in Appendix D.2 of the paper.
 Tables are saved in `_data/benchmarks/relative_valuation/<table>/<quarter>.parquet`
-(`text_2022Q4.parquet` for Figure 7) and `summary/`, and `uv run doit figures`
-draws Figures 5, 6 and 7 in `_output/figures/`. The [2022 handoff](design/relative_valuation_2022_handoff.md)
+(`text_2022Q4.parquet` and `text_2025Q4.parquet` for Figure 7) and `summary/`,
+and `uv run doit figures` draws Figures 5, 6 and 7, and their update, in
+`_output/figures/`. The [2022 handoff](design/relative_valuation_2022_handoff.md)
 describes the inputs, outputs and limits.
 
 ### Managed portfolio benchmark (Figures 12 and 13)
 
 `uv run doit managed_portfolio figures:figure12_managed_portfolio
 figures:figure13_managed_portfolio_high_dim` hides the second largest position
-of 1,067 held-out funds in 2022Q4 and scores how well each model predicts it:
+of 1,067 held-out funds in 2022Q4 (and, for the update, in 2025Q4:
+`managed_portfolio:2025Q4` and the `_update` figures) and scores how well each
+model predicts it:
 placebo, market beta, six characteristics, and the four PCA recommender systems
 re-estimated on the training funds (RS-L-Min also at 4 to 128 dimensions for
 Figure 13). It needs the preprocessed 2022Q4 tables and the placebo embeddings,
@@ -206,6 +218,67 @@ The look is shared: every script draws with `src/plots/style.py`.
   three files.
 
 Change a colour, size or font there, not in a figure script.
+
+### Full historical run in the background
+
+The whole pipeline (`uv run doit`, every default task) over a long sample
+takes hours, so run it in the background. Set the sample first in
+`FIXED_SETTINGS` in `src/settings.py` (`START_DATE` and `END_DATE`), for
+example `datetime(2005, 1, 1)` to `datetime(2022, 12, 31)` for the paper's
+sample. Then, from the project folder:
+
+```bash
+PYTHONUNBUFFERED=1 nohup caffeinate -ims uv run doit --continue > ~/doit_p16_$(date +%Y%m%d_%H%M).log 2>&1 &
+echo $!
+```
+
+- `nohup` keeps the run going if the terminal closes, and `caffeinate -ims`
+  keeps the Mac awake (macOS only). It works on AC power only and does not stop
+  sleep when the lid closes, so keep the Mac plugged in with the lid open.
+- `--continue` keeps running the tasks that do not depend on a failed one,
+  instead of stopping at the first failure.
+- `PYTHONUNBUFFERED=1` writes the output to the log as it comes, not in blocks.
+- Do not switch branches or edit the code while it runs: doit reads the files
+  on disk at each task.
+
+Follow the run:
+
+```bash
+tail -f ~/doit_p16_*.log                   # the output as it comes (Ctrl-C stops following, not the run)
+pgrep -fl "doit --continue"                # is it still running?
+grep -E "^\.  " ~/doit_p16_*.log | tail -1  # the last task started
+grep -nE "Traceback|TaskFailed|TaskError" ~/doit_p16_*.log  # failures
+pkill -f "doit --continue"                 # stop the run
+```
+
+In the log, a line starting with `.  ` is a task that ran, and a line starting
+with `-- ` is a task that was up to date. The run is over when the last task,
+`run_pytest`, prints its summary.
+
+For reference, a first run from scratch of 2005Q1–2022Q4 (72 quarters, nothing
+cached) took about 2 h 45 min on a laptop (December 2026). The times are
+approximate, read from the times the outputs were written, in the order doit
+ran the tasks:
+
+| Step (doit tasks) | Time | Per quarter |
+|---|---|---|
+| S12 pull from WRDS, one file per year, and CRSP (`s12_year`, `crsp`) | 22 min | — |
+| S12 cleaning and validation (`s12_quarter`, `s12`) | 4.5 min | 4 s |
+| JKP pull and cleaning (`jkp`) | 3 min | — |
+| Preprocessing (`preprocess`) | 2 min | 1.5 s |
+| RS embeddings, four models (`rs_embeddings`) | 8 min | 7 s |
+| Placebo embeddings (`placebo_embeddings`) | 30 s | < 1 s |
+| RS-L embeddings, K = 4, 6 and 10 (`rs_l_embeddings`) | 1 h 33 min | 75 s, more in the later quarters |
+| Relative valuation, with the text embeddings of 2022Q4 (`relative_valuation`, `text_embeddings`, `text_embeddings_k`) | 17 min | 14 s |
+| Monthly firm data and return comovement (`firm_monthly`, `return_comovement`) | 7 min | 5 s |
+| Managed portfolio, 2022Q4 (`managed_portfolio`) | 3 min | — |
+| Figures, tables and examples (`figures`, `tables`, `summary_stats`, `example_plot`) | 15 s | — |
+| Notebooks, LaTeX and the ChartBook site (`run_notebooks`, `compile_latex_docs`, `build_chartbook_site`) | 1.5 min | — |
+| Tests (`run_pytest`) | 2.5 min | — |
+
+The RS-L embeddings take more than half of the run. The WRDS pull depends on
+the connection and on the load on WRDS. A later run only does the tasks whose
+inputs changed, so it is much shorter.
 
 ## Setup
 
@@ -251,8 +324,11 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
   reports include. They use synthetic data.
 - `design/`: design notes and handoff documents.
 - `data_manual/`: hand-curated inputs that cannot be recreated; tracked in Git.
-- `reports/`: LaTeX headers, bibliography, and example reports and slides
-  (`*_example.tex`). `uv run doit compile_latex_docs` builds the PDFs.
+- `reports/`: the project report, `report.tex`, with one file per section in
+  `reports/sections/`; LaTeX headers, bibliography, and the template's example
+  reports and slides (`*_example.tex`). `uv run doit compile_latex_docs:report`
+  builds the report after every figure and table it includes;
+  `uv run doit compile_latex_docs` builds the examples as well.
 - `assets/`: figures made by hand rather than by code (e.g. `star_network_n_nodes`,
   an [Ipe](https://ipe.otfried.org/) drawing and its PDF). Unlike `_output/`,
   they cannot be regenerated, so they are tracked in Git.

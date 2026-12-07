@@ -47,3 +47,44 @@ def test_no_script_reads_dates_from_anywhere_else():
             ):
                 found.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
     assert not found, "Dates must come from settings.py:\n" + "\n".join(found)
+
+
+# ---------------------------------------------------------------- periods
+
+
+def test_the_periods_of_the_report():
+    from settings import PERIODS
+
+    assert PERIODS["replication"]["quarters"] == ("2005Q1", "2022Q4")
+    assert PERIODS["replication"]["cross_section"] == "2022Q4"
+    assert PERIODS["update"]["quarters"] == ("2023Q1", "2025Q4")
+    assert PERIODS["update"]["cross_section"] == "2025Q4"
+
+
+def test_in_period():
+    from settings import in_period
+
+    assert in_period("2005Q1", "replication") and in_period("2022Q4", "replication")
+    assert not in_period("2004Q4", "replication")
+    assert not in_period("2023Q1", "replication")
+    assert in_period("2023Q1", "update") and in_period("2025Q4", "update")
+    assert not in_period("2026Q1", "update")
+
+
+def test_output_name_adds_the_suffix_of_the_period():
+    from settings import output_name
+
+    assert output_name("figure09_return_comovement", "replication") == (
+        "figure09_return_comovement"
+    )
+    assert output_name("figure09_return_comovement", "update") == (
+        "figure09_return_comovement_update"
+    )
+
+
+def test_output_folders_include_the_update():
+    from settings import PAPER_FIGURES, PAPER_TABLES, output_folders
+
+    names = {folder.name for folder in output_folders()}
+    for name in PAPER_FIGURES + PAPER_TABLES:
+        assert name in names and f"{name}_update" in names

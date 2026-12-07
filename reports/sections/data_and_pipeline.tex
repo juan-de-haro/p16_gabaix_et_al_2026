@@ -1,0 +1,39 @@
+% Data sources, sample windows and the pipeline, at a high level. No code.
+\section{Data and Pipeline}
+\label{sec:data}
+
+\subsection{Data sources}
+\begin{itemize}
+  \item \textbf{Thomson Reuters S12} (WRDS): quarterly holdings of US mutual
+    funds. \placeholder{one sentence on the report-selection rule and the
+    report-date window.}
+  \item \textbf{CRSP} (WRDS): security identifiers used to link holdings to
+    firms (PERMCO), prices, shares outstanding and returns.
+  \item \textbf{JKP} \citep{jensen2023replication}: firm characteristics used
+    by the benchmarks and the firm universe.
+  \item \textbf{Text embeddings} (OpenAI and Cohere): embeddings of firms'
+    business descriptions. \placeholder{source of the text.}
+\end{itemize}
+
+\subsection{Sample}
+\placeholder{The three windows, as macros from settings: the full history
+(first--last quarter), the paper's window used for the time-averaged figures,
+and the cross section used for the single-quarter figures. Number of quarters,
+funds and firms after preprocessing.}
+
+\subsection{Pipeline}
+The pipeline runs in four layers, each reading only from the one before:
+\begin{enumerate}
+  \item \textbf{Ingestion} downloads the source data unchanged.
+  \item \textbf{Cleaning} links holdings to CRSP firms, aligns dates, adjusts
+    for splits and aggregates share classes to firms.
+  \item \textbf{Preprocessing} applies the sample filters every model and
+    benchmark shares (Appendix D.1 of the paper): the firm universe, the
+    removal of investors with more than 75\% of their portfolio in one firm,
+    and the iterative screen that keeps firms with at least 20 investors and
+    investors with at least 20 firms.
+  \item \textbf{Models and benchmarks} estimate the embeddings on the
+    preprocessed tables and score them.
+\end{enumerate}
+\placeholder{Optional figure: diagram of the four layers (drawn by hand, in
+assets/).}

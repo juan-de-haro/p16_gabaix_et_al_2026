@@ -22,6 +22,8 @@
 # numbers per firm. So we have to go from 3,072 dimensions to 4 or 10.
 
 # %%
+"""Compare OpenAI embedding truncation, API dimensions and PCA for Figure 7."""
+
 import os
 
 import pandas as pd

@@ -1,3 +1,5 @@
+"""Test the bars and files for Figures 5 and 6 using synthetic valuation results."""
+
 import json
 import warnings
 
@@ -22,7 +24,7 @@ def summary():
     table["n_quarters"] = 4
     table["first_quarter"] = "2022Q1"
     table["last_quarter"] = "2022Q4"
-    table["window"] = "paper"
+    table["window"] = "replication"
     return table
 
 
@@ -142,7 +144,7 @@ def write_summary(out, table):
         for (m, s, k), r in left_out().items()
     ]
     rv.summary_metadata_path(out).write_text(
-        json.dumps({"left_out": {"paper": entries, "sample": entries}})
+        json.dumps({"left_out": {"replication": entries, "update": entries}})
     )
 
 
@@ -157,10 +159,22 @@ def test_figures_are_written(tmp_path, module):
         assert (tmp_path / "fig" / f"{module.OUT_NAME}.{ext}").is_file()
 
 
-def test_no_paper_window_fails(tmp_path):
+def test_no_replication_window_fails(tmp_path):
     out = tmp_path / "bench"
     path = rv.summary_path("results", out)
     path.parent.mkdir(parents=True)
-    summary().assign(window="sample").to_parquet(path)
-    with pytest.raises(ValueError, match="no 'paper' window"):
+    summary().assign(window="update").to_parquet(path)
+    with pytest.raises(ValueError, match="no 'replication' window"):
         plot_figure5.load_results(out)
+
+
+@pytest.mark.parametrize("module", [plot_figure5, plot_figure6])
+def test_the_update_is_drawn_from_its_window(tmp_path, module):
+    out = tmp_path / "bench"
+    write_summary(out, summary().assign(window="update"))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        table = module.run(out, tmp_path / "fig", period="update")
+    assert table["window"].eq("update").all()
+    for ext in ("png", "pdf", "csv"):
+        assert (tmp_path / "fig" / f"{module.OUT_NAME}_update.{ext}").is_file()

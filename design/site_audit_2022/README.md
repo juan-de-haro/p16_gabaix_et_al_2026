@@ -16,7 +16,25 @@ RV has 29 model specifications per window and RC has 26. The `paper` and `sample
 
 MP contains 20 estimated model-and-dimension combinations and one popularity benchmark. All rows refer to the same test funds. The single distinct `cases_sha256` value identifies the entire test set. Nonlinear RS-L is included in RC and MP. Word2Vec was unavailable in the reviewed version.
 
-## What the site exposed
+## Recheck after syncing main at `3194329`
+
+The strict local snapshot build executed all seven registered notebooks from
+the merged sources in a fresh directory. We inspected 188 generated files,
+including 23 HTML pages, seven downloadable notebooks, the search index and
+the 64 records in `index.json`. The three benchmark previews matched the
+model-level Parquets above. Notebooks 04–07 displayed the checked-in validation
+checklists. We found no WRDS row-level data or build-machine paths in these
+artifacts.
+
+The real Figure 7 inputs were unavailable. In this build, notebook 02 showed
+the snapshot notice and UMAP parameter table, and notebook 03 showed its
+snapshot notice. We also executed both notebooks with 120 synthetic firms
+in a separate test build. The four plots embedded in those pages matched the
+downloadable notebooks. No synthetic firm identifiers, individual coordinates
+or local paths were found. Repeat the artifact check on the exact output before
+publishing a site built with the private Figure 7 inputs.
+
+## Earlier three-notebook review
 
 The three summaries were originally produced against `38adcc8`. After merging `main` at `c63bccb`, the local site was rebuilt with ChartBook 0.6.0 and the isolated preview command below. The inspection covered all 178 generated files, including 18 HTML files and the three downloadable notebooks. No WRDS pull or embedding API request was made for the preview.
 

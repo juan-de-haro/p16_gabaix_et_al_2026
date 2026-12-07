@@ -20,10 +20,11 @@ intercept, and reports the pooled R^2:
     Panel C  the Cohere vectors
     Panel D  the OpenAI vectors
 
-The text embeddings exist only for PAPER_CROSS_SECTION_QUARTER (2022Q4), so the
-figure is that one cross section, as in the paper. The dashed lines are the
-paper's values, read from the vertices of its lines in the PDF (the paper
-evaluates K = 1, 2, 4, ..., 128). The style is that of src/plots/style.py.
+The text embeddings exist only for the cross section of each period
+(--period: PAPER_CROSS_SECTION_QUARTER, 2022Q4, or UPDATE_CROSS_SECTION_QUARTER,
+2025Q4), so the figure is that one cross section, as in the paper. The dashed
+lines are the paper's values, read from the vertices of its lines in the PDF
+(the paper evaluates K = 1, 2, 4, ..., 128). The style is that of src/plots/style.py.
 
 Factors are nested in K, so one QR decomposition of [1, X_1..X_128] gives every
 K at once: the R^2 at K is the share of the demeaned target's sum of squares
@@ -44,7 +45,8 @@ Writes, in FIGURE_DIR = OUTPUT_DIR/figures/figure04_variance_explained_chars_tex
 
 Usage, from the project root:
 
-    uv run python src/plots/plot_figure4.py
+    uv run python src/plots/plot_figure4.py         # the replication
+    uv run python src/plots/plot_figure4.py --period update   # in <name>_update/
 """
 
 import argparse
@@ -60,7 +62,7 @@ from threadpoolctl import threadpool_limits
 from embeddings.make_rs_embeddings import build_matrix
 from embeddings.pca import BLAS_THREADS, principal_components
 from plots import style
-from settings import PAPER_CROSS_SECTION_QUARTER, config
+from settings import PAPER_CROSS_SECTION_QUARTER, PERIODS, config, output_name
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
@@ -344,21 +346,31 @@ def plot(results, quarter, counts):
     return fig
 
 
-def run(quarter=PAPER_CROSS_SECTION_QUARTER, output_dir=FIGURE_DIR):
+def run(output_dir=None, period="replication"):
+    """Draw the figure for the period (a key of PERIODS), in its cross section,
+    in OUTPUT_DIR/figures/<name>/, where name is OUT_NAME with the suffix of
+    the period."""
+    quarter = PERIODS[period]["cross_section"]
+    name = output_name(OUT_NAME, period)
+    if output_dir is None:
+        output_dir = OUTPUT_DIR / "figures" / name
     results, counts = variance_explained(quarter)
     style.save_figure(
-        plot(results, quarter, counts), with_paper(results), output_dir, OUT_NAME
+        plot(results, quarter, counts), with_paper(results), output_dir, name
     )
     return results
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--quarter", default=PAPER_CROSS_SECTION_QUARTER)
+    parser.add_argument("--period", choices=tuple(PERIODS), default="replication")
     args = parser.parse_args()
-    results = run(args.quarter)
+    results = run(period=args.period)
     table = results[results["dimension"].isin([1, 4, 16, 64, 128])].pivot_table(
         index=["panel", "method"], columns="dimension", values="r2"
     )
-    print(f"Figure 4, {args.quarter}: R^2 (%) by panel, method and dimension")
+    print(
+        f"Figure 4, {PERIODS[args.period]['cross_section']}: "
+        "R^2 (%) by panel, method and dimension"
+    )
     print((100 * table).round(1).to_string())
