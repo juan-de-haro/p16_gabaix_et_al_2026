@@ -15,7 +15,14 @@
 \providecommand{\RVMinPlusScore}{\placeholder{RS-L-Min plus characteristics score}}
 \providecommand{\RVFigureFiveFinding}{For each reported RS variant, the ten-dimensional score exceeds the four-dimensional score.}
 \providecommand{\RVFigureSixFinding}{Adding characteristics raises the score for each reported RS variant.}
-\providecommand{\RVFigureSevenFinding}{\placeholder{Figure 7 result and interpretation.}}
+\providecommand{\RVSevenFirms}{\placeholder{firms}}
+\providecommand{\RVSevenTrain}{\placeholder{training firms}}
+\providecommand{\RVSevenTest}{\placeholder{test firms}}
+\providecommand{\RVSevenChars}{\placeholder{characteristics score}}
+\providecommand{\RVSevenCohereFour}{\placeholder{Cohere K=4}}
+\providecommand{\RVSevenCohereTen}{\placeholder{Cohere K=10}}
+\providecommand{\RVSevenOpenAIFour}{\placeholder{OpenAI K=4}}
+\providecommand{\RVSevenOpenAITen}{\placeholder{OpenAI K=10}}
 
 \section{Relative Valuation}
 \label{sec:relative-valuation}
@@ -97,14 +104,23 @@ parameters were chosen partly by comparing the resulting scores with the paper;
 the Cohere result should therefore not be presented as an independent
 out-of-sample replication. The final report should state the selected
 parameters, include any available sensitivity analysis, and identify omitted
-models.
+models. In the checked 2022Q4 run, all reported models use the same
+\RVSevenFirms{} firms, with \RVSevenTrain{} training and \RVSevenTest{} test
+firms. Cohere scores \RVSevenCohereFour{} and \RVSevenCohereTen{} at four and
+ten dimensions; OpenAI scores \RVSevenOpenAIFour{} and \RVSevenOpenAITen{}.
+Each is below the four-characteristic baseline, \RVSevenChars{}. These are
+single-quarter descriptive comparisons, not evidence of a causal difference.
+Word2Vec was not saved and is omitted. UMAP uses 100 neighbours, minimum
+distance 0 and Euclidean distance; alternative parameter choices change its
+score. The saved metadata records a dirty working tree and the exact uncommitted
+changes and source input files remain to be independently verified.
 
 \OutputFigure{figure07_relative_valuation_text}{Relative Valuation: Text-Based
 and Holdings-Based Embeddings}{The figure reports a single
 \(2022\mathrm{Q}4\) cross section, with four- and ten-dimensional
 specifications where available. Dark markers indicate approximate paper values.
-Cohere UMAP parameters were selected partly by reference to the paper's scores.
-\RVFigureSevenFinding{}}
+Cohere UMAP parameters were selected partly by reference to the paper's scores;
+Word2Vec is omitted. All reported models use the same \RVSevenTest{} test firms.}
 
 \paragraph{Interpretation and limitations.}
 This is a within-quarter cross-sectional evaluation. The initial valuation

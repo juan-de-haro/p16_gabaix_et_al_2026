@@ -26,14 +26,22 @@ prose, and rejects runs that no longer support those claims. The final report
 build tracks these inputs and the PDFs as dependencies. Figure 7 and other
 report sections still contain placeholders that must be resolved before release.
 
-**Figure 7's results and interpretation remain placeholders.** Its CSV reports 418 test firms for every row,
-but equal counts alone do not establish identical firm identities. Please check
-the 2022Q4 text benchmark's split/firm IDs, input provenance and metadata. The
-Cohere UMAP settings were selected partly by reference to paper scores. The
+**Figure 7:** the `figures` branch now includes the 2022Q4 text run's metadata,
+split, predictions and results, as well as its figure CSV and PDF. The report
+macro task verifies the three output hashes against the metadata, common test
+firm identities across all scored models, the score reconstructed from each
+prediction group, and the plotted CSV values. The checked run has 2,088 firms,
+1,670 train and 418 test; Word2Vec is omitted. It is a single-quarter,
+within-quarter comparison, not the 2023–2025 update. The Cohere UMAP settings
+(100 neighbours, minimum distance 0, Euclidean) were selected partly by
+reference to paper scores. The run metadata records `dirty: true`; the actual
+uncommitted code changes and the source files listed in metadata are not yet
+independently verified. Request those details from Juan. The
 historical summary metadata also records `dirty: true`; the `figures` commit
 describes an uncommitted date change, but the full set of working-tree changes
 has not yet been independently verified. Neither issue should be represented
-as resolved in the final report.
+as resolved in the final report. The generated per-firm split and predictions
+are review inputs and should not be copied into the report or public site.
 
 No historical run was reproduced for this section. The summary parquet hash
 matched metadata, the CSV matched parquet, and both Figure 5 and 6 tables
