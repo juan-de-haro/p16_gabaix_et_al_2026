@@ -1656,6 +1656,28 @@ def task_figure7_report_macros():
 
 
 SAMPLE_PERIOD_MACROS = Path(OUTPUT_DIR) / "sample_period_macros.tex"
+S12_VALIDATION_MACROS = Path(OUTPUT_DIR) / "s12_validation_macros.tex"
+
+
+def task_s12_validation_report_macros():
+    """Summarize the committed S12 validation archive for the report."""
+    script = "src/holdings_pipeline/s12_validation_report.py"
+    source = "design/s12_history/pytest_validation/quarterly_results.csv"
+    return {
+        "actions": [
+            [
+                sys.executable,
+                script,
+                "--input",
+                source,
+                "--output",
+                str(S12_VALIDATION_MACROS),
+            ]
+        ],
+        "file_dep": [script, source],
+        "targets": [S12_VALIDATION_MACROS],
+        "clean": True,
+    }
 
 
 def sample_period_macros():
@@ -1730,6 +1752,7 @@ def task_compile_latex_docs():
             RV_REPORT_MACROS,
             RV_FIGURE7_MACROS,
             SAMPLE_PERIOD_MACROS,
+            S12_VALIDATION_MACROS,
             *[
                 OUTPUT_DIR / kind / n / f"{n}.{ext}"
                 for period in PERIODS
