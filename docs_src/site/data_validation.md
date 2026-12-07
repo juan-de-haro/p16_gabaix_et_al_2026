@@ -17,8 +17,9 @@ something a person has to interpret. Each dataset has a notebook with the
 checks, a table and a figure of what they found, and a caption saying what the
 result means for trusting the results.
 
-> **Status:** placeholders. The notebooks list the checks and leave a slot for
-> each exhibit; the checks marked `todo` are still to be written.
+> Each notebook lists its checks and identifies any exhibits still to be added.
+> A check marked `exists` has an implementation. Its execution depends on
+> which data are available locally.
 
 ## The datasets
 
@@ -26,7 +27,7 @@ result means for trusting the results.
 |---|---|---|---|---|
 | **CRSP** (monthly stock file, names) | Prices, shares and splits that value the holdings; CUSIP links; firm returns | Unique keys and returns >= -1, in the build (`clean_firm_monthly.check`) | PERMCO = sum of PERMNO; common-stock filter counts; reconciliation with CRSP's value-weighted index; coverage | [04. CRSP](<project:/cb/notebooks/juan-de-haro--p16_gabaix_et_al_2026/04_validate_crsp.ipynb>) |
 | **JKP** (firm characteristics) | Market and book equity of the valuation target; characteristics; firm universe | One row per firm-quarter (`tests/test_validation_jkp.py`) | Market equity against our CRSP market cap; universe filter counts; coverage | [05. JKP](<project:/cb/notebooks/juan-de-haro--p16_gabaix_et_al_2026/05_validate_jkp.ipynb>) |
-| **S12** (mutual fund holdings) | Every embedding | 15 checks per quarter, in the build (`validation.json`), incl. WRDS counts and ownership <= 100%; full history in `design/s12_history/` | Run them as pytest tests; sample against the paper's; filter-count and coverage exhibits | [06. S12](<project:/cb/notebooks/juan-de-haro--p16_gabaix_et_al_2026/06_validate_s12.ipynb>) |
+| **S12** (mutual fund holdings) | Every embedding | `exists` — 15 pytest checks on saved data (`tests/test_validation_s12.py`), including independent WRDS row counts and reconciliation of ownership flags with the known exceptions. The build records its own quarterly checks in `validation.json`. | Comparison with the paper’s sample, filter-count and coverage exhibits | [06. S12](<project:/cb/notebooks/juan-de-haro--p16_gabaix_et_al_2026/06_validate_s12.ipynb>) |
 | **S34** (13F holdings) | The data-comparison extension | Minimum share kept by each filter (`tests/test_validation_s34.py`) | Ownership <= 100%; exhibits of PR #9 (filter table, coverage figure) and PR #39 (overlap with S12) | [07. S34](<project:/cb/notebooks/juan-de-haro--p16_gabaix_et_al_2026/07_validate_s34.ipynb>) |
 
 ## Where each check lives
