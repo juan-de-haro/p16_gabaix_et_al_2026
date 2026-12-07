@@ -1,0 +1,39 @@
+# Integrated report preview: historical figures and current drafts
+
+This local integration combines #80 (`e0c0334`), #87 (`7ee5fe2`) and the
+legacy Figures 5–6 conversion. It has not merged either pull request into main.
+The preview is **not** the final submission: only the named inputs below are
+staged, and other missing inputs remain visible in the report.
+
+With a separate checkout of the team's `figures` branch at
+`2c56f8d394e3a8102832bc8ba1532fb8642959d9`, run:
+
+```bash
+MPLCONFIGDIR=/tmp/p16_mpl PYTHONPATH=src python src/build_integrated_report_preview.py \
+  --source /path/to/figures-checkout \
+  --destination /path/to/new-preview-directory
+```
+
+The destination must not already exist. The script leaves the source and the
+project's `_output` directory alone. It converts and validates Figures 5–6,
+checks Figure 7's figure values, predictions, split and metadata, and includes
+the corresponding stored PDFs. It also generates the S12 validation counts,
+Brookfield sensitivity paragraph, S12/S34 coverage exhibits and the frozen
+valuation update figure from committed aggregate inputs. The output receipt
+records hashes and identifies limitations. The PDF is explicitly marked as a
+draft preview. Historical PDFs are copied, not independently regenerated.
+
+The conversion is an isolated, opt-in report path. It does not alter the normal
+`doit` dependency graph, which expects current-format benchmark files and all
+replication/update figure targets. A normal final build must choose and verify
+those artifacts, and must not silently replace missing inputs with this preview.
+In particular, filter-count, overlap and source-comparison outputs, several
+benchmark figures, the 2025Q4 text update, and complete citations and report
+takeaways were unavailable during the local preview. The upstream training
+metadata records a dirty working tree; this preview does not resolve that.
+
+Local validation: legacy conversion and report components' tests passed; both
+original and converted numerical rows were checked; XeLaTeX compiled the
+combined preview twice. `doit` can load with isolated numba/llvmlite, and the
+S12 count, Brookfield, coverage and frozen-figure tasks ran successfully. The
+full report target has many absent inputs and was not executed end to end.
