@@ -1,22 +1,20 @@
-# S34 history, 2005Q1–2025Q4
+# S34 history, 2002Q1–2025Q4
 
 `quarterly_coverage.csv` summarizes the clean S34 data of every quarter from
-2005Q1 to 2025Q4, one row per quarter, with the columns that
+2002Q1 to 2025Q4, one row per quarter, with the columns that
 `src/holdings_pipeline/s34_history.py` documents. The pipeline writes the same
 table for the sample quarters only, to `_output/s34_history/quarterly_coverage.csv`.
 This copy keeps the full history, which takes hours to rebuild, as
-`design/s12_history/` does for S12. It starts in 2005Q1, the start of the
-paper's sample; `design/s12_history/` starts in 2002Q1.
+`design/s12_history/` does for S12. Both start in 2002Q1, before the paper's
+quarterly sample, which starts in 2005Q1.
 
 ## How it was made
 
-With the code of commit `d897f9e` (2026-12-04) and the pipeline's matching policy
-(the historical-CUSIP fallback off). That code still let the S34 scripts take
-another range of quarters on the command line, which they no longer do: every
-script now uses the sample in `src/settings.py`.
+With the code of commit `9229437` (2026-12-06) and the pipeline's matching policy
+(the historical-CUSIP fallback off).
 
-To rebuild it, set the sample in `src/settings.py` to 2005Q1–2025Q4
-(`START_DATE = datetime(2005, 1, 1)`, `END_DATE = datetime(2025, 12, 31)`) and run:
+To rebuild it, set the sample in `src/settings.py` to 2002Q1–2025Q4
+(`START_DATE = datetime(2002, 1, 1)`, `END_DATE = datetime(2025, 12, 31)`) and run:
 
 ```bash
 uv run doit s34_pull s34_clean

@@ -62,7 +62,7 @@ The dependency lock pins PyArrow 19.0.1 for compatibility with NumPy 1.26.4.
 S34 (TR 13F institutional holdings) and JKP (firm characteristics) scripts and
 tests live in `src/holdings_pipeline/`. Like S12, S34 covers every quarter from
 `START_DATE` to `END_DATE` in `src/settings.py`: doit runs one task per quarter
-(`s34_pull:<YYYYQn>`, `s34_clean:<YYYYQn>`), and the default run includes them.
+(`s34_pull:<YYYYQn>`, `s34_clean:<YYYYQn>`); the default run leaves them out.
 On Windows, also set `USER=<your name>` in `.env`, because `dodo.py` reads it.
 
 ```bash
@@ -191,6 +191,21 @@ PS-BERT are not replicated yet. The [layer 4 notes](design/04_models_and_benchma
 describe the method, the choices where the paper is silent, and the comparison
 with the paper.
 
+### Data-comparison extension (S12 and S34)
+
+`uv run doit data_comparison` compares the two Thomson Reuters sources, S12 fund
+holdings and S34 13F holdings: the samples next to the paper's (Tables A and B),
+their coverage over the full history, how far the same holdings can appear in
+both, and the relative valuation benchmark with S12-only and S34-only
+embeddings. The comparison and the sample counts use the four quarters of 2022,
+the year of the paper's cross section (`QUARTERS` in
+`src/holdings_pipeline/preprocess_s34.py`); the overlap audit covers the quarters
+of the fund-to-manager mapping, 2021Q1-2023Q4, and the coverage figure the full
+history. It is not part of the default `uv run doit`, which leaves S34 out;
+`uv run doit data_comparison` runs it. Tables and figures are in
+`_output/data_comparison/`; `src/data_comparison/__init__.py` describes every
+part and the four validation tests, which skip without the WRDS outputs.
+
 ### Paper figures and their style
 
 `uv run doit figures` draws every replicated figure of the paper (3, 4, 5, 6,
@@ -272,7 +287,7 @@ ran the tasks:
 | Relative valuation, with the text embeddings of 2022Q4 (`relative_valuation`, `text_embeddings`, `text_embeddings_k`) | 17 min | 14 s |
 | Monthly firm data and return comovement (`firm_monthly`, `return_comovement`) | 7 min | 5 s |
 | Managed portfolio, 2022Q4 (`managed_portfolio`) | 3 min | — |
-| Figures, tables and examples (`figures`, `tables`, `summary_stats`, `example_plot`) | 15 s | — |
+| Figures and tables (`figures`, `tables`) | 15 s | — |
 | Notebooks, LaTeX and the ChartBook site (`run_notebooks`, `compile_latex_docs`, `build_chartbook_site`) | 1.5 min | — |
 | Tests (`run_pytest`) | 2.5 min | — |
 
@@ -313,22 +328,18 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
   valuation benchmark.
 - `src/plots/`: every figure of the paper, one `plot_figure<N>.py` script per
   figure (3 to 13), and `style.py`, the style they share (see
-  [Paper figures and their style](#paper-figures-and-their-style)); also
-  `example_plot.py`, the template's example plot.
+  [Paper figures and their style](#paper-figures-and-their-style)).
 - `src/notebooks/`: the ChartBook notebooks, as jupytext sources
   (`NN_name.ipynb.py`), built into `_output/notebooks/`; how to write one is in
   [src/notebooks/README.md](src/notebooks/README.md).
-- `src/` examples, kept as starting points: `notebooks/01_example_notebook_interactive.ipynb.py`
-  (a ChartBook notebook), and `plots/example_plot.py`, `example_table.py` and
-  `pandas_to_latex_demo.py`, which write the figure and tables that the example
-  reports include. They use synthetic data.
+- `src/notebooks/01_example_notebook_interactive.ipynb.py`: the template's
+  example ChartBook notebook, kept as a starting point. It uses synthetic data.
 - `design/`: design notes and handoff documents.
 - `data_manual/`: hand-curated inputs that cannot be recreated; tracked in Git.
 - `reports/`: the project report, `report.tex`, with one file per section in
-  `reports/sections/`; LaTeX headers, bibliography, and the template's example
-  reports and slides (`*_example.tex`). `uv run doit compile_latex_docs:report`
-  builds the report after every figure and table it includes;
-  `uv run doit compile_latex_docs` builds the examples as well.
+  `reports/sections/`, its LaTeX headers and bibliography.
+  `uv run doit compile_latex_docs` builds the report after every figure and
+  table it includes.
 - `assets/`: figures made by hand rather than by code (e.g. `star_network_n_nodes`,
   an [Ipe](https://ipe.otfried.org/) drawing and its PDF). Unlike `_output/`,
   they cannot be regenerated, so they are tracked in Git.

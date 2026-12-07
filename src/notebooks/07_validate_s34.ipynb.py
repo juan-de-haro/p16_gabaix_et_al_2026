@@ -30,7 +30,7 @@
 # S34 (Thomson Reuters 13F holdings, WRDS `tr_13f.s34type1` and `s34type3`) is
 # the second holdings
 # source, used in the data-comparison extension. Clean tables and the filter log
-# are in `_data/clean/s34/`; the history, 2005Q1-2025Q4, is in
+# are in `_data/clean/s34/`; the history, 2002Q1-2025Q4, is in
 # `design/s34_history/`. Two open PRs already build S34 exhibits: #9 (a
 # filter-by-filter table and a coverage figure) and #39 (S12 vs S34 coverage
 # and overlap). This notebook will show them once they are merged.
@@ -42,6 +42,8 @@
 # before the check is run on the real data.
 
 # %%
+"""Outline planned checks for S34 institutional holdings and overlap with S12."""
+
 import pandas as pd
 
 pd.set_option("display.max_colwidth", None)
@@ -53,7 +55,7 @@ CHECKS = [
     ('filter counts', 'Row counts never increase; every quarter logs the same steps', 'construction', 'exact', 'tests/test_validation_s34.py', 'exists'),
     ('identity', "Managers' combined ownership of a firm <= 100% of CRSP shares outstanding", 'CRSP shares outstanding', 'flag; each exception listed', 'tests/test_validation_s34.py', 'todo'),
     ('reconciliation', 'S12 vs S34 on the managers both cover (S12TYPE5 mapping)', 'the other Thomson source', '-', 'src/data_comparison/overlap_audit.py (PR #39)', 'open PR'),
-    ('coverage', 'Firms, managers and positions per quarter, 2005Q1-2025Q4; known Thomson breaks 2011Q1 and 2017Q4', "WRDS's notes on the Thomson feed", 'flag', 'PR #9, PR #39', 'open PR'),
+    ('coverage', 'Firms, managers and positions per quarter, 2002Q1-2025Q4; known Thomson breaks 2011Q1 and 2017Q4', "WRDS's notes on the Thomson feed", 'flag', 'PR #9, PR #39', 'open PR'),
 ]
 # fmt: on
 

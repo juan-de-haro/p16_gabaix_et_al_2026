@@ -32,6 +32,8 @@
 # which checks ran or skipped for a given quarter.
 
 # %%
+"""Outline planned checks for S12 mutual fund holdings and quarterly coverage."""
+
 import pandas as pd
 
 pd.set_option("display.max_colwidth", None)
