@@ -41,6 +41,8 @@
 # before the check is run on the real data.
 
 # %%
+"""Outline planned checks for CRSP monthly stock data and security names."""
+
 import pandas as pd
 
 pd.set_option("display.max_colwidth", None)

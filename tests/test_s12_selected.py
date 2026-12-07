@@ -1,3 +1,5 @@
+"""Test S12 sample dates, report selection and cache checks using local fixtures."""
+
 import json
 from datetime import date
 
