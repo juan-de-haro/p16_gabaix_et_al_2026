@@ -53,7 +53,10 @@ identifies the following intended inputs from #39/#65:
   at least -1. These are construction checks, not a separate source audit.
 - JKP: `tests/test_validation_jkp.py` checks the saved filter log's aggregation
   step, unique quarters and observation/firm counts; it skips if that log is
-  missing. The current CRSP and JKP validation notebooks list the remaining
+  missing. On 2026-12-07 both tests passed against the locally saved 2022Q1–Q4
+  pilot log (`_data/rv_rebuild_20261203/clean/jkp/filter_log_jkp.parquet`,
+  SHA-256 `20b82a99b1dace7dcc0a20a767a027cf67f9514088dd4527b880c45f99c24b3a`).
+  This does not establish a final-sample result. The CRSP and JKP notebooks list the remaining
   index/market-equity reconciliations and coverage checks as TODO. Confirm the
   final runs and sample coverage before claiming any result.
 - Replace numerical placeholders with code-generated values from accepted
@@ -64,5 +67,23 @@ identifies the following intended inputs from #39/#65:
 - Verify the full report with real artifacts, its references, sample labels,
   missing-input behavior and remaining placeholders. A preview compile alone
   does not establish that the final artifacts or clean-clone build work.
-- #39 leaves the S34 extension out of the default run; the final report and
-  ChartBook interfaces still need verification when #65 is integrated.
+- #39 leaves the S34 extension out of the default run; after #65's integration,
+  final report and ChartBook outputs still need real-artifact verification.
+
+## Local missing-output check (2026-12-07)
+
+The report references `tab:dc-counts`, `fig:dc-coverage` and `tab:dc-breaks`,
+which are defined in the merged extension section. The committed history
+tables generated the coverage figure and break table locally. The local pilot
+does not contain the S34 inputs or `sample_counts.tex`; the real-data sample
+count and S34 filter-log checks skipped in this checkout.
+
+An isolated XeLaTeX preview with the coverage outputs present and the other
+extension outputs absent completed successfully while invoking the section's
+visible DRAFT fallback for `sample_counts.tex`, the overlap table, the source
+comparison table/figure and supporting files. The report task tracks whether
+extension outputs change via a hash but intentionally does not require or
+generate them. Therefore, a successful preview or report compile alone is not
+evidence that those exhibits exist. Before final submission, run and validate
+the extension on the agreed inputs, inspect the generated artifacts, and check
+the final PDF contains no DRAFT boxes or unresolved placeholders.
