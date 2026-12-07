@@ -1710,6 +1710,25 @@ SAMPLE_PERIOD_MACROS = Path(OUTPUT_DIR) / "sample_period_macros.tex"
 S12_VALIDATION_MACROS = Path(OUTPUT_DIR) / "s12_validation_macros.tex"
 
 
+def task_brookfield_validation_report():
+    """Write the S12 sensitivity paragraph from the archived quarterly aggregates."""
+    script = "src/holdings_pipeline/brookfield_report.py"
+    source = Path("design/s12_history/brookfield")
+    target = Path(OUTPUT_DIR) / "brookfield_result.tex"
+    return {
+        "actions": [
+            [sys.executable, script, "--source", str(source), "--output", str(target)]
+        ],
+        "file_dep": [
+            script,
+            source / "quarterly_scores.csv",
+            source / "provenance.json",
+        ],
+        "targets": [target],
+        "clean": True,
+    }
+
+
 def task_s12_validation_report_macros():
     """Summarize the committed S12 validation archive for the report."""
     script = "src/holdings_pipeline/s12_validation_report.py"
@@ -1834,6 +1853,7 @@ def task_compile_latex_docs():
             RV_FIGURE7_MACROS,
             SAMPLE_PERIOD_MACROS,
             S12_VALIDATION_MACROS,
+            OUTPUT_DIR / "brookfield_result.tex",
             *[
                 OUTPUT_DIR / kind / n / f"{n}.{ext}"
                 for period in PERIODS

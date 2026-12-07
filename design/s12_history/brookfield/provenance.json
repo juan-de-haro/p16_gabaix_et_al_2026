@@ -1,0 +1,44 @@
+{
+  "scope": "Aggregate sensitivity of the archived 2022Q4 S12 RS-Binary model for Brookfield Corporation.",
+  "sensitivity_quarters": [
+    "2023Q1",
+    "2025Q4"
+  ],
+  "training_quarter": "2022Q4",
+  "original_training_commit": "38adcc88d06abbecf82f68b74ed615a18d60e15b",
+  "original_training_worktree_dirty": true,
+  "verification_refit_checkout": "d6c8c5a428b288643248d0c9173d386d3f85c82f",
+  "holdings_file_sha256": "a1f19a8d9c9e431335d79d3bf6d508c9247f48e3cb4d0b6d46bcc64d611568d4",
+  "training_metadata_sha256": "f120e1e73818a05da44c1770e5aa46215c7ca007c332e6fb27151097e3abc721",
+  "holdings_model_columns_content_sha256": "2cc95f6b0bf0f9ebffda362ba9f91a8290e05fc65fab3fcbe13a681be3308fb0",
+  "holdings_without_brookfield_model_columns_content_sha256": "f1619c50d43d7dbc854e0d40f28a56e3920b96f9a8f86c289b4959bac0426ba0",
+  "saved_baseline_asset_parquet_sha256": "7f830d294f14263f127ed7bcf0cd8e14ecb705847dbc76814cbde4fc3f67466b",
+  "replayed_baseline_asset_parquet_sha256": "7f830d294f14263f127ed7bcf0cd8e14ecb705847dbc76814cbde4fc3f67466b",
+  "without_brookfield_asset_parquet_sha256": "a955baac9e0074482e01102dba714b03173e3dc80bf9fb39e9a50146dc92acbb",
+  "clean_ownership_pct": 114.69335617003313,
+  "training_ownership_pct": 100.61612316291529,
+  "input_firm_tables_sha256": {
+    "2023Q1": "e330fbc8a55cb123189f4a3e970c065c73b93ecd35217de73c634b313b5c0e24",
+    "2023Q2": "982e906c1b2c2f3383ee0edf67c6ad02991f7c126ccbce4dbec043bd6ce2294c",
+    "2023Q3": "44400356b2d7b26f604525e04acb57d658ad9383a7ec6a94eeac06adf9f38d94",
+    "2023Q4": "1252b2bb02a68297a3394fa405f2da240d55864a5d2cb5bd2789a567c2e137b2",
+    "2024Q1": "0074e60264540bdfc22e376c6ce157be92760fd83aeb8b0823eabf1cd785ba71",
+    "2024Q2": "e7bfb2ab1ece588605a3080cbdf24d889735d66319c24bfe8d5dae19549d842b",
+    "2024Q3": "741db90c0fae16a259681d71286e0b668007b84c7db1cfd897c53d14921f44f0",
+    "2024Q4": "2c5f9ec63a208b3005ae2161d92a40734dfb92f151acfea3f69280b7a667622e",
+    "2025Q1": "9e6a4153addf0b0d7168a1204af24afa76818a3c8b379ec53cd51df2cb8c4a09",
+    "2025Q2": "bed051b818b9b7be3ea851f6fb6d54791b3aa692804eb000a6b1eae16859b74f",
+    "2025Q3": "14466b9ef1f1419733f933d69faeea575eaf9ae1594a17fa37550c28046e536b",
+    "2025Q4": "0e2b1e7911bc4c63cb5e04c55410980ec59de414dd9d09bddcd3a6a34c6a8d4d"
+  },
+  "score_table_sha256": "427d04f0905724bc6cb33501a8ad20cf88c6dbcfd1a21ffbf096e1845fcd84c6",
+  "source_quarterly_sensitivity_file_sha256": "b782ad3be4c13c8da679cfb91dcf916d403567517cf92e70ad0e2c36b3629029",
+  "validation_method": "Ownership recomputed as 100 times the sum of fund ownership shares for the firm. Quarterly valuation scores were reconciled with the archived comparison; both training assets and all twelve evaluation firm tables were checked by SHA-256. No new training run is asserted by this handoff.",
+  "score_method": "Use first 4 dimensions of the saved 128-dimensional quarterly RS-Binary fit. Remove the company before reapplying preprocessing and retraining for the alternative, then exclude it from the later evaluation quarters. Preserve the original split and fold membership of survivors. Recompute the quarterly target and ridge fit, including tuning. Average quarterly held-out variance-ratio R-squared with equal quarter weights.",
+  "sources": {
+    "baseline_manifest": "https://github.com/juan-de-haro/p16_gabaix_et_al_2026/blob/7ee5fe210582efe344575a5010cd3004d9e15b8b/design/frozen_valuation_update/verification/run_manifest.json",
+    "baseline_quarterly_scores": "https://github.com/juan-de-haro/p16_gabaix_et_al_2026/blob/7ee5fe210582efe344575a5010cd3004d9e15b8b/design/frozen_valuation_update/quarterly_results.csv",
+    "review_record": "https://github.com/juan-de-haro/p16_gabaix_et_al_2026/pull/80#issuecomment-7474774837",
+    "report_placeholder": "https://github.com/juan-de-haro/p16_gabaix_et_al_2026/blob/5284f88432a6a9aa5050673ef4d763cce4a1f9b3/reports/sections/data_validation.tex#L57-L62"
+  }
+}
