@@ -20,6 +20,22 @@
 \usepackage{my_article_header}
 \usepackage{my_common_header}
 
+%% Page and float placement %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% geometry is loaded without options by my_common_header, which leaves the
+% text only 70% of the page; one-inch margins give room for two figures a page.
+\geometry{margin=1in}
+
+% LaTeX's defaults put any float taller than 70% of the page on a page of its
+% own, and accept a page of floats that is only half full. These let a figure
+% share a page with text, and two figures share a page.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+
 %% Report helpers %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Visible marker for text, numbers or results that are still missing.
 \newcommand{\placeholder}[1]{\textcolor{red}{\textbf{[PENDING: #1]}}}
@@ -48,7 +64,7 @@
     \centering
     \caption{#2}
     \label{fig:#1}
-    \includegraphicsifexists[width=\linewidth]{\PathToOutput/figures/#1/#1.pdf}
+    \includegraphicsifexists[width=0.9\linewidth]{\PathToOutput/figures/#1/#1.pdf}
     \caption*{#3}
   \end{figure}}
 
