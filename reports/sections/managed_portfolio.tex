@@ -1,28 +1,36 @@
-% Managed portfolio benchmark: Figures 12 and 13.
+% Managed portfolio benchmark: Figures 12 and 13, in the replication
+% (\PaperQuarter) and again in the update (\UpdateQuarter).
 \section{Managed Portfolio}
 \label{sec:managed-portfolio}
 
 \subsection{Method}
 \placeholder{The MP score (eq.~19 of the paper): hide the second-largest
 position of each held-out fund and score how well each model predicts it;
-number of test funds as a macro; dimensions.}
+number of test funds as a macro, in each period; dimensions.}
 
 \subsection{Replication}
 \OutputFigure{figure12_managed_portfolio}{Managed Portfolio, Base and Large
 Models}{Managed portfolio score of each model at the base and large dimensions
-in \placeholder{quarter macro}; whiskers are $\pm 1.96$ bootstrap standard
+in \PaperQuarter{}; whiskers are $\pm 1.96$ bootstrap standard
 errors across test funds and dark marks the paper's values.
 \placeholder{takeaway}}
 
 \OutputFigure{figure13_managed_portfolio_high_dim}{Managed Portfolio at High
-Dimensions}{Managed portfolio score of RS-L-Min from 4 to 128 dimensions;
-dashed lines are the paper's RS-L-Min and PS-BERT. \placeholder{takeaway}}
+Dimensions}{Managed portfolio score of RS-L-Min from 4 to 128 dimensions in
+\PaperQuarter{}; dashed lines are the paper's RS-L-Min and PS-BERT.
+\placeholder{takeaway}}
 
 \placeholder{Comparison with the paper and models not replicated.}
 
 \subsection{Update}
-\placeholder{Figures 12 and 13 in the latest quarter; does the result hold?}
+\placeholder{Figures 12 and 13 in \UpdateQuarter{}; does the result hold? Cite
+Table~\ref{tab:update-summary}.}
 
-\PendingFigure{fig:figure12-update}{Managed Portfolio in
-\placeholder{last quarter}}{\placeholder{takeaway}}{Figure 12 in the latest
-quarter.}
+\UpdateFigure{figure12_managed_portfolio}{Managed Portfolio, Base and Large
+Models, Update}{Figure~\ref{fig:figure12_managed_portfolio} in
+\UpdateQuarter{}; dark marks our replication. \placeholder{takeaway: whether
+the ranking of models holds.}}
+
+\UpdateFigure{figure13_managed_portfolio_high_dim}{Managed Portfolio at High
+Dimensions, Update}{Figure~\ref{fig:figure13_managed_portfolio_high_dim} in
+\UpdateQuarter{}; dashed lines are our replication. \placeholder{takeaway}}

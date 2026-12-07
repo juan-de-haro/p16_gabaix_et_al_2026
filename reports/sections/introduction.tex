@@ -11,14 +11,21 @@ section of data: relative valuation, return comovement, and a managed
 portfolio prediction task.
 
 Our assignment was to replicate the paper's Figures 3--7 and 9--13 and its
-Table~2, to update them with data through \placeholder{last quarter}, and to
+Table~2, to update them with the data that came out after the paper, and to
 deliver the extension agreed at the consultation (Section~\ref{sec:extension}).
 The paper uses FactSet holdings; we use Thomson Reuters S12 mutual fund
 holdings from WRDS.
 
+We split the data into two periods and show every output once for each. The
+\emph{replication} covers \ReplicationPeriod{}, the paper's period: its
+outputs are computed as in the paper and compared with the paper's values. The
+\emph{update} covers \UpdatePeriod{}, the quarters after the paper: the same
+outputs, computed in the same way on new data, tell us whether the paper's
+results hold out of sample.
+
 \placeholder{One paragraph with the main findings, every number a macro: how
 many of the replicated figures match within tolerance, whether the ranking of
-models holds in the update, and the extension's result.}
+models holds in the update over \UpdatePeriod{}, and the extension's result.}
 
 The rest of the report describes the data and the pipeline
 (Section~\ref{sec:data}), how we judge a replication
