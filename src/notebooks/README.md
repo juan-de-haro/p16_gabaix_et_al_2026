@@ -129,7 +129,6 @@ Rules:
   short conclusion. If a result can change when the inputs change, say so,
   or compute the sentence from the data.
 
-The notebooks already here are examples: `01_example_notebook_interactive` is
-the smallest, and `02_umap_cohere_embeddings` and
-`03_openai_embedding_dimensions` show the full pattern (project loaders,
-`NOTEBOOK_DEPS`, checks against the saved results, interactive figures).
+See `02_umap_cohere_embeddings` and `03_openai_embedding_dimensions` for
+examples of project loaders, `NOTEBOOK_DEPS`, checks against saved results,
+and interactive figures.

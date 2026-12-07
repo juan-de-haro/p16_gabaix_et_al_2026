@@ -8,4 +8,4 @@ reconcile.
 |---|---|---|
 | `s12_quarterly_coverage` | quarter | Funds, firms and positions kept, dollar holdings, the share of candidate rows matched to CRSP, checks passed, and ownership flags |
 | `s12_validation_by_quarter` | check | Whether each validation check passed, one column per quarter |
-| `s12_exceptions` | flagged firm and quarter | Firms whose total fund ownership is implausible, with the funds behind it |
+| `s12_exceptions` | flagged firm and quarter | Company identifier, total ownership and count of funds for each exception. This table stays in the internal catalog |

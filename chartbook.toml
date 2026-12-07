@@ -1,3 +1,7 @@
+# Public ChartBook catalog. Registered dataframes are previewed in the HTML and indexes.
+# The complete local research catalog and its exclusions are documented in
+# config/chartbook-internal.toml and design/public_chartbook_catalog.md.
+
 [project]
 name = "P16. Asset and Investor Embeddings"
 description = "Replication of Gabaix, Koijen, Richmond and Yogo, Asset Embeddings: S12 mutual fund holdings, the common sample, the recommender system, text and placebo embeddings, the relative valuation, return comovement and managed portfolio benchmarks, and the paper's Figures 3-13 and Table 2."
@@ -9,20 +13,11 @@ requires_chartbook = ">=0.6.0"
 # The site's front page; README.md stays the guide for developers.
 readme = "./docs_src/home.md"
 
-# `chartbook run` runs `build` and fails if it did not write every path declared
-# below. `build` is `doit`, every default task (DOIT_CONFIG["default_tasks"] in
-# dodo.py): the pipeline, the report, the site and the tests. The other scripts
-# run one part, with `chartbook run <name>`.
 [scripts]
 build = "doit"
 test = "doit run_pytest"
 paper = "doit compile_latex_docs"
 docs = "doit build_chartbook_site"
-
-[notebooks.01_example_notebook_interactive]
-name = "Example Notebook Interactive"
-description = "Example notebook for demonstrating how to construct a Chartbook notebook."
-path = "_output/notebooks/01_example_notebook_interactive.ipynb"
 
 [notebooks.02_umap_cohere_embeddings]
 name = "Reducing the Cohere embeddings with UMAP (Figure 7)"
@@ -59,531 +54,6 @@ name = "The data-comparison extension: S12 and S34"
 description = "Sample construction, coverage, overlap diagnostics, and relative valuation comparisons using S12 and S34 holdings."
 path = "_output/notebooks/08_data_comparison.ipynb"
 
-[dataframes]
-
-#####################################################################
-## Layer 2: clean tables (design/02_data_processing.md)
-#####################################################################
-
-[dataframes.holdings_s12]
-name = "S12 fund holdings, clean"
-description = "Clean S12 mutual fund holdings by quarter, fund and firm (permco), one file per quarter"
-path = "./_data/clean/s12/*/holdings_s12.parquet"
-docs_path = "./docs_src/dataframes/clean_s12.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "WRDS PostgreSQL: tfn.s12, tfn.s12type1 and CRSP (doit s12)"
-tags = ["Holdings", "S12", "Layer 2"]
-date_col = "quarter"
-
-[dataframes.investors_s12]
-name = "S12 funds, clean"
-description = "The S12 funds of the clean holdings, one row per quarter and fund, one file per quarter"
-path = "./_data/clean/s12/*/investors_s12.parquet"
-docs_path = "./docs_src/dataframes/clean_s12.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "WRDS PostgreSQL: tfn.s12, tfn.s12type1 and CRSP (doit s12)"
-tags = ["Investors", "S12", "Layer 2"]
-date_col = "quarter"
-
-[dataframes.firm_quarterly_jkp]
-name = "JKP firm characteristics"
-description = "The eight JKP characteristics of the paper, by quarter and firm, every quarter of the sample, not winsorized"
-path = "./_data/clean/jkp/firm_quarterly_jkp.parquet"
-docs_path = "./docs_src/dataframes/clean_jkp.md"
-sources = ["JKP Global Factor Data", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "WRDS PostgreSQL: contrib_global_factor.global_factor (doit jkp)"
-tags = ["Firm characteristics", "JKP", "Layer 2"]
-date_col = "quarter"
-
-[dataframes.firm_quarterly_jkp_full]
-name = "JKP firm characteristics, all 153"
-description = "The 153 main JKP characteristics, by quarter and firm, every quarter of the sample, not winsorized"
-path = "./_data/clean/jkp/firm_quarterly_jkp_full.parquet"
-docs_path = "./docs_src/dataframes/clean_jkp.md"
-sources = ["JKP Global Factor Data", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "WRDS PostgreSQL: contrib_global_factor.global_factor (doit jkp)"
-tags = ["Firm characteristics", "JKP", "Layer 2"]
-date_col = "quarter"
-
-[dataframes.firm_monthly]
-name = "CRSP firm returns and market cap, monthly"
-description = "Monthly return and market capitalization of every CRSP firm (permco), the returns of the return comovement benchmark"
-path = "./_data/clean/crsp/firm_monthly.parquet"
-docs = """
-One row per month and firm (`permco`): `ret`, the market-cap-weighted monthly
-return of the firm's common shares; `me`, its market capitalization; and
-`n_securities`, `n_return_securities`, the share classes behind them. Every
-month of the sample years. Built by `doit firm_monthly`
-(`src/holdings_pipeline/clean_firm_monthly.py`) from the raw CRSP monthly
-files; the return comovement benchmark reads it.
-"""
-sources = ["CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "WRDS PostgreSQL: crsp.msf_v2 (doit crsp), cleaned by doit firm_monthly"
-tags = ["Returns", "CRSP", "Layer 2"]
-date_col = "month"
-
-#####################################################################
-## Layer 3: the common sample (design/03_preprocessing.md)
-#####################################################################
-
-[dataframes.preprocessed_holdings]
-name = "Holdings, common sample"
-description = "Holdings of the common sample, investor by firm, portfolio weights recomputed, one file per quarter"
-path = "./_data/preprocessed/holdings/*.parquet"
-docs_path = "./docs_src/dataframes/preprocessed.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP Global Factor Data"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Built from the layer 2 tables (doit preprocess)"
-tags = ["Holdings", "Layer 3"]
-date_col = "quarter"
-
-[dataframes.preprocessed_investors]
-name = "Investors, common sample"
-description = "The investors of the common sample, one row per quarter and investor, one file per quarter"
-path = "./_data/preprocessed/investors/*.parquet"
-docs_path = "./docs_src/dataframes/preprocessed.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP Global Factor Data"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Built from the layer 2 tables (doit preprocess)"
-tags = ["Investors", "Layer 3"]
-date_col = "quarter"
-
-[dataframes.preprocessed_firm_quarterly]
-name = "Firm characteristics, common sample"
-description = "The eight JKP characteristics of the firms of the common sample, not winsorized, one file per quarter"
-path = "./_data/preprocessed/firm_quarterly/*.parquet"
-docs_path = "./docs_src/dataframes/preprocessed.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP Global Factor Data"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Built from the layer 2 tables (doit preprocess)"
-tags = ["Firm characteristics", "Layer 3"]
-date_col = "quarter"
-
-[dataframes.preprocessed_firm_quarterly_jkp_full]
-name = "Firm characteristics, all 153, common sample"
-description = "The 153 main JKP characteristics of the firms of the common sample, not winsorized, one file per quarter"
-path = "./_data/preprocessed/firm_quarterly_jkp_full/*.parquet"
-docs_path = "./docs_src/dataframes/preprocessed.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP Global Factor Data"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Built from the layer 2 tables (doit preprocess)"
-tags = ["Firm characteristics", "Layer 3"]
-date_col = "quarter"
-
-[dataframes.preprocessed_firm_names]
-name = "Firm names, common sample"
-description = "The CRSP company name of each firm of the common sample, the text of the text embeddings, one file per quarter"
-path = "./_data/preprocessed/firm_names/*.parquet"
-docs_path = "./docs_src/dataframes/preprocessed.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP Global Factor Data"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Built from the layer 2 tables (doit preprocess)"
-tags = ["Firm names", "Layer 3"]
-date_col = "quarter"
-
-[dataframes.preprocessed_filter_log]
-name = "Filter log, common sample"
-description = "Rows, investors and firms left after each filter of the common sample, one file per quarter"
-path = "./_data/preprocessed/filter_log/*.parquet"
-docs_path = "./docs_src/dataframes/preprocessed.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP Global Factor Data"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Built from the layer 2 tables (doit preprocess)"
-tags = ["Validation", "Layer 3"]
-date_col = "quarter"
-
-#####################################################################
-## Layer 4: embeddings (design/04_models_and_benchmarks.md)
-#####################################################################
-
-[dataframes.embeddings_rs_binary_asset]
-name = "RS-Binary asset embeddings"
-description = "128-dimensional RS-Binary embedding of each firm, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_binary/asset/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_binary_investor]
-name = "RS-Binary investor embeddings"
-description = "128-dimensional RS-Binary embedding of each investor, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_binary/investor/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_binary_components]
-name = "RS-Binary explained variance"
-description = "Singular values and explained variance of each RS-Binary dimension, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_binary/components/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_ranks_asset]
-name = "RS-Ranks asset embeddings"
-description = "128-dimensional RS-Ranks embedding of each firm, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_ranks/asset/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_ranks_investor]
-name = "RS-Ranks investor embeddings"
-description = "128-dimensional RS-Ranks embedding of each investor, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_ranks/investor/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_ranks_components]
-name = "RS-Ranks explained variance"
-description = "Singular values and explained variance of each RS-Ranks dimension, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_ranks/components/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_l_0_asset]
-name = "RS-L-0 asset embeddings"
-description = "128-dimensional RS-L-0 embedding of each firm, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_l_0/asset/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_l_0_investor]
-name = "RS-L-0 investor embeddings"
-description = "128-dimensional RS-L-0 embedding of each investor, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_l_0/investor/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_l_0_components]
-name = "RS-L-0 explained variance"
-description = "Singular values and explained variance of each RS-L-0 dimension, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_l_0/components/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_l_min_asset]
-name = "RS-L-Min asset embeddings"
-description = "128-dimensional RS-L-Min embedding of each firm, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_l_min/asset/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_l_min_investor]
-name = "RS-L-Min investor embeddings"
-description = "128-dimensional RS-L-Min embedding of each investor, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_l_min/investor/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_l_min_components]
-name = "RS-L-Min explained variance"
-description = "Singular values and explained variance of each RS-L-Min dimension, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_l_min/components/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "PCA of the common-sample holdings (doit rs_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_l_k4_asset]
-name = "RS-L (K = 4) asset embeddings"
-description = "4-dimensional RS-L embedding of each firm, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_l_k4/asset/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Low-rank model of the common-sample log holdings (doit rs_l_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_l_k4_investor]
-name = "RS-L (K = 4) investor embeddings"
-description = "4-dimensional RS-L embedding of each investor, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_l_k4/investor/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Low-rank model of the common-sample log holdings (doit rs_l_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_l_k6_asset]
-name = "RS-L (K = 6) asset embeddings"
-description = "6-dimensional RS-L embedding of each firm, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_l_k6/asset/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Low-rank model of the common-sample log holdings (doit rs_l_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_l_k6_investor]
-name = "RS-L (K = 6) investor embeddings"
-description = "6-dimensional RS-L embedding of each investor, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_l_k6/investor/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Low-rank model of the common-sample log holdings (doit rs_l_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_l_k10_asset]
-name = "RS-L (K = 10) asset embeddings"
-description = "10-dimensional RS-L embedding of each firm, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_l_k10/asset/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Low-rank model of the common-sample log holdings (doit rs_l_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_rs_l_k10_investor]
-name = "RS-L (K = 10) investor embeddings"
-description = "10-dimensional RS-L embedding of each investor, by quarter, one file per quarter"
-path = "./_data/embeddings/rs_l_k10/investor/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_rs.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Low-rank model of the common-sample log holdings (doit rs_l_embeddings)"
-tags = ["Embeddings", "Recommender system", "Layer 4"]
-date_col = "quarter"
-
-[dataframes.embeddings_placebo_asset]
-name = "Placebo asset embeddings"
-description = "128 random N(0, 1) draws per firm of the common sample, by quarter, one file per quarter"
-path = "./_data/embeddings/placebo/asset/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_placebo.md"
-sources = ["Random draws (root seed 32800)"]
-providers = ["This project"]
-provider_links = ["https://numpy.org/doc/stable/reference/random/generator.html"]
-pull_method = "numpy random draws (doit placebo_embeddings)"
-tags = ["Embeddings", "Placebo", "Layer 4"]
-date_col = "quarter"
-
-# keep = true: each download is a paid API call that cannot be redone byte for
-# byte. Every version stays in the store, and `chartbook restore` puts the
-# table and its run metadata back, so the scripts do not call the APIs again.
-[dataframes.embeddings_openai_asset]
-name = "OpenAI text embeddings of the firm names"
-description = "3,072-dimensional text-embedding-3-large embedding of each firm's CRSP name, 2022Q4 and 2025Q4"
-path = "./_data/embeddings/openai/asset/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_text.md"
-sources = ["CRSP company names", "OpenAI embeddings API"]
-providers = ["WRDS", "OpenAI"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/", "https://platform.openai.com/docs/guides/embeddings"]
-license = "WRDS subscription (names); OpenAI API terms (vectors)"
-restrictions = "Derived from data licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "OpenAI API, src/embeddings/make_openai_embeddings.py (doit text_embeddings)"
-tags = ["Embeddings", "Text", "Layer 4"]
-date_col = "quarter"
-keep = true
-
-[dataframes.embeddings_cohere_asset]
-name = "Cohere text embeddings of the firm names"
-description = "1,024-dimensional embed-english-v3.0 embedding of each firm's CRSP name, 2022Q4 and 2025Q4"
-path = "./_data/embeddings/cohere/asset/*.parquet"
-docs_path = "./docs_src/dataframes/embeddings_text.md"
-sources = ["CRSP company names", "Cohere embed API"]
-providers = ["WRDS", "Cohere"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/", "https://docs.cohere.com/reference/embed"]
-license = "WRDS subscription (names); Cohere API terms (vectors)"
-restrictions = "Derived from data licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Cohere API, src/embeddings/make_cohere_embeddings.py (doit text_embeddings)"
-tags = ["Embeddings", "Text", "Layer 4"]
-date_col = "quarter"
-keep = true
-
-[files.openai_metadata]
-name = "OpenAI embeddings: run metadata"
-description = "What each OpenAI download used and returned: input hashes, parameters, API usage, checks"
-path = "./_data/embeddings/openai/metadata"
-sources = ["OpenAI embeddings API"]
-providers = ["OpenAI"]
-docs = "One JSON file per quarter, written with `embeddings_openai_asset`. `make_openai_embeddings.py` compares it with the names and parameters of a new run, and skips the API call when nothing changed. Kept with the table for that reason."
-tags = ["Embeddings", "Text", "Metadata"]
-keep = true
-
-[files.cohere_metadata]
-name = "Cohere embeddings: run metadata"
-description = "What each Cohere download used and returned: input hashes, parameters, API usage, checks"
-path = "./_data/embeddings/cohere/metadata"
-sources = ["Cohere embed API"]
-providers = ["Cohere"]
-docs = "One JSON file per quarter, written with `embeddings_cohere_asset`. `make_cohere_embeddings.py` compares it with the names and parameters of a new run, and skips the API call when nothing changed. Kept with the table for that reason."
-tags = ["Embeddings", "Text", "Metadata"]
-keep = true
-
-#####################################################################
-## Validation of the S12 sample
-#####################################################################
-
 [dataframes.s12_quarterly_coverage]
 name = "S12 coverage by quarter"
 description = "Funds, firms, positions, CRSP match rate and checks passed, by quarter"
@@ -611,35 +81,6 @@ license = "WRDS subscription"
 restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
 pull_method = "Summary of the per-quarter validation reports (doit s12)"
 tags = ["Validation", "S12"]
-
-[dataframes.s12_exceptions]
-name = "S12 ownership exceptions"
-description = "Firms whose total fund ownership is implausible, by quarter"
-path = "./_output/s12_history/exceptions.csv"
-docs_path = "./docs_src/dataframes/s12_history.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/"]
-access_types = ["WRDS subscription"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-pull_method = "Summary of the per-quarter validation reports (doit s12)"
-tags = ["Validation", "S12"]
-
-[files.s12_quality_reports]
-name = "S12 quality reports"
-description = "The quality report of each quarter of the clean S12 sample, one HTML page per quarter"
-path = "./_output/s12/*/quality_report.html"
-docs_path = "./docs_src/files/s12_quality_reports.md"
-sources = ["Thomson Reuters S12 mutual fund holdings", "CRSP"]
-providers = ["WRDS"]
-license = "WRDS subscription"
-restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
-tags = ["Validation", "S12"]
-
-#####################################################################
-## Benchmarks (design/04_models_and_benchmarks.md)
-#####################################################################
 
 [dataframes.return_comovement_results]
 name = "Return comovement benchmark results"
@@ -780,16 +221,6 @@ errors of the differences between models are in
 `_data/benchmarks/managed_portfolio/differences/2025Q4.parquet`.
 """
 
-#####################################################################
-## Figures and tables of the paper (_output/figures/, _output/tables/)
-#####################################################################
-# Each chart is the HTML page that task_figures (dodo.py) writes around the
-# figure's PNG; its dataframe is the CSV of the plotted values. Every output
-# is made once per period (PERIODS in src/settings.py): the replication,
-# 2005Q1-2022Q4 with single cross sections in 2022Q4, here; the update,
-# 2023Q1-2025Q4 with single cross sections in 2025Q4, in the next section,
-# with "_update" added to the key and the folder.
-
 [dataframes.figure03_rs_variance_explained]
 name = "Figure 3: plotted values"
 description = "Share of the holdings variance explained by each RS model, by number of dimensions, averaged over the quarters of 2005Q1-2022Q4"
@@ -801,18 +232,6 @@ provider_links = ["https://wrds-www.wharton.upenn.edu/"]
 pull_method = "Computed from the RS components tables (doit figures)"
 tags = ["Figure", "Recommender system", "Replication"]
 
-[charts.figure03_rs_variance_explained]
-name = "Figure 3: holdings variance explained by the RS embeddings"
-description = "Share of the cross-sectional variance of the holdings explained by RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min, for 4 to 128 dimensions"
-dataframe = "figure03_rs_variance_explained"
-tags = ["Figure", "Recommender system", "Replication"]
-frequency = "Quarterly"
-units = "Share of variance"
-observation_period = "Quarter end, averaged over the quarters of 2005Q1-2022Q4"
-series = ["RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min"]
-path = "./_output/figures/figure03_rs_variance_explained/figure03_rs_variance_explained.html"
-docs_path = "./docs_src/charts/figure03_rs_variance_explained.md"
-
 [dataframes.figure04_variance_explained_chars_text]
 name = "Figure 4: plotted values"
 description = "Pooled R-squared of each panel's target on the first K factors of each method, 2022Q4"
@@ -823,18 +242,6 @@ providers = ["WRDS", "OpenAI", "Cohere"]
 provider_links = ["https://wrds-www.wharton.upenn.edu/", "https://platform.openai.com/docs/guides/embeddings", "https://docs.cohere.com/reference/embed"]
 pull_method = "Computed from the common sample and the embeddings (doit figures)"
 tags = ["Figure", "Embeddings", "Replication"]
-
-[charts.figure04_variance_explained_chars_text]
-name = "Figure 4: variance explained by holdings, characteristics and text"
-description = "R-squared of holdings, JKP characteristics and text embeddings on the first K factors of each way of describing firms, 2022Q4"
-dataframe = "figure04_variance_explained_chars_text"
-tags = ["Figure", "Embeddings", "Replication"]
-units = "R-squared"
-frequency = "Single cross section (2022Q4)"
-observation_period = "Quarter end"
-series = ["Holdings-based", "JKP", "Cohere", "OpenAI", "Placebo"]
-path = "./_output/figures/figure04_variance_explained_chars_text/figure04_variance_explained_chars_text.html"
-docs_path = "./docs_src/charts/figure04_variance_explained_chars_text.md"
 
 [dataframes.figure05_relative_valuation]
 name = "Figure 5: plotted values"
@@ -850,18 +257,6 @@ restrictions = "Licensed through WRDS: research by subscribers only; do not redi
 pull_method = "Computed from the relative valuation summary (doit figures)"
 tags = ["Figure", "Benchmark", "Relative valuation", "Replication"]
 
-[charts.figure05_relative_valuation]
-name = "Figure 5: relative valuation benchmark, base and large models"
-description = "Out-of-sample R-squared of the valuation residual on each model's asset embeddings, at 4 and 10 dimensions, averaged over 2005Q1-2022Q4"
-dataframe = "figure05_relative_valuation"
-tags = ["Figure", "Benchmark", "Relative valuation", "Replication"]
-frequency = "Quarterly"
-units = "Out-of-sample R-squared (RV, eq. 15)"
-observation_period = "Quarter end, averaged over the quarters of 2005Q1-2022Q4 in the sample"
-series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec"]
-path = "./_output/figures/figure05_relative_valuation/figure05_relative_valuation.html"
-docs_path = "./docs_src/charts/figure05_relative_valuation.md"
-
 [dataframes.figure06_relative_valuation_emb_plus_chars]
 name = "Figure 6: plotted values"
 description = "RV score of each large model alone and with the four characteristics, averaged over the quarters of 2005Q1-2022Q4 in the sample, with the paper's values"
@@ -875,18 +270,6 @@ license = "WRDS subscription"
 restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
 pull_method = "Computed from the relative valuation summary (doit figures)"
 tags = ["Figure", "Benchmark", "Relative valuation", "Replication"]
-
-[charts.figure06_relative_valuation_emb_plus_chars]
-name = "Figure 6: relative valuation, embeddings plus characteristics"
-description = "RV of each 10-dimensional embedding model alone and combined with the four characteristics, averaged over 2005Q1-2022Q4"
-dataframe = "figure06_relative_valuation_emb_plus_chars"
-tags = ["Figure", "Benchmark", "Relative valuation", "Replication"]
-frequency = "Quarterly"
-units = "Out-of-sample R-squared (RV, eq. 15)"
-observation_period = "Quarter end, averaged over the quarters of 2005Q1-2022Q4 in the sample"
-series = ["Embeddings", "Embeddings plus characteristics"]
-path = "./_output/figures/figure06_relative_valuation_emb_plus_chars/figure06_relative_valuation_emb_plus_chars.html"
-docs_path = "./docs_src/charts/figure06_relative_valuation_emb_plus_chars.md"
 
 [dataframes.figure07_relative_valuation_text]
 name = "Figure 7: plotted values"
@@ -902,18 +285,6 @@ restrictions = "Licensed through WRDS: research by subscribers only; do not redi
 pull_method = "Computed from the text-based relative valuation run (doit figures)"
 tags = ["Figure", "Benchmark", "Relative valuation", "Text", "Replication"]
 
-[charts.figure07_relative_valuation_text]
-name = "Figure 7: relative valuation, text-based embeddings"
-description = "RV of the holdings-based and text-based embeddings (Cohere by UMAP, OpenAI by truncation) at 4 and 10 dimensions, one cross section, 2022Q4"
-dataframe = "figure07_relative_valuation_text"
-tags = ["Figure", "Benchmark", "Relative valuation", "Text", "Replication"]
-frequency = "Single cross section (2022Q4)"
-units = "Out-of-sample R-squared (RV, eq. 15)"
-observation_period = "Quarter end"
-series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec", "Cohere", "OpenAI"]
-path = "./_output/figures/figure07_relative_valuation_text/figure07_relative_valuation_text.html"
-docs_path = "./docs_src/charts/figure07_relative_valuation_text.md"
-
 [dataframes.figure09_return_comovement]
 name = "Figure 9: plotted values"
 description = "RC score of each model at the base (6) and large (10) dimensions, pooled over the return months of 2005Q2-2022Q4 in the sample, with the paper's values"
@@ -927,18 +298,6 @@ license = "WRDS subscription"
 restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
 pull_method = "Computed from the return comovement summary (doit figures)"
 tags = ["Figure", "Benchmark", "Return comovement", "Replication"]
-
-[charts.figure09_return_comovement]
-name = "Figure 9: return comovement benchmark, base and large models"
-description = "Out-of-sample R-squared of monthly returns in quarter t on the asset embeddings of quarter t - 1, at 6 and 10 dimensions"
-dataframe = "figure09_return_comovement"
-tags = ["Figure", "Benchmark", "Return comovement", "Replication"]
-frequency = "Monthly returns, quarterly embeddings"
-units = "Out-of-sample R-squared (RC, eq. 17)"
-observation_period = "Month end, pooled over the return quarters of 2005Q2-2022Q4 in the sample"
-series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec"]
-path = "./_output/figures/figure09_return_comovement/figure09_return_comovement.html"
-docs_path = "./docs_src/charts/figure09_return_comovement.md"
 
 [dataframes.figure10_return_comovement_emb_plus_chars]
 name = "Figure 10: plotted values"
@@ -954,18 +313,6 @@ restrictions = "Licensed through WRDS: research by subscribers only; do not redi
 pull_method = "Computed from the return comovement summary (doit figures)"
 tags = ["Figure", "Benchmark", "Return comovement", "Replication"]
 
-[charts.figure10_return_comovement_emb_plus_chars]
-name = "Figure 10: return comovement, embeddings plus characteristics"
-description = "RC of each 10-dimensional embedding model alone and combined with the six characteristics"
-dataframe = "figure10_return_comovement_emb_plus_chars"
-tags = ["Figure", "Benchmark", "Return comovement", "Replication"]
-frequency = "Monthly returns, quarterly embeddings"
-units = "Out-of-sample R-squared (RC, eq. 17)"
-observation_period = "Month end, pooled over the return quarters of 2005Q2-2022Q4 in the sample"
-series = ["Embeddings", "Embeddings plus characteristics"]
-path = "./_output/figures/figure10_return_comovement_emb_plus_chars/figure10_return_comovement_emb_plus_chars.html"
-docs_path = "./docs_src/charts/figure10_return_comovement_emb_plus_chars.md"
-
 [dataframes.figure11_return_comovement_high_dim]
 name = "Figure 11: plotted values"
 description = "RC score of RS-L-Min at 4 to 128 dimensions, with the paper's RS-L-Min and OS-BERT values"
@@ -979,18 +326,6 @@ license = "WRDS subscription"
 restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
 pull_method = "Computed from the return comovement summary (doit figures)"
 tags = ["Figure", "Benchmark", "Return comovement", "Replication"]
-
-[charts.figure11_return_comovement_high_dim]
-name = "Figure 11: return comovement at high dimensions"
-description = "RC of the RS-L-Min embeddings at 4 to 128 dimensions with its 95% bootstrap band, against the paper's RS-L-Min and OS-BERT"
-dataframe = "figure11_return_comovement_high_dim"
-tags = ["Figure", "Benchmark", "Return comovement", "Replication"]
-frequency = "Monthly returns, quarterly embeddings"
-units = "Out-of-sample R-squared (RC, eq. 17)"
-observation_period = "Month end, pooled over the return quarters of 2005Q2-2022Q4 in the sample"
-series = ["RS-L-Min", "RS-L-Min (paper)", "OS-BERT (paper)"]
-path = "./_output/figures/figure11_return_comovement_high_dim/figure11_return_comovement_high_dim.html"
-docs_path = "./docs_src/charts/figure11_return_comovement_high_dim.md"
 
 [dataframes.figure12_managed_portfolio]
 name = "Figure 12: plotted values"
@@ -1006,18 +341,6 @@ restrictions = "Licensed through WRDS: research by subscribers only; do not redi
 pull_method = "Computed from the managed portfolio results (doit figures)"
 tags = ["Figure", "Benchmark", "Managed portfolio", "Replication"]
 
-[charts.figure12_managed_portfolio]
-name = "Figure 12: managed portfolio benchmark, base and large models"
-description = "How well each model predicts a held-out fund's second largest position from its other positions, at 6 and 10 dimensions, 2022Q4"
-dataframe = "figure12_managed_portfolio"
-tags = ["Figure", "Benchmark", "Managed portfolio", "Replication"]
-frequency = "Single cross section (2022Q4)"
-units = "MP score (eq. 19): 0 for a uniform guess, 1 for a perfect one"
-observation_period = "Quarter end"
-series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec"]
-path = "./_output/figures/figure12_managed_portfolio/figure12_managed_portfolio.html"
-docs_path = "./docs_src/charts/figure12_managed_portfolio.md"
-
 [dataframes.figure13_managed_portfolio_high_dim]
 name = "Figure 13: plotted values"
 description = "MP score of RS-L-Min at 4 to 128 dimensions, 2022Q4, with the paper's RS-L-Min and PS-BERT values"
@@ -1032,35 +355,6 @@ restrictions = "Licensed through WRDS: research by subscribers only; do not redi
 pull_method = "Computed from the managed portfolio results (doit figures)"
 tags = ["Figure", "Benchmark", "Managed portfolio", "Replication"]
 
-[charts.figure13_managed_portfolio_high_dim]
-name = "Figure 13: managed portfolio benchmark at high dimensions"
-description = "MP of the RS-L-Min embeddings at 4 to 128 dimensions with its 95% bootstrap band, against the paper's RS-L-Min and PS-BERT, 2022Q4"
-dataframe = "figure13_managed_portfolio_high_dim"
-tags = ["Figure", "Benchmark", "Managed portfolio", "Replication"]
-frequency = "Single cross section (2022Q4)"
-units = "MP score (eq. 19): 0 for a uniform guess, 1 for a perfect one"
-observation_period = "Quarter end"
-series = ["RS-L-Min", "RS-L-Min (paper)", "PS-BERT (paper)"]
-path = "./_output/figures/figure13_managed_portfolio_high_dim/figure13_managed_portfolio_high_dim.html"
-docs_path = "./docs_src/charts/figure13_managed_portfolio_high_dim.md"
-
-[dataframes.table02_openai_nearest_firms]
-name = "Table 2: the ten closest firms by their OpenAI embeddings"
-description = "The ten firms closest to Apple, Citigroup and Walmart by the cosine similarity of their OpenAI embeddings, 2022Q4"
-path = "./_output/tables/table02_openai_nearest_firms/table02_openai_nearest_firms.csv"
-docs = "Table 2 of the paper: `target` (Apple, Citigroup, Walmart), `rank` (1 to 10), `permco`, `name`, `cosine_similarity`, and `paper_rank`, the firm's rank in the paper's table (empty if it is not there). Written by `src/embeddings/make_table2.py` with the LaTeX version, `table02_openai_nearest_firms.tex`, in the same folder."
-sources = ["CRSP company names", "OpenAI embeddings API"]
-providers = ["WRDS", "OpenAI"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/", "https://platform.openai.com/docs/guides/embeddings"]
-pull_method = "Computed from the OpenAI embeddings (doit tables)"
-tags = ["Table", "Text", "Replication"]
-
-#####################################################################
-## The update, 2023Q1-2025Q4 (single cross sections in 2025Q4)
-#####################################################################
-# The same figures and tables for the update period, written by the same
-# scripts with --period update. The paper's values stay as the reference.
-
 [dataframes.figure03_rs_variance_explained_update]
 name = "Figure 3 (update): plotted values"
 description = "Share of the holdings variance explained by each RS model, by number of dimensions, averaged over the quarters of 2023Q1-2025Q4"
@@ -1072,18 +366,6 @@ provider_links = ["https://wrds-www.wharton.upenn.edu/"]
 pull_method = "Computed from the RS components tables (doit figures)"
 tags = ["Figure", "Recommender system", "Update"]
 
-[charts.figure03_rs_variance_explained_update]
-name = "Figure 3 (update): holdings variance explained by the RS embeddings"
-description = "Share of the cross-sectional variance of the holdings explained by RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min, for 4 to 128 dimensions"
-dataframe = "figure03_rs_variance_explained_update"
-tags = ["Figure", "Recommender system", "Update"]
-frequency = "Quarterly"
-units = "Share of variance"
-observation_period = "Quarter end, averaged over the quarters of 2023Q1-2025Q4"
-series = ["RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min"]
-path = "./_output/figures/figure03_rs_variance_explained_update/figure03_rs_variance_explained_update.html"
-docs_path = "./docs_src/charts/figure03_rs_variance_explained.md"
-
 [dataframes.figure04_variance_explained_chars_text_update]
 name = "Figure 4 (update): plotted values"
 description = "Pooled R-squared of each panel's target on the first K factors of each method, 2025Q4"
@@ -1094,18 +376,6 @@ providers = ["WRDS", "OpenAI", "Cohere"]
 provider_links = ["https://wrds-www.wharton.upenn.edu/", "https://platform.openai.com/docs/guides/embeddings", "https://docs.cohere.com/reference/embed"]
 pull_method = "Computed from the common sample and the embeddings (doit figures)"
 tags = ["Figure", "Embeddings", "Update"]
-
-[charts.figure04_variance_explained_chars_text_update]
-name = "Figure 4 (update): variance explained by holdings, characteristics and text"
-description = "R-squared of holdings, JKP characteristics and text embeddings on the first K factors of each way of describing firms, 2025Q4"
-dataframe = "figure04_variance_explained_chars_text_update"
-tags = ["Figure", "Embeddings", "Update"]
-units = "R-squared"
-frequency = "Single cross section (2025Q4)"
-observation_period = "Quarter end"
-series = ["Holdings-based", "JKP", "Cohere", "OpenAI", "Placebo"]
-path = "./_output/figures/figure04_variance_explained_chars_text_update/figure04_variance_explained_chars_text_update.html"
-docs_path = "./docs_src/charts/figure04_variance_explained_chars_text.md"
 
 [dataframes.figure05_relative_valuation_update]
 name = "Figure 5 (update): plotted values"
@@ -1121,18 +391,6 @@ restrictions = "Licensed through WRDS: research by subscribers only; do not redi
 pull_method = "Computed from the relative valuation summary (doit figures)"
 tags = ["Figure", "Benchmark", "Relative valuation", "Update"]
 
-[charts.figure05_relative_valuation_update]
-name = "Figure 5 (update): relative valuation benchmark, base and large models"
-description = "Out-of-sample R-squared of the valuation residual on each model's asset embeddings, at 4 and 10 dimensions, averaged over 2023Q1-2025Q4"
-dataframe = "figure05_relative_valuation_update"
-tags = ["Figure", "Benchmark", "Relative valuation", "Update"]
-frequency = "Quarterly"
-units = "Out-of-sample R-squared (RV, eq. 15)"
-observation_period = "Quarter end, averaged over the quarters of 2023Q1-2025Q4 in the sample"
-series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec"]
-path = "./_output/figures/figure05_relative_valuation_update/figure05_relative_valuation_update.html"
-docs_path = "./docs_src/charts/figure05_relative_valuation.md"
-
 [dataframes.figure06_relative_valuation_emb_plus_chars_update]
 name = "Figure 6 (update): plotted values"
 description = "RV score of each large model alone and with the four characteristics, averaged over the quarters of 2023Q1-2025Q4 in the sample, with the paper's values"
@@ -1146,18 +404,6 @@ license = "WRDS subscription"
 restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
 pull_method = "Computed from the relative valuation summary (doit figures)"
 tags = ["Figure", "Benchmark", "Relative valuation", "Update"]
-
-[charts.figure06_relative_valuation_emb_plus_chars_update]
-name = "Figure 6 (update): relative valuation, embeddings plus characteristics"
-description = "RV of each 10-dimensional embedding model alone and combined with the four characteristics, averaged over 2023Q1-2025Q4"
-dataframe = "figure06_relative_valuation_emb_plus_chars_update"
-tags = ["Figure", "Benchmark", "Relative valuation", "Update"]
-frequency = "Quarterly"
-units = "Out-of-sample R-squared (RV, eq. 15)"
-observation_period = "Quarter end, averaged over the quarters of 2023Q1-2025Q4 in the sample"
-series = ["Embeddings", "Embeddings plus characteristics"]
-path = "./_output/figures/figure06_relative_valuation_emb_plus_chars_update/figure06_relative_valuation_emb_plus_chars_update.html"
-docs_path = "./docs_src/charts/figure06_relative_valuation_emb_plus_chars.md"
 
 [dataframes.figure07_relative_valuation_text_update]
 name = "Figure 7 (update): plotted values"
@@ -1173,18 +419,6 @@ restrictions = "Licensed through WRDS: research by subscribers only; do not redi
 pull_method = "Computed from the text-based relative valuation run (doit figures)"
 tags = ["Figure", "Benchmark", "Relative valuation", "Text", "Update"]
 
-[charts.figure07_relative_valuation_text_update]
-name = "Figure 7 (update): relative valuation, text-based embeddings"
-description = "RV of the holdings-based and text-based embeddings (Cohere by UMAP, OpenAI by truncation) at 4 and 10 dimensions, one cross section, 2025Q4"
-dataframe = "figure07_relative_valuation_text_update"
-tags = ["Figure", "Benchmark", "Relative valuation", "Text", "Update"]
-frequency = "Single cross section (2025Q4)"
-units = "Out-of-sample R-squared (RV, eq. 15)"
-observation_period = "Quarter end"
-series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec", "Cohere", "OpenAI"]
-path = "./_output/figures/figure07_relative_valuation_text_update/figure07_relative_valuation_text_update.html"
-docs_path = "./docs_src/charts/figure07_relative_valuation_text.md"
-
 [dataframes.figure09_return_comovement_update]
 name = "Figure 9 (update): plotted values"
 description = "RC score of each model at the base (6) and large (10) dimensions, pooled over the return months of 2023Q2-2025Q4 in the sample, with the paper's values"
@@ -1198,18 +432,6 @@ license = "WRDS subscription"
 restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
 pull_method = "Computed from the return comovement summary (doit figures)"
 tags = ["Figure", "Benchmark", "Return comovement", "Update"]
-
-[charts.figure09_return_comovement_update]
-name = "Figure 9 (update): return comovement benchmark, base and large models"
-description = "Out-of-sample R-squared of monthly returns in quarter t on the asset embeddings of quarter t - 1, at 6 and 10 dimensions"
-dataframe = "figure09_return_comovement_update"
-tags = ["Figure", "Benchmark", "Return comovement", "Update"]
-frequency = "Monthly returns, quarterly embeddings"
-units = "Out-of-sample R-squared (RC, eq. 17)"
-observation_period = "Month end, pooled over the return quarters of 2023Q2-2025Q4 in the sample"
-series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec"]
-path = "./_output/figures/figure09_return_comovement_update/figure09_return_comovement_update.html"
-docs_path = "./docs_src/charts/figure09_return_comovement.md"
 
 [dataframes.figure10_return_comovement_emb_plus_chars_update]
 name = "Figure 10 (update): plotted values"
@@ -1225,18 +447,6 @@ restrictions = "Licensed through WRDS: research by subscribers only; do not redi
 pull_method = "Computed from the return comovement summary (doit figures)"
 tags = ["Figure", "Benchmark", "Return comovement", "Update"]
 
-[charts.figure10_return_comovement_emb_plus_chars_update]
-name = "Figure 10 (update): return comovement, embeddings plus characteristics"
-description = "RC of each 10-dimensional embedding model alone and combined with the six characteristics"
-dataframe = "figure10_return_comovement_emb_plus_chars_update"
-tags = ["Figure", "Benchmark", "Return comovement", "Update"]
-frequency = "Monthly returns, quarterly embeddings"
-units = "Out-of-sample R-squared (RC, eq. 17)"
-observation_period = "Month end, pooled over the return quarters of 2023Q2-2025Q4 in the sample"
-series = ["Embeddings", "Embeddings plus characteristics"]
-path = "./_output/figures/figure10_return_comovement_emb_plus_chars_update/figure10_return_comovement_emb_plus_chars_update.html"
-docs_path = "./docs_src/charts/figure10_return_comovement_emb_plus_chars.md"
-
 [dataframes.figure11_return_comovement_high_dim_update]
 name = "Figure 11 (update): plotted values"
 description = "RC score of RS-L-Min at 4 to 128 dimensions, with the paper's RS-L-Min and OS-BERT values"
@@ -1250,18 +460,6 @@ license = "WRDS subscription"
 restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
 pull_method = "Computed from the return comovement summary (doit figures)"
 tags = ["Figure", "Benchmark", "Return comovement", "Update"]
-
-[charts.figure11_return_comovement_high_dim_update]
-name = "Figure 11 (update): return comovement at high dimensions"
-description = "RC of the RS-L-Min embeddings at 4 to 128 dimensions with its 95% bootstrap band, against the paper's RS-L-Min and OS-BERT"
-dataframe = "figure11_return_comovement_high_dim_update"
-tags = ["Figure", "Benchmark", "Return comovement", "Update"]
-frequency = "Monthly returns, quarterly embeddings"
-units = "Out-of-sample R-squared (RC, eq. 17)"
-observation_period = "Month end, pooled over the return quarters of 2023Q2-2025Q4 in the sample"
-series = ["RS-L-Min", "RS-L-Min (paper)", "OS-BERT (paper)"]
-path = "./_output/figures/figure11_return_comovement_high_dim_update/figure11_return_comovement_high_dim_update.html"
-docs_path = "./docs_src/charts/figure11_return_comovement_high_dim.md"
 
 [dataframes.figure12_managed_portfolio_update]
 name = "Figure 12 (update): plotted values"
@@ -1277,18 +475,6 @@ restrictions = "Licensed through WRDS: research by subscribers only; do not redi
 pull_method = "Computed from the managed portfolio results (doit figures)"
 tags = ["Figure", "Benchmark", "Managed portfolio", "Update"]
 
-[charts.figure12_managed_portfolio_update]
-name = "Figure 12 (update): managed portfolio benchmark, base and large models"
-description = "How well each model predicts a held-out fund's second largest position from its other positions, at 6 and 10 dimensions, 2025Q4"
-dataframe = "figure12_managed_portfolio_update"
-tags = ["Figure", "Benchmark", "Managed portfolio", "Update"]
-frequency = "Single cross section (2025Q4)"
-units = "MP score (eq. 19): 0 for a uniform guess, 1 for a perfect one"
-observation_period = "Quarter end"
-series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec"]
-path = "./_output/figures/figure12_managed_portfolio_update/figure12_managed_portfolio_update.html"
-docs_path = "./docs_src/charts/figure12_managed_portfolio.md"
-
 [dataframes.figure13_managed_portfolio_high_dim_update]
 name = "Figure 13 (update): plotted values"
 description = "MP score of RS-L-Min at 4 to 128 dimensions, 2025Q4, with the paper's RS-L-Min and PS-BERT values"
@@ -1302,29 +488,6 @@ license = "WRDS subscription"
 restrictions = "Licensed through WRDS: research by subscribers only; do not redistribute."
 pull_method = "Computed from the managed portfolio results (doit figures)"
 tags = ["Figure", "Benchmark", "Managed portfolio", "Update"]
-
-[charts.figure13_managed_portfolio_high_dim_update]
-name = "Figure 13 (update): managed portfolio benchmark at high dimensions"
-description = "MP of the RS-L-Min embeddings at 4 to 128 dimensions with its 95% bootstrap band, against the paper's RS-L-Min and PS-BERT, 2025Q4"
-dataframe = "figure13_managed_portfolio_high_dim_update"
-tags = ["Figure", "Benchmark", "Managed portfolio", "Update"]
-frequency = "Single cross section (2025Q4)"
-units = "MP score (eq. 19): 0 for a uniform guess, 1 for a perfect one"
-observation_period = "Quarter end"
-series = ["RS-L-Min", "RS-L-Min (paper)", "PS-BERT (paper)"]
-path = "./_output/figures/figure13_managed_portfolio_high_dim_update/figure13_managed_portfolio_high_dim_update.html"
-docs_path = "./docs_src/charts/figure13_managed_portfolio_high_dim.md"
-
-[dataframes.table02_openai_nearest_firms_update]
-name = "Table 2 (update): the ten closest firms by their OpenAI embeddings"
-description = "The ten firms closest to Apple, Citigroup and Walmart by the cosine similarity of their OpenAI embeddings, 2025Q4"
-path = "./_output/tables/table02_openai_nearest_firms_update/table02_openai_nearest_firms_update.csv"
-docs = "Table 2 of the paper: `target` (Apple, Citigroup, Walmart), `rank` (1 to 10), `permco`, `name`, `cosine_similarity`, and `paper_rank`, the firm's rank in the paper's table (empty if it is not there). Written by `src/embeddings/make_table2.py --period update` with the LaTeX version, `table02_openai_nearest_firms.tex`, in the same folder."
-sources = ["CRSP company names", "OpenAI embeddings API"]
-providers = ["WRDS", "OpenAI"]
-provider_links = ["https://wrds-www.wharton.upenn.edu/", "https://platform.openai.com/docs/guides/embeddings"]
-pull_method = "Computed from the OpenAI embeddings (doit tables)"
-tags = ["Table", "Text", "Update"]
 
 [dataframes.frozen_valuation_quarterly]
 name = "Quarterly valuation scores with fixed 2022Q4 embeddings"
@@ -1340,7 +503,245 @@ equation (15). All specifications use the same firms and train/test split
 within each quarter. The table contains only quarterly aggregates.
 """
 
-[charts]
+[charts.figure03_rs_variance_explained]
+name = "Figure 3: holdings variance explained by the RS embeddings"
+description = "Share of the cross-sectional variance of the holdings explained by RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min, for 4 to 128 dimensions"
+dataframe = "figure03_rs_variance_explained"
+tags = ["Figure", "Recommender system", "Replication"]
+frequency = "Quarterly"
+units = "Share of variance"
+observation_period = "Quarter end, averaged over the quarters of 2005Q1-2022Q4"
+series = ["RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min"]
+path = "./_output/figures/figure03_rs_variance_explained/figure03_rs_variance_explained.html"
+docs_path = "./docs_src/charts/figure03_rs_variance_explained.md"
+
+[charts.figure04_variance_explained_chars_text]
+name = "Figure 4: variance explained by holdings, characteristics and text"
+description = "R-squared of holdings, JKP characteristics and text embeddings on the first K factors of each way of describing firms, 2022Q4"
+dataframe = "figure04_variance_explained_chars_text"
+tags = ["Figure", "Embeddings", "Replication"]
+units = "R-squared"
+frequency = "Single cross section (2022Q4)"
+observation_period = "Quarter end"
+series = ["Holdings-based", "JKP", "Cohere", "OpenAI", "Placebo"]
+path = "./_output/figures/figure04_variance_explained_chars_text/figure04_variance_explained_chars_text.html"
+docs_path = "./docs_src/charts/figure04_variance_explained_chars_text.md"
+
+[charts.figure05_relative_valuation]
+name = "Figure 5: relative valuation benchmark, base and large models"
+description = "Out-of-sample R-squared of the valuation residual on each model's asset embeddings, at 4 and 10 dimensions, averaged over 2005Q1-2022Q4"
+dataframe = "figure05_relative_valuation"
+tags = ["Figure", "Benchmark", "Relative valuation", "Replication"]
+frequency = "Quarterly"
+units = "Out-of-sample R-squared (RV, eq. 15)"
+observation_period = "Quarter end, averaged over the quarters of 2005Q1-2022Q4 in the sample"
+series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec"]
+path = "./_output/figures/figure05_relative_valuation/figure05_relative_valuation.html"
+docs_path = "./docs_src/charts/figure05_relative_valuation.md"
+
+[charts.figure06_relative_valuation_emb_plus_chars]
+name = "Figure 6: relative valuation, embeddings plus characteristics"
+description = "RV of each 10-dimensional embedding model alone and combined with the four characteristics, averaged over 2005Q1-2022Q4"
+dataframe = "figure06_relative_valuation_emb_plus_chars"
+tags = ["Figure", "Benchmark", "Relative valuation", "Replication"]
+frequency = "Quarterly"
+units = "Out-of-sample R-squared (RV, eq. 15)"
+observation_period = "Quarter end, averaged over the quarters of 2005Q1-2022Q4 in the sample"
+series = ["Embeddings", "Embeddings plus characteristics"]
+path = "./_output/figures/figure06_relative_valuation_emb_plus_chars/figure06_relative_valuation_emb_plus_chars.html"
+docs_path = "./docs_src/charts/figure06_relative_valuation_emb_plus_chars.md"
+
+[charts.figure07_relative_valuation_text]
+name = "Figure 7: relative valuation, text-based embeddings"
+description = "RV of the holdings-based and text-based embeddings (Cohere by UMAP, OpenAI by truncation) at 4 and 10 dimensions, one cross section, 2022Q4"
+dataframe = "figure07_relative_valuation_text"
+tags = ["Figure", "Benchmark", "Relative valuation", "Text", "Replication"]
+frequency = "Single cross section (2022Q4)"
+units = "Out-of-sample R-squared (RV, eq. 15)"
+observation_period = "Quarter end"
+series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec", "Cohere", "OpenAI"]
+path = "./_output/figures/figure07_relative_valuation_text/figure07_relative_valuation_text.html"
+docs_path = "./docs_src/charts/figure07_relative_valuation_text.md"
+
+[charts.figure09_return_comovement]
+name = "Figure 9: return comovement benchmark, base and large models"
+description = "Out-of-sample R-squared of monthly returns in quarter t on the asset embeddings of quarter t - 1, at 6 and 10 dimensions"
+dataframe = "figure09_return_comovement"
+tags = ["Figure", "Benchmark", "Return comovement", "Replication"]
+frequency = "Monthly returns, quarterly embeddings"
+units = "Out-of-sample R-squared (RC, eq. 17)"
+observation_period = "Month end, pooled over the return quarters of 2005Q2-2022Q4 in the sample"
+series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec"]
+path = "./_output/figures/figure09_return_comovement/figure09_return_comovement.html"
+docs_path = "./docs_src/charts/figure09_return_comovement.md"
+
+[charts.figure10_return_comovement_emb_plus_chars]
+name = "Figure 10: return comovement, embeddings plus characteristics"
+description = "RC of each 10-dimensional embedding model alone and combined with the six characteristics"
+dataframe = "figure10_return_comovement_emb_plus_chars"
+tags = ["Figure", "Benchmark", "Return comovement", "Replication"]
+frequency = "Monthly returns, quarterly embeddings"
+units = "Out-of-sample R-squared (RC, eq. 17)"
+observation_period = "Month end, pooled over the return quarters of 2005Q2-2022Q4 in the sample"
+series = ["Embeddings", "Embeddings plus characteristics"]
+path = "./_output/figures/figure10_return_comovement_emb_plus_chars/figure10_return_comovement_emb_plus_chars.html"
+docs_path = "./docs_src/charts/figure10_return_comovement_emb_plus_chars.md"
+
+[charts.figure11_return_comovement_high_dim]
+name = "Figure 11: return comovement at high dimensions"
+description = "RC of the RS-L-Min embeddings at 4 to 128 dimensions with its 95% bootstrap band, against the paper's RS-L-Min and OS-BERT"
+dataframe = "figure11_return_comovement_high_dim"
+tags = ["Figure", "Benchmark", "Return comovement", "Replication"]
+frequency = "Monthly returns, quarterly embeddings"
+units = "Out-of-sample R-squared (RC, eq. 17)"
+observation_period = "Month end, pooled over the return quarters of 2005Q2-2022Q4 in the sample"
+series = ["RS-L-Min", "RS-L-Min (paper)", "OS-BERT (paper)"]
+path = "./_output/figures/figure11_return_comovement_high_dim/figure11_return_comovement_high_dim.html"
+docs_path = "./docs_src/charts/figure11_return_comovement_high_dim.md"
+
+[charts.figure12_managed_portfolio]
+name = "Figure 12: managed portfolio benchmark, base and large models"
+description = "How well each model predicts a held-out fund's second largest position from its other positions, at 6 and 10 dimensions, 2022Q4"
+dataframe = "figure12_managed_portfolio"
+tags = ["Figure", "Benchmark", "Managed portfolio", "Replication"]
+frequency = "Single cross section (2022Q4)"
+units = "MP score (eq. 19): 0 for a uniform guess, 1 for a perfect one"
+observation_period = "Quarter end"
+series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec"]
+path = "./_output/figures/figure12_managed_portfolio/figure12_managed_portfolio.html"
+docs_path = "./docs_src/charts/figure12_managed_portfolio.md"
+
+[charts.figure13_managed_portfolio_high_dim]
+name = "Figure 13: managed portfolio benchmark at high dimensions"
+description = "MP of the RS-L-Min embeddings at 4 to 128 dimensions with its 95% bootstrap band, against the paper's RS-L-Min and PS-BERT, 2022Q4"
+dataframe = "figure13_managed_portfolio_high_dim"
+tags = ["Figure", "Benchmark", "Managed portfolio", "Replication"]
+frequency = "Single cross section (2022Q4)"
+units = "MP score (eq. 19): 0 for a uniform guess, 1 for a perfect one"
+observation_period = "Quarter end"
+series = ["RS-L-Min", "RS-L-Min (paper)", "PS-BERT (paper)"]
+path = "./_output/figures/figure13_managed_portfolio_high_dim/figure13_managed_portfolio_high_dim.html"
+docs_path = "./docs_src/charts/figure13_managed_portfolio_high_dim.md"
+
+[charts.figure03_rs_variance_explained_update]
+name = "Figure 3 (update): holdings variance explained by the RS embeddings"
+description = "Share of the cross-sectional variance of the holdings explained by RS-Binary, RS-Ranks, RS-L-0 and RS-L-Min, for 4 to 128 dimensions"
+dataframe = "figure03_rs_variance_explained_update"
+tags = ["Figure", "Recommender system", "Update"]
+frequency = "Quarterly"
+units = "Share of variance"
+observation_period = "Quarter end, averaged over the quarters of 2023Q1-2025Q4"
+series = ["RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min"]
+path = "./_output/figures/figure03_rs_variance_explained_update/figure03_rs_variance_explained_update.html"
+docs_path = "./docs_src/charts/figure03_rs_variance_explained.md"
+
+[charts.figure04_variance_explained_chars_text_update]
+name = "Figure 4 (update): variance explained by holdings, characteristics and text"
+description = "R-squared of holdings, JKP characteristics and text embeddings on the first K factors of each way of describing firms, 2025Q4"
+dataframe = "figure04_variance_explained_chars_text_update"
+tags = ["Figure", "Embeddings", "Update"]
+units = "R-squared"
+frequency = "Single cross section (2025Q4)"
+observation_period = "Quarter end"
+series = ["Holdings-based", "JKP", "Cohere", "OpenAI", "Placebo"]
+path = "./_output/figures/figure04_variance_explained_chars_text_update/figure04_variance_explained_chars_text_update.html"
+docs_path = "./docs_src/charts/figure04_variance_explained_chars_text.md"
+
+[charts.figure05_relative_valuation_update]
+name = "Figure 5 (update): relative valuation benchmark, base and large models"
+description = "Out-of-sample R-squared of the valuation residual on each model's asset embeddings, at 4 and 10 dimensions, averaged over 2023Q1-2025Q4"
+dataframe = "figure05_relative_valuation_update"
+tags = ["Figure", "Benchmark", "Relative valuation", "Update"]
+frequency = "Quarterly"
+units = "Out-of-sample R-squared (RV, eq. 15)"
+observation_period = "Quarter end, averaged over the quarters of 2023Q1-2025Q4 in the sample"
+series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec"]
+path = "./_output/figures/figure05_relative_valuation_update/figure05_relative_valuation_update.html"
+docs_path = "./docs_src/charts/figure05_relative_valuation.md"
+
+[charts.figure06_relative_valuation_emb_plus_chars_update]
+name = "Figure 6 (update): relative valuation, embeddings plus characteristics"
+description = "RV of each 10-dimensional embedding model alone and combined with the four characteristics, averaged over 2023Q1-2025Q4"
+dataframe = "figure06_relative_valuation_emb_plus_chars_update"
+tags = ["Figure", "Benchmark", "Relative valuation", "Update"]
+frequency = "Quarterly"
+units = "Out-of-sample R-squared (RV, eq. 15)"
+observation_period = "Quarter end, averaged over the quarters of 2023Q1-2025Q4 in the sample"
+series = ["Embeddings", "Embeddings plus characteristics"]
+path = "./_output/figures/figure06_relative_valuation_emb_plus_chars_update/figure06_relative_valuation_emb_plus_chars_update.html"
+docs_path = "./docs_src/charts/figure06_relative_valuation_emb_plus_chars.md"
+
+[charts.figure07_relative_valuation_text_update]
+name = "Figure 7 (update): relative valuation, text-based embeddings"
+description = "RV of the holdings-based and text-based embeddings (Cohere by UMAP, OpenAI by truncation) at 4 and 10 dimensions, one cross section, 2025Q4"
+dataframe = "figure07_relative_valuation_text_update"
+tags = ["Figure", "Benchmark", "Relative valuation", "Text", "Update"]
+frequency = "Single cross section (2025Q4)"
+units = "Out-of-sample R-squared (RV, eq. 15)"
+observation_period = "Quarter end"
+series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec", "Cohere", "OpenAI"]
+path = "./_output/figures/figure07_relative_valuation_text_update/figure07_relative_valuation_text_update.html"
+docs_path = "./docs_src/charts/figure07_relative_valuation_text.md"
+
+[charts.figure09_return_comovement_update]
+name = "Figure 9 (update): return comovement benchmark, base and large models"
+description = "Out-of-sample R-squared of monthly returns in quarter t on the asset embeddings of quarter t - 1, at 6 and 10 dimensions"
+dataframe = "figure09_return_comovement_update"
+tags = ["Figure", "Benchmark", "Return comovement", "Update"]
+frequency = "Monthly returns, quarterly embeddings"
+units = "Out-of-sample R-squared (RC, eq. 17)"
+observation_period = "Month end, pooled over the return quarters of 2023Q2-2025Q4 in the sample"
+series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec"]
+path = "./_output/figures/figure09_return_comovement_update/figure09_return_comovement_update.html"
+docs_path = "./docs_src/charts/figure09_return_comovement.md"
+
+[charts.figure10_return_comovement_emb_plus_chars_update]
+name = "Figure 10 (update): return comovement, embeddings plus characteristics"
+description = "RC of each 10-dimensional embedding model alone and combined with the six characteristics"
+dataframe = "figure10_return_comovement_emb_plus_chars_update"
+tags = ["Figure", "Benchmark", "Return comovement", "Update"]
+frequency = "Monthly returns, quarterly embeddings"
+units = "Out-of-sample R-squared (RC, eq. 17)"
+observation_period = "Month end, pooled over the return quarters of 2023Q2-2025Q4 in the sample"
+series = ["Embeddings", "Embeddings plus characteristics"]
+path = "./_output/figures/figure10_return_comovement_emb_plus_chars_update/figure10_return_comovement_emb_plus_chars_update.html"
+docs_path = "./docs_src/charts/figure10_return_comovement_emb_plus_chars.md"
+
+[charts.figure11_return_comovement_high_dim_update]
+name = "Figure 11 (update): return comovement at high dimensions"
+description = "RC of the RS-L-Min embeddings at 4 to 128 dimensions with its 95% bootstrap band, against the paper's RS-L-Min and OS-BERT"
+dataframe = "figure11_return_comovement_high_dim_update"
+tags = ["Figure", "Benchmark", "Return comovement", "Update"]
+frequency = "Monthly returns, quarterly embeddings"
+units = "Out-of-sample R-squared (RC, eq. 17)"
+observation_period = "Month end, pooled over the return quarters of 2023Q2-2025Q4 in the sample"
+series = ["RS-L-Min", "RS-L-Min (paper)", "OS-BERT (paper)"]
+path = "./_output/figures/figure11_return_comovement_high_dim_update/figure11_return_comovement_high_dim_update.html"
+docs_path = "./docs_src/charts/figure11_return_comovement_high_dim.md"
+
+[charts.figure12_managed_portfolio_update]
+name = "Figure 12 (update): managed portfolio benchmark, base and large models"
+description = "How well each model predicts a held-out fund's second largest position from its other positions, at 6 and 10 dimensions, 2025Q4"
+dataframe = "figure12_managed_portfolio_update"
+tags = ["Figure", "Benchmark", "Managed portfolio", "Update"]
+frequency = "Single cross section (2025Q4)"
+units = "MP score (eq. 19): 0 for a uniform guess, 1 for a perfect one"
+observation_period = "Quarter end"
+series = ["Placebo", "Beta", "Chars", "RS-Binary", "RS-Ranks", "RS-L-0", "RS-L-Min", "RS-L", "Word2Vec"]
+path = "./_output/figures/figure12_managed_portfolio_update/figure12_managed_portfolio_update.html"
+docs_path = "./docs_src/charts/figure12_managed_portfolio.md"
+
+[charts.figure13_managed_portfolio_high_dim_update]
+name = "Figure 13 (update): managed portfolio benchmark at high dimensions"
+description = "MP of the RS-L-Min embeddings at 4 to 128 dimensions with its 95% bootstrap band, against the paper's RS-L-Min and PS-BERT, 2025Q4"
+dataframe = "figure13_managed_portfolio_high_dim_update"
+tags = ["Figure", "Benchmark", "Managed portfolio", "Update"]
+frequency = "Single cross section (2025Q4)"
+units = "MP score (eq. 19): 0 for a uniform guess, 1 for a perfect one"
+observation_period = "Quarter end"
+series = ["RS-L-Min", "RS-L-Min (paper)", "PS-BERT (paper)"]
+path = "./_output/figures/figure13_managed_portfolio_high_dim_update/figure13_managed_portfolio_high_dim_update.html"
+docs_path = "./docs_src/charts/figure13_managed_portfolio_high_dim.md"
 
 [charts.frozen_valuation_update]
 name = "How well do fixed 2022Q4 embeddings explain later valuations?"

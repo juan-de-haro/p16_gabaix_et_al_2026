@@ -1,23 +1,17 @@
-# Layer 2: clean tables
+# Clean tables
 
-One table per source, with firms identified by PERMCO
-(`design/02_data_processing.md`).
+The research pipeline builds these tables locally from WRDS. CRSP's company
+identifier, `permco`, links firms across the tables. The
+[processing notes](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/blob/main/design/02_data_processing.md)
+explain the joins, units and quality checks.
 
-| Table | What it holds |
+| Internal table | Observation and fields |
 |---|---|
-| [S12 fund holdings](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/holdings_s12.md>) | Holdings by quarter, fund and firm |
-| [S12 funds](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/investors_s12.md>) | One row per quarter and fund |
-| [JKP firm characteristics](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/firm_quarterly_jkp.md>) | The eight characteristics of the paper, by quarter and firm |
-| [JKP firm characteristics, all 153](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/firm_quarterly_jkp_full.md>) | Every JKP characteristic, by quarter and firm |
-| [CRSP firm returns, monthly](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/firm_monthly.md>) | Monthly return and market cap of every CRSP firm: the returns of the return comovement benchmark |
+| `holdings_s12` | One fund and firm in a quarter, with shares, dollar holding, portfolio weight and ownership share. S12 share classes are mapped to CRSP firms and combined. |
+| `investors_s12` | One S12 fund in a quarter, with its identifier, name, position count and assets under management. |
+| `firm_quarterly_jkp` | One firm per quarter with the eight JKP characteristics used in the benchmarks. |
+| `firm_quarterly_jkp_full` | The expanded JKP firm-quarter file with 153 characteristics. |
+| `firm_monthly` | Monthly CRSP return and market capitalization aggregated to a company. |
 
-```{toctree}
-:hidden:
-:titlesonly:
-
-S12 fund holdings, clean </cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/holdings_s12>
-S12 funds, clean </cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/investors_s12>
-JKP firm characteristics </cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/firm_quarterly_jkp>
-JKP firm characteristics, all 153 </cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/firm_quarterly_jkp_full>
-CRSP firm returns and market cap, monthly </cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/firm_monthly>
-```
+These are schema descriptions. The public [S12 coverage](../data_validation/s12.md)
+shows how many funds, companies and positions remain per quarter.

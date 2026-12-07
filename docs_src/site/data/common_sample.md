@@ -1,26 +1,18 @@
-# Layer 3: the common sample
+# Common sample
 
-The sample filters that every model and benchmark shares: the firm universe,
-the 75% concentration rule and the iterative 20 × 20 screen
-(`design/03_preprocessing.md`).
+The pipeline filters the firm universe, removes concentrated funds and
+iteratively screens investors and firms for sufficient connections. The
+[preprocessing notes](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/blob/main/design/03_preprocessing.md)
+give the rule order, the 75% concentration limit and the 20 × 20 screen.
 
-| Table | What it holds |
+| Internal table | Contents after filtering |
 |---|---|
-| [Holdings](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/preprocessed_holdings.md>) | The holdings that every embedding is learned from |
-| [Investors](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/preprocessed_investors.md>) | The funds kept in each quarter |
-| [Firm characteristics](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/preprocessed_firm_quarterly.md>) | The characteristics of the firms kept |
-| [Firm characteristics, all 153](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/preprocessed_firm_quarterly_jkp_full.md>) | Every JKP characteristic of the firms kept |
-| [Firm names](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/preprocessed_firm_names.md>) | The CRSP name of each firm: the text of the text embeddings |
-| [Filter log](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/preprocessed_filter_log.md>) | How many rows each filter removes |
+| `preprocessed_holdings` | One fund–firm position per quarter, with recomputed portfolio weights. |
+| `preprocessed_investors` | The funds retained each quarter. |
+| `preprocessed_firm_quarterly` | Firm characteristics used in the valuation benchmark. |
+| `preprocessed_firm_quarterly_jkp_full` | The expanded characteristic set for retained firms. |
+| `preprocessed_firm_names` | CRSP company names used as inputs to the text embeddings. |
+| `preprocessed_filter_log` | Quarterly counts by processing step, including observations, funds and firms. Kept with the local run for diagnosis. |
 
-```{toctree}
-:hidden:
-:titlesonly:
-
-Holdings, common sample </cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/preprocessed_holdings>
-Investors, common sample </cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/preprocessed_investors>
-Firm characteristics, common sample </cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/preprocessed_firm_quarterly>
-Firm characteristics, all 153, common sample </cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/preprocessed_firm_quarterly_jkp_full>
-Firm names, common sample </cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/preprocessed_firm_names>
-Filter log, common sample </cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/preprocessed_filter_log>
-```
+The [data-validation pages](../data_validation.md) present aggregate checks
+on the resulting sample.

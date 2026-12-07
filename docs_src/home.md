@@ -27,8 +27,8 @@ The update's pages and files have `update` in their name.
 
 ### Where to look
 
-- **[Figures and Tables](figures.md):** Figures 3–7 and 9–13 and Table 2,
-  for both periods, each with the paper's values next to ours.
+- [Figures and Tables](figures.md) shows aggregate Figures 3–7 and 9–13 for
+  both periods. The research report also contains the company-level Table 2.
 - **[Benchmarks](benchmarks.md):** the three benchmarks (relative
   valuation, return comovement, managed portfolio): what each asks, how it is
   scored, and its figures.
@@ -53,5 +53,5 @@ the text embeddings, OpenAI and Cohere API keys. The
 [README](https://github.com/juan-de-haro/p16_gabaix_et_al_2026#readme) explains
 the setup and each step.
 
-The WRDS data may be used for research by subscribers only, so this site
-publishes no row-level data.
+Access to the underlying WRDS data requires a subscription. The public site
+shows aggregate results and documents the schemas of the private tables.

@@ -1656,7 +1656,7 @@ def task_run_notebooks():
     for notebook in notebook_tasks.keys():
         pyfile_path = Path(notebook_tasks[notebook]["path"])
         notebook_path = pyfile_path.with_suffix("")  # strips .py, leaves .ipynb
-        notebook_name = notebook_path.stem  # e.g. "01_example_notebook_interactive"
+        notebook_name = notebook_path.stem  # e.g. "06_validate_s12"
         state = notebook_tasks[notebook]["state"]
         yield {
             "name": notebook,
@@ -2043,21 +2043,27 @@ def task_compile_latex_docs():
     }
 
 
-sphinx_targets = [
-    "./docs/index.html",
-]
+sphinx_targets = ["./docs/index.html", "./docs/index.json", "./docs/searchindex.js"]
 
 
 def task_build_chartbook_site():
-    """Compile Sphinx Docs"""
-    notebook_scripts = [
-        Path(notebook_tasks[notebook]["path"]) for notebook in notebook_tasks.keys()
-    ]
+    """Render the public catalog again when an approved input changes."""
+    import tomllib
+
+    manifest = Path("chartbook.toml")
+    with manifest.open("rb") as stream:
+        public = tomllib.load(stream)
+    # Only concrete public paths are registered. The research inventory and
+    # licensed inputs must not be direct inputs to the documentation renderer.
     file_dep = [
-        "./README.md",
-        "./chartbook.toml",
-        FROZEN_VALUATION_HTML,
-        *notebook_scripts,
+        manifest,
+        Path("README.md"),
+        *sorted(p for p in Path("docs_src").rglob("*") if p.is_file()),
+        *(
+            Path(entry["path"])
+            for kind in ("dataframes", "charts", "notebooks")
+            for entry in public.get(kind, {}).values()
+        ),
     ]
 
     return {

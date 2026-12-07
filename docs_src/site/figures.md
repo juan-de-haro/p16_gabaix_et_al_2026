@@ -19,7 +19,7 @@ Figures 5–7 and 9–13 is scored.
 |---|---|---|---|
 | [Figure 3](<project:/cb/charts/juan-de-haro--p16_gabaix_et_al_2026.figure03_rs_variance_explained.md>) | Holdings variance explained by the RS embeddings, 4 to 128 dimensions | 2005Q1–2022Q4, [plotted values](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/figure03_rs_variance_explained.md>) | [2023Q1–2025Q4](<project:/cb/charts/juan-de-haro--p16_gabaix_et_al_2026.figure03_rs_variance_explained_update.md>), [plotted values](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/figure03_rs_variance_explained_update.md>) |
 | [Figure 4](<project:/cb/charts/juan-de-haro--p16_gabaix_et_al_2026.figure04_variance_explained_chars_text.md>) | Variance explained by holdings, characteristics and text | 2022Q4, [plotted values](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/figure04_variance_explained_chars_text.md>) | [2025Q4](<project:/cb/charts/juan-de-haro--p16_gabaix_et_al_2026.figure04_variance_explained_chars_text_update.md>), [plotted values](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/figure04_variance_explained_chars_text_update.md>) |
-| [Table 2](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/table02_openai_nearest_firms.md>) | The ten firms closest to Apple, Citigroup and Walmart by their OpenAI embeddings | 2022Q4 | [2025Q4](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/table02_openai_nearest_firms_update.md>) |
+| Table 2 | Nearest firms in the OpenAI embedding space. The research report includes company-level results. | 2022Q4, local report | 2025Q4, local report |
 
 ## Relative valuation (Section 7.1)
 
@@ -35,6 +35,8 @@ The score is the out-of-sample R-squared, RV (eq. 15).
 Two notebooks explain how Figure 7 reduces the text embeddings to 4 and 10
 dimensions: [Cohere by UMAP](<project:/cb/notebooks/juan-de-haro--p16_gabaix_et_al_2026/02_umap_cohere_embeddings.ipynb>) and
 [OpenAI by truncation](<project:/cb/notebooks/juan-de-haro--p16_gabaix_et_al_2026/03_openai_embedding_dimensions.ipynb>).
+
+The [frozen-valuation chart](<project:/cb/charts/juan-de-haro--p16_gabaix_et_al_2026.frozen_valuation_update.md>) and its [quarterly scores](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/frozen_valuation_quarterly.md>) track the same 2022Q4 company vectors over 12 later quarters.
 
 ## Return comovement (Section 7.2)
 
