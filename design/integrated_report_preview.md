@@ -1,7 +1,7 @@
 # Integrated report preview: historical figures and current drafts
 
-This local integration combines #80 (`fc4dff3`), #87 (`7ee5fe2`) and the
-legacy Figures 5–6 conversion. It has not merged either pull request into main.
+This integration combines #80 (`fc4dff3`), #87 (`7ee5fe2`), #88 (`f53a72a`)
+and the legacy Figures 5–6 conversion. It has not merged those PRs into main.
 The preview is **not** the final submission: only the named inputs below are
 staged, and other missing inputs remain visible in the report.
 
@@ -37,6 +37,8 @@ original and converted numerical rows were checked; latexmk compiled the
 combined preview, including bibliography processing. `doit` can load with isolated numba/llvmlite, and the
 S12 count, Brookfield, coverage and frozen-figure tasks ran successfully. The
 full report target has many absent inputs and was not executed end to end.
+The integrated S12 validation notebook from #88 was also executed from its
+committed aggregates without a WRDS pull; this does not rerun the raw data.
 
 For a read-only extension preflight, run:
 
