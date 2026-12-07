@@ -93,6 +93,17 @@ and has not been reconciled with Yanne's final run. It verifies neither the
 other 2022 quarters nor the full-history S34 logs. Keep the report's S34
 placeholder until the final artifact and scope are confirmed.
 
+For comparison with Yanne's final run, the Q4 diagnostic reports the following
+aggregate counts (holdings / investors / firms):
+
+| Layer | S12 | S34 |
+|---|---:|---:|
+| Clean, aggregated to PERMCO | 1,735,866 / 19,184 / 4,995 | 1,203,720 / 6,763 / 5,076 |
+| After firm-universe and common-sample filters | 1,428,020 / 10,662 / 2,088 | 950,529 / 4,714 / 2,099 |
+
+These are diagnostic aggregates, not a substitute for reconciling the final
+run's generated table.
+
 The Q4 clean S12, clean S34, preprocessed S12, and rebuilt preprocessed S34
 filter-log SHA-256 hashes were respectively `ffb8ca1df02ac8ae09a2dc3a6144e6a3883fa091b34c72216fa141ebd90f2042`,
 `a498ecf9b3cbc348530a5a88dda30d979b783a8afabe4234bed7a243513e58ab`,
