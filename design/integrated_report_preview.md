@@ -51,3 +51,14 @@ PYTHONPATH=src python -m data_comparison.check_report_exhibits \
 It exits nonzero when a literal extension exhibit referenced by the report is
 missing or empty. This is an explicit preflight, not a replacement for
 verifying artifact provenance, consistency, or the complete release build.
+
+## Figure 2 integration trial
+
+PR #89 is stacked on #86, so merging its head also brings in broader report
+changes. A local trial against this integration conflicted in `dodo.py` and
+`reports/report.tex`; both sets of dependencies and macro inputs are needed.
+The incoming report also makes specific claims about the 2023–2025 quarterly
+refit and 2025Q4 text figures. Those claims require their matching generated
+results before they can replace the current pending language. The trial was
+aborted; neither #89 nor #86 has been integrated into this branch. Five focused
+Figure 2 tests passed locally, without rebuilding all real-data quarters.
