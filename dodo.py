@@ -49,6 +49,9 @@ DOIT_CONFIG = {
         "sample_period_macros",
         "findings_macros",
         "sample_coverage",
+        "replication_summary",
+        "section_macros",
+        "sample_periods_table",
         # The provisional S12/S34 pilot (holdings_provisional,
         # firm_characteristics) is left out. Run it by name.
         "run_notebooks",
@@ -1584,6 +1587,93 @@ def task_findings_macros():
     }
 
 
+REPLICATION_SUMMARY_DIR = Path(OUTPUT_DIR) / "tables/replication_summary"
+REPLICATION_SUMMARY_TARGETS = [
+    REPLICATION_SUMMARY_DIR / "replication_summary.tex",
+    REPLICATION_SUMMARY_DIR / "replication_summary_macros.tex",
+    Path(OUTPUT_DIR) / "tables/update_summary/update_summary.tex",
+]
+
+
+def task_replication_summary():
+    """Write the summary tables of the Replication Approach section and their
+    macros, from the figures' CSVs and the benchmarks' paired tests."""
+    from settings import PAPER_FIGURES, PERIODS, output_name
+
+    script = "src/replication_summary.py"
+    csvs = [
+        OUTPUT_DIR / "figures" / n / f"{n}.csv"
+        for period in PERIODS
+        for n in (output_name(name, period) for name in PAPER_FIGURES)
+    ]
+    benchmarks = DATA_DIR / "benchmarks"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            *csvs,
+            benchmarks / "return_comovement/summary/differences.parquet",
+            *[
+                benchmarks
+                / "managed_portfolio/differences"
+                / f"{PERIODS[p]['cross_section']}.parquet"
+                for p in PERIODS
+            ],
+        ],
+        "targets": REPLICATION_SUMMARY_TARGETS,
+        "clean": True,
+    }
+
+
+SECTION_MACROS = Path(OUTPUT_DIR) / "section_macros.tex"
+
+
+def task_section_macros():
+    """Write the macros of the takeaways and comparisons of the benchmark
+    sections, after checking each claim the text makes."""
+    script = "src/section_macros.py"
+    replication_summary = task_replication_summary()
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            "src/replication_summary.py",
+            "src/embeddings/make_table2.py",
+            *replication_summary["file_dep"][1:],
+            OUTPUT_DIR
+            / "tables/table02_openai_nearest_firms/table02_openai_nearest_firms.csv",
+        ],
+        "targets": [SECTION_MACROS],
+        "clean": True,
+    }
+
+
+SAMPLE_PERIODS_TABLE = Path(OUTPUT_DIR) / "tables/sample_periods/sample_periods.tex"
+
+
+def task_sample_periods_table():
+    """Write the table of the quarters behind each output (Sample section)."""
+    from settings import PAPER_FIGURES, PERIODS, output_name
+
+    script = "src/sample_periods_table.py"
+    csvs = [
+        OUTPUT_DIR / "figures" / n / f"{n}.csv"
+        for period in PERIODS
+        for n in (output_name(name, period) for name in PAPER_FIGURES)
+    ]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            "src/plots/plot_sample_coverage.py",
+            *csvs,
+            *task_sample_coverage()["file_dep"][2:],
+        ],
+        "targets": [SAMPLE_PERIODS_TABLE],
+        "clean": True,
+    }
+
+
 def task_compile_latex_docs():
     """Compile the project report, reports/report.tex, to a PDF."""
     from settings import PAPER_FIGURES, PAPER_TABLES, PERIODS, output_name
@@ -1613,6 +1703,9 @@ def task_compile_latex_docs():
             FINDINGS_MACROS,
             SAMPLE_COVERAGE_MACROS,
             SAMPLE_COVERAGE_DIR / "sample_coverage.pdf",
+            *REPLICATION_SUMMARY_TARGETS,
+            SECTION_MACROS,
+            SAMPLE_PERIODS_TABLE,
             *[
                 OUTPUT_DIR / kind / n / f"{n}.{ext}"
                 for period in PERIODS

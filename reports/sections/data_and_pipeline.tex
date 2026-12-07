@@ -31,7 +31,7 @@ periods that do not overlap:
     outputs that average over quarters use all of them, and the outputs of a
     single cross section use the last one, \UpdateQuarter{}.
 \end{itemize}
-Table~\ref{tab:sample-periods} lists, for each output, the quarters it uses in
+Table~\ref{tab:sample_periods} lists, for each output, the quarters it uses in
 each period, and Figure~\ref{fig:sample_coverage} the funds and firms of every
 quarter.
 
@@ -50,12 +50,12 @@ and \CoverageReplicationCrossFirms{} in \PaperQuarter{}); the update has
 \CoverageUpdateMeanFirms{} firms (\CoverageUpdateCrossFunds{} and
 \CoverageUpdateCrossFirms{} in \UpdateQuarter{}).
 
-\PendingTable{tab:sample-periods}{The Quarters Behind Each Output, in the
-Replication and the Update}{\placeholder{takeaway: every output is computed
-on the same kind of sample in both periods, so the update is a like-for-like
-test.}}{One row per figure or table: whether it averages over quarters or uses
-one cross section, and the quarters it uses in the replication and in the
-update, with the number of funds and firms.}
+\OutputTable{sample_periods}{The Quarters Behind Each Output, in the
+Replication and the Update}{Each output follows the same rule in both periods,
+so the update is computed as the replication, on fewer quarters. Funds and
+firms are those after preprocessing in the quarters of holdings an output
+uses, per quarter on average where it averages; return comovement uses the
+holdings of the quarter before each return quarter.}
 
 \subsection{Pipeline}
 The pipeline runs in four layers, each reading only from the one before:
@@ -71,5 +71,3 @@ The pipeline runs in four layers, each reading only from the one before:
   \item \textbf{Models and benchmarks} estimate the embeddings on the
     preprocessed tables and score them.
 \end{enumerate}
-\placeholder{Optional figure: diagram of the four layers (drawn by hand, in
-assets/).}

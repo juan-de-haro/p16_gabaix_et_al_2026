@@ -141,24 +141,37 @@ quarterly scores over the update period, \UpdatePeriod;
 Figure~\ref{fig:figure07_relative_valuation_text_update} is the cross section
 of \UpdateQuarter. The paper's marks are its values for its own period, kept
 as a reference: the update is compared with our replication.
-\placeholder{Describe the sample coverage, model ranking and comparison with
-the replication.}
+
+The update scores all \RVUpdateQuarters{} quarters of \UpdatePeriod{}, and
+the three conclusions hold again (Table~\ref{tab:update_summary}). Every RS
+embedding scores higher than in the replication, while the characteristics
+fall to \FindRVCharsUpdate{}; RS-L-Min with ten dimensions reaches
+\RVUpdateMinLarge{}. The ranking of the models stays close to the
+replication's, with a rank correlation of \RVUpdateRankFive{} in
+Figure~\ref{fig:figure05_relative_valuation_update} and \RVUpdateRankSix{} in
+Figure~\ref{fig:figure06_relative_valuation_emb_plus_chars_update}.
 
 \UpdateFigure{figure05_relative_valuation}{Relative Valuation: Base and Large
 Embeddings, Update}{Relative valuation score of each model at the base and
 large dimensions, averaged over the quarters of \UpdatePeriod; dark marks are
-the paper's values, for \ReplicationPeriod. \placeholder{Update takeaway.}}
+the paper's values, for \ReplicationPeriod. Every RS embedding scores higher
+than in the replication, and still far above the characteristics.}
 
 \UpdateFigure{figure06_relative_valuation_emb_plus_chars}{Relative Valuation:
 Embeddings With and Without Characteristics, Update}{Relative valuation score
 of each ten-dimensional embedding alone and combined with four
 characteristics, averaged
 over the quarters of \UpdatePeriod; dark marks are the paper's values, for
-\ReplicationPeriod. \placeholder{Update takeaway.}}
+\ReplicationPeriod. Adding the characteristics still raises every
+embedding's score.}
 
 \UpdateFigure{figure07_relative_valuation_text}{Relative Valuation: Text-Based
 and Holdings-Based Embeddings, Update}{Relative valuation score of the
 text-based embeddings and of the holdings-based embeddings in
 \UpdateQuarter; dark marks are the paper's values, for \PaperQuarter. Cohere
 uses the UMAP parameters chosen in the replication; Word2Vec is omitted.
-\placeholder{Update takeaway and text-input limitations.}}
+Both text embeddings score lower than in \PaperQuarter{}, at most
+\RVTextUpdateHigh{} on \RVTextUpdateTest{} test firms, far below the
+characteristics (\RVTextUpdateChars{}) and every RS embedding. OpenAI, which
+has no tuned parameters, falls as well, so the fall is not only a matter of the
+Cohere settings.}
