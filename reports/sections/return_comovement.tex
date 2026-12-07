@@ -4,12 +4,46 @@
 \label{sec:return-comovement}
 
 \subsection{Method}
-\placeholder{The RC score (eq.~17 of the paper): out-of-sample $R^2$ of
-monthly returns in quarter $t$ on the embeddings of quarter $t-1$; the
-train--test split; the base (6) and large (10) dimensions; the retrospective
-S12 sample and its timing caveat. Because the embeddings are lagged, the
-first quarter of the update uses the embeddings of the last quarter of the
-replication; say whether that is allowed.}
+This benchmark asks whether firms with similar embeddings move together in the
+stock market. For each quarter $t$, we take the asset embeddings estimated from
+the holdings at the end of the previous quarter, $t-1$, and use them to explain
+the firms' stock returns in each month of quarter $t$.
+
+The firms are split at random into a training sample (80\%) and a test sample
+(20\%), the same for every model. In each month, a ridge regression of the
+returns on the embeddings, with an intercept, is fitted on the training firms.
+Its penalty is chosen once per quarter, by ten-fold cross-validation within
+the training firms. The regression then predicts the returns of the test
+firms, and the score of month $m$ is
+\begin{equation}
+  R^2_m = 1 -
+  \frac{\operatorname{Var}_{\mathrm{test}}(r-\widehat{r})}
+       {\operatorname{Var}_{\mathrm{test}}(r)},
+  \label{eq:return-comovement-score}
+\end{equation}
+where \(r\) is a firm's monthly return and \(\widehat{r}\) its prediction. The
+RC score is the average of \(R^2_m\) over the months of a period. Higher is
+better, and a model with no information scores about zero. Standard errors
+come from resampling the test firms.
+
+We compare the RS estimators with three baselines: the placebo, the firm's
+market beta, and six firm characteristics (Chars).
+Figure~\ref{fig:figure09_return_comovement} shows each model with 6 (base)
+and 10 (large) dimensions;
+Figure~\ref{fig:figure10_return_comovement_emb_plus_chars} adds the six
+characteristics to each large model; and
+Figure~\ref{fig:figure11_return_comovement_high_dim} follows RS-L-Min from 4
+to 128 dimensions.
+
+A quarter is scored only when quarters $t-1$ and $t$ are in the same period.
+The first quarter of the update would need the embeddings of the last quarter
+of the replication, so it is not scored; each period starts with the returns
+of its second quarter.
+
+The result is a retrospective association, not the return of a strategy one
+could have traded. Funds report their holdings with a delay, and the S12 data
+do not record when each report became public, so the holdings of quarter
+$t-1$ were not necessarily known at the start of quarter $t$.
 
 \subsection{Replication}
 \OutputFigure{figure09_return_comovement}{Return Comovement, Base and Large
