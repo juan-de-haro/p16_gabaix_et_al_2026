@@ -23,6 +23,8 @@ counts are reconciled to independent WRDS counts where those counts are
 available. The ownership diagnostic compares reported fund holdings with CRSP
 shares outstanding. Observations above the threshold are flagged for review;
 a flag does not by itself identify which individual position is incorrect.
+The validation checks reconcile flagged ownership ratios to documented
+exceptions; a passing reconciliation does not remove the underlying warning.
 
 \placeholder{Insert Zonglin's verified real-data test outcomes, sample
 coverage, tolerances, ownership exceptions and treatment, using code-generated
@@ -34,6 +36,10 @@ coverage through time. The sources differ in their investor units, coverage and
 matching-rate denominators; a difference in matching-rate levels is therefore
 not by itself a like-for-like comparison. The final section should refer to the
 extension's accepted table and figure rather than reproduce them here.
+The coverage history and the source-comparison benchmark have different
+windows, and the overlap audit is limited by the available fund--manager
+mapping. The coverage figure should distinguish the replication period
+(\ReplicationPeriod{}) from the update (\UpdatePeriod{}).
 
 \placeholder{Add cross-references to Yanne's final accepted table and figure,
 the verified S34 test outcomes and sample range, and the meaning of documented
@@ -41,12 +47,13 @@ coverage changes. Reconcile overlapping counts where definitions match.}
 
 \PendingTable{tab:filter-counts}{Holdings Sample Filter Counts}
 {\placeholder{Explain the verified filter counts and their implications.}}
-{Pending: the agreed pipeline-generated filter table and its sample window.}
+{Pending: the agreed pipeline-generated filter table and its sample window;
+distinguish \PaperQuarter{} and \UpdateQuarter{} where available.}
 
 \PendingFigure{fig:s12-coverage}{S12 and S34 Coverage Through Time}
 {\placeholder{Explain the verified coverage breaks and differing denominators.}}
 {Pending: the agreed pipeline-generated coverage figure; state each source's
-actual first and last quarters.}
+actual first and last quarters, and mark the replication and update periods.}
 
 \subsection{Implications for the analysis}
 The interpretation depends on the checks actually completed, while ownership

@@ -42,6 +42,8 @@
 # before the check is run on the real data.
 
 # %%
+"""Outline planned coverage and reconciliation checks for JKP firm characteristics."""
+
 import pandas as pd
 
 pd.set_option("display.max_colwidth", None)

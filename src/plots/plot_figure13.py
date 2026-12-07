@@ -33,7 +33,7 @@ import numpy as np
 from benchmarks.managed_portfolio import HIGH_DIMS, LABELS, OUT_DIR
 from plots import style
 from plots.plot_figure12 import Y_LABEL, Y_PAD, load_results, y_limits
-from settings import PERIODS, config, output_name
+from settings import PAPER_CROSS_SECTION_QUARTER, PERIODS, config, output_name
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 OUT_NAME = "figure13_managed_portfolio_high_dim"
@@ -60,7 +60,7 @@ def figure_table(results, dims=HIGH_DIMS):
     return table.reset_index(drop=True)
 
 
-def plot(table, quarter, n_cases):
+def plot(table, quarter, n_cases, period="replication"):
     fig, ax = style.new_figure("lines")
     k = table["n_dimensions"].to_numpy()
     style.our_line(ax, k, table["mp"], COLORS["rs_l_min"], band=table["mp_se"])
@@ -81,7 +81,10 @@ def plot(table, quarter, n_cases):
         style.series_handle(COLORS["rs_l_min"]),
         style.series_handle(COLORS["ps_bert"]),
     ]
-    keys, key_labels = style.line_key_handles(quarter)
+    # The paper's lines are its values in its cross section, in every period.
+    keys, key_labels = style.line_key_handles(
+        PAPER_CROSS_SECTION_QUARTER, style.ours_label(period)
+    )
     style.legend(
         ax,
         handles + keys,
@@ -111,7 +114,7 @@ def run(out_dir=OUT_DIR, output_dir=None, period="replication"):
     table = figure_table(results)
     n_cases = int(results.loc[results["status"].eq("estimated"), "n_cases"].max())
     table.insert(0, "quarter", quarter)
-    style.save_figure(plot(table, quarter, n_cases), table, output_dir, name)
+    style.save_figure(plot(table, quarter, n_cases, period), table, output_dir, name)
     return table
 
 
