@@ -42,15 +42,9 @@ DOIT_CONFIG = {
         "firm_monthly",
         "return_comovement",
         "managed_portfolio",
-        # The data-comparison extension (src/data_comparison/). It pulls and
-        # cleans the S34 data it needs through its file dependencies.
-        "s12type5",
-        "overlap_audit",
-        "preprocess_s34",
-        "sample_comparison",
-        "rs_embeddings_s34",
-        "source_comparison",
-        "coverage_history",
+        # The data-comparison extension (src/data_comparison/) is left out: it
+        # pulls and cleans S34 for every compared quarter. Run it by name,
+        # `uv run doit data_comparison`.
         "figures",
         "text_embeddings",
         "text_embeddings_k",

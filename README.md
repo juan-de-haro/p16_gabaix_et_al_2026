@@ -179,6 +179,20 @@ PS-BERT are not replicated yet. The [layer 4 notes](design/04_models_and_benchma
 describe the method, the choices where the paper is silent, and the comparison
 with the paper.
 
+### Data-comparison extension (S12 and S34)
+
+`uv run doit data_comparison` compares the two Thomson Reuters sources, S12 fund
+holdings and S34 13F holdings: the samples next to the paper's (Tables A and B),
+their coverage over the full history, how far the same holdings can appear in
+both, and the relative valuation benchmark with S12-only and S34-only
+embeddings. It compares the sample quarters inside the paper's window,
+2005Q1-2022Q4 (`QUARTERS` in `src/holdings_pipeline/preprocess_s34.py`), and
+averages S12 - S34 over them; the update after 2022 is left out. It is not in
+the default `uv run doit`, because it pulls and cleans S34 for each of those 72
+quarters. Tables and figures are in
+`_output/data_comparison/`; `src/data_comparison/__init__.py` describes every
+part and the four validation tests, which skip without the WRDS outputs.
+
 ### Paper figures and their style
 
 `uv run doit figures` draws every replicated figure of the paper (3, 4, 5, 6,
