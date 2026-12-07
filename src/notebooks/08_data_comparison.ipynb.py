@@ -31,6 +31,10 @@
 # This notebook reads the outputs that `uv run doit data_comparison` writes to
 # `OUTPUT_DIR/data_comparison/`, and computes nothing new: every number below
 # comes from those files, or from the history tables committed to `design/`.
+# The extension compares the quarters of our sample inside the paper's window,
+# 2005Q1–2022Q4, and leaves out the update after it. It is not part of the default `uv run doit`, since it pulls and
+# cleans S34 for each of those quarters; without its outputs, the sections that
+# read them are skipped.
 
 # %%
 import warnings
@@ -51,6 +55,23 @@ warnings.filterwarnings("ignore", category=UserWarning, module="kaleido")
 pio.renderers.default = "plotly_mimetype+notebook"
 
 OUT = source_comparison.OUT_DIR
+OUTPUTS = (
+    "sample_rules.parquet",
+    "sample_counts.parquet",
+    "overlap_audit.parquet",
+    "source_comparison.parquet",
+    "source_comparison_summary.parquet",
+)
+RUN = all((OUT / name).exists() for name in OUTPUTS)
+SKIPPED = "*Skipped: the extension has not been run here (see above).*"
+if not RUN:
+    display(
+        Markdown(
+            "**The extension has not been run here**: run `uv run doit "
+            "data_comparison`. The sections that read its outputs are skipped; the "
+            "coverage history, from the tables committed to `design/`, is shown."
+        )
+    )
 
 
 def shown_quarter(quarters):
@@ -69,8 +90,11 @@ def shown_quarter(quarters):
 # or cannot apply it.
 
 # %%
-rules = pd.read_parquet(OUT / "sample_rules.parquet")
-rules.set_index(["section", "rule"])
+if RUN:
+    rules = pd.read_parquet(OUT / "sample_rules.parquet")
+    display(rules.set_index(["section", "rule"]))
+else:
+    display(Markdown(SKIPPED))
 
 # %% [markdown]
 # ### What each step leaves (Table B)
@@ -82,15 +106,18 @@ rules.set_index(["section", "rule"])
 # ends. Blank cells are steps that do not apply to a source.
 
 # %%
-counts = pd.read_parquet(OUT / "sample_counts.parquet")
-QUARTER = shown_quarter(counts["quarter"])
-table_b = (
-    counts[counts["quarter"].eq(QUARTER)]
-    .drop(columns="quarter")
-    .set_index(["section", "step"])
-)
-display(Markdown(f"**{QUARTER}**"))
-table_b.style.format("{:,.0f}", na_rep="")
+if RUN:
+    counts = pd.read_parquet(OUT / "sample_counts.parquet")
+    QUARTER = shown_quarter(counts["quarter"])
+    table_b = (
+        counts[counts["quarter"].eq(QUARTER)]
+        .drop(columns="quarter")
+        .set_index(["section", "step"])
+    )
+    display(Markdown(f"**{QUARTER}**"))
+    display(table_b.style.format("{:,.0f}", na_rep=""))
+else:
+    display(Markdown(SKIPPED))
 
 # %% [markdown]
 # After the last step, the two sources keep nearly the same firms, but S12
@@ -98,11 +125,14 @@ table_b.style.format("{:,.0f}", na_rep="")
 # final sample in each quarter:
 
 # %%
-last = counts["step"].eq(counts["step"].iloc[-1])
-final = counts[last].set_index("quarter")[
-    ["s12_investors", "s34_investors", "s12_firms", "s34_firms"]
-]
-final.style.format("{:,.0f}")
+if RUN:
+    last = counts["step"].eq(counts["step"].iloc[-1])
+    final = counts[last].set_index("quarter")[
+        ["s12_investors", "s34_investors", "s12_firms", "s34_firms"]
+    ]
+    display(final.style.format("{:,.0f}"))
+else:
+    display(Markdown(SKIPPED))
 
 # %% [markdown]
 # ### Coverage over the full history
@@ -110,8 +140,9 @@ final.style.format("{:,.0f}")
 # The pipeline builds S12 and S34 only for the sample quarters, so the full
 # history comes from the history tables committed to `design/`. Dashed lines
 # mark the two changes that come from Thomson Reuters, not from our code, and the
-# shaded band is our sample. The caption is the one the pipeline writes for the
-# report.
+# shaded band marks the update after the paper's sample period, which the
+# comparison leaves out. S12 also has unusually few funds in 2010Q3, a quarter inside the
+# comparison. The caption is the one the pipeline writes for the report.
 #
 # The two match rates have different denominators. For S12, they are the
 # positions whose CUSIP the SQL pull has already found in the CRSP names table;
@@ -149,14 +180,15 @@ for source, history in histories.items():
             row=row,
             col=1,
         )
-sample = coverage_history.SAMPLE
-fig.add_vrect(
-    x0=pd.Period(sample[0], freq="Q").start_time,
-    x1=pd.Period(sample[-1], freq="Q").end_time,
-    fillcolor="grey",
-    opacity=0.18,
-    line_width=0,
-)
+update = coverage_history.UPDATE
+if update:
+    fig.add_vrect(
+        x0=pd.Period(update[0], freq="Q").start_time,
+        x1=pd.Period(update[-1], freq="Q").end_time,
+        fillcolor="grey",
+        opacity=0.18,
+        line_width=0,
+    )
 for quarter in sorted({q for _, q in coverage_history.KNOWN_BREAKS}):
     fig.add_vline(
         x=pd.Period(quarter, freq="Q").start_time,
@@ -179,58 +211,77 @@ display(Markdown(coverage_history.caption()))
 # sources' holdings in the manager–firm groups that both hold.
 
 # %%
-stats = pd.read_parquet(OUT / "overlap_audit.parquet")
-audit_quarter = shown_quarter(stats["quarter"])
-shown = overlap_audit.display_table(stats[stats["quarter"].eq(audit_quarter)])
-shown = shown.set_index(["section", "statistic"])
-display(Markdown(f"**{audit_quarter}**"))
-display(shown)
-display(Markdown(f"*{overlap_audit.NOTE}*"))
+if RUN:
+    stats = pd.read_parquet(OUT / "overlap_audit.parquet")
+    audit_quarter = shown_quarter(stats["quarter"])
+    shown = overlap_audit.display_table(stats[stats["quarter"].eq(audit_quarter)])
+    shown = shown.set_index(["section", "statistic"])
+    display(Markdown(f"**{audit_quarter}**"))
+    display(shown)
+    display(Markdown(f"*{overlap_audit.NOTE}*"))
+else:
+    display(Markdown(SKIPPED))
 
 # %% [markdown]
 # ## 3. Fund-level versus 13F holdings in the relative valuation benchmark
 #
 # We estimate the RS embeddings on S12 alone and on S34 alone, and run the
 # relative valuation benchmark on both, with the same firms, target, train–test
-# split and placebo. Every S12 firm is also in S34, so the common sample is the
-# S12 sample, and the S12 scores equal those of the team's relative valuation
-# benchmark.
+# split and placebo. A validation test checks, in every compared quarter, that
+# the S12 scores equal those of the team's relative valuation benchmark, as they
+# do when every S12 firm is also in S34.
 #
-# The tables average over the sample quarters and then show each quarter; the
-# notes under them say what the standard errors mean.
+# The first table averages over the compared quarters, the paper's window, and
+# the second shows each quarter. The notes under them say what the two standard
+# errors mean.
 
 # %%
-results = pd.read_parquet(OUT / "source_comparison.parquet")
-summary = pd.read_parquet(OUT / "source_comparison_summary.parquet")
-display(Markdown(source_comparison.to_markdown(summary, results)))
+if RUN:
+    results = pd.read_parquet(OUT / "source_comparison.parquet")
+    summary = pd.read_parquet(OUT / "source_comparison_summary.parquet")
+    findings = source_comparison.findings(summary).replace(r"\%", "%")
+    display(Markdown(findings))
+    display(Markdown(source_comparison.to_markdown(summary, results)))
+else:
+    display(Markdown(SKIPPED))
 
 # %% [markdown]
-# The same differences, S12 − S34 with two standard errors on each side, quarter
-# by quarter. A point above zero means that S12 scores higher.
+# The same differences, S12 − S34 quarter by quarter, one panel per K. A point
+# above zero means that S12 scores higher; dashed lines mark the two Thomson
+# Reuters changes. Hover for the paired bootstrap SE of each quarter.
 
 # %%
-rs = results[results["model"].isin(source_comparison.RS_VARIANTS)].copy()
-rs["variant"] = rs["model"].map(source_comparison.LABELS)
-rs["two_se"] = 2 * rs["difference_se"]
-fig = px.scatter(
-    rs,
-    x="quarter",
-    y="difference",
-    error_y="two_se",
-    color="variant",
-    facet_col="n_dimensions",
-    labels={"difference": "S12 − S34", "quarter": "", "n_dimensions": "K"},
-)
-fig.add_hline(y=0, line_color="grey", line_width=1)
-fig.update_layout(height=420)
-fig.show()
+if RUN:
+    rs = results[results["model"].isin(source_comparison.RS_VARIANTS)].copy()
+    rs["variant"] = rs["model"].map(source_comparison.LABELS)
+    rs["date"] = pd.PeriodIndex(rs["quarter"], freq="Q").start_time
+    fig = px.line(
+        rs.sort_values("quarter"),
+        x="date",
+        y="difference",
+        color="variant",
+        facet_col="n_dimensions",
+        markers=True,
+        hover_data={"quarter": True, "difference_se": ":.3f", "date": False},
+        labels={"difference": "S12 − S34", "date": "", "n_dimensions": "K"},
+    )
+    for quarter in sorted({q for _, q in coverage_history.KNOWN_BREAKS}):
+        fig.add_vline(
+            x=pd.Period(quarter, freq="Q").start_time,
+            line_dash="dash",
+            line_color="grey",
+            line_width=1,
+        )
+    fig.add_hline(y=0, line_color="grey", line_width=1)
+    fig.update_layout(height=420)
+    fig.show()
+else:
+    display(Markdown(SKIPPED))
 
 # %% [markdown]
-# With ten or more dimensions, S12 scores higher for every RS variant and in
-# every quarter, in line with footnote 10; with four dimensions, S34 does as well
-# or better. Besides granularity, the two sources differ in coverage and in how
-# Thomson Reuters builds them, so the gap measures the effect of the source as a
-# whole.
+# Besides granularity, the two sources differ in coverage and in how Thomson
+# Reuters builds them, so the gap measures the effect of the source as a whole,
+# not of granularity alone.
 #
 # ## 4. How the extension is checked
 #

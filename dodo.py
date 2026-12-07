@@ -1529,26 +1529,50 @@ def task_example_plot():
     }
 
 
-def _data_comparison_notebook_deps():
-    """Inputs of the notebook on the data-comparison extension (04)."""
-    from data_comparison import coverage_history, source_comparison
+# The extension's outputs that notebook 08 reads (_data_comparison_notebook_state).
+DATA_COMPARISON_NOTEBOOK_OUTPUTS = (
+    "sample_rules.parquet",
+    "sample_counts.parquet",
+    "overlap_audit.parquet",
+    "source_comparison.parquet",
+    "source_comparison_summary.parquet",
+)
 
-    outputs = [
-        "sample_rules.parquet",
-        "sample_counts.parquet",
-        "overlap_audit.parquet",
-        "source_comparison.parquet",
-        "source_comparison_summary.parquet",
+
+def _data_comparison_notebook_deps():
+    """Inputs of the notebook on the data-comparison extension (08): its code and
+    the committed history tables. The extension's outputs are not file_deps (see
+    _data_comparison_notebook_state)."""
+    from data_comparison import coverage_history
+
+    return [spec["path"] for spec in coverage_history.SOURCES.values()] + [
+        "src/data_comparison/coverage_history.py",
+        "src/data_comparison/overlap_audit.py",
+        "src/data_comparison/source_comparison.py",
     ]
-    return (
-        [source_comparison.OUT_DIR / name for name in outputs]
-        + [spec["path"] for spec in coverage_history.SOURCES.values()]
-        + [
-            "src/data_comparison/coverage_history.py",
-            "src/data_comparison/overlap_audit.py",
-            "src/data_comparison/source_comparison.py",
-        ]
-    )
+
+
+def _data_comparison_notebook_state():
+    """The extension's outputs, for notebook 08's `uptodate`.
+
+    Not file_deps: they are targets of the extension's tasks, which pull and
+    clean S34 and are not in the default run, so doit would run them to build
+    the notebook. With config_changed, the notebook runs again when the
+    extension is run or its outputs are deleted, and never triggers it. Without
+    the outputs, the notebook skips the sections that read them.
+    """
+    import hashlib
+
+    from data_comparison.source_comparison import OUT_DIR
+
+    return {
+        name: (
+            hashlib.sha256((OUT_DIR / name).read_bytes()).hexdigest()
+            if (OUT_DIR / name).exists()
+            else "missing"
+        )
+        for name in DATA_COMPARISON_NOTEBOOK_OUTPUTS
+    }
 
 
 def _text_notebook_deps(model):
@@ -1628,6 +1652,7 @@ NOTEBOOK_DEPS = {
 # runs again when the value changes.
 NOTEBOOK_STATE = {
     "03_openai_embedding_dimensions.ipynb.py": _openai_check_state,
+    "08_data_comparison.ipynb.py": _data_comparison_notebook_state,
 }
 
 notebook_tasks = {
