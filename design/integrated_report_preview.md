@@ -1,6 +1,6 @@
 # Integrated report preview: historical figures and current drafts
 
-This local integration combines #80 (`e0c0334`), #87 (`7ee5fe2`) and the
+This local integration combines #80 (`fc4dff3`), #87 (`7ee5fe2`) and the
 legacy Figures 5–6 conversion. It has not merged either pull request into main.
 The preview is **not** the final submission: only the named inputs below are
 staged, and other missing inputs remain visible in the report.
