@@ -1763,6 +1763,12 @@ def task_sample_period_macros():
 
 def task_compile_latex_docs():
     """Compile the project report, reports/report.tex, to a PDF."""
+    from data_comparison import (
+        coverage_history,
+        overlap_audit,
+        sample_comparison,
+        source_comparison,
+    )
     from settings import PAPER_FIGURES, PAPER_TABLES, PERIODS, output_name
 
     # The project report. Its sections are in reports/sections/; it includes
@@ -1773,6 +1779,20 @@ def task_compile_latex_docs():
         "./reports/my_article_header.sty",
         "./reports/my_common_header.sty",
         "./reports/bibliography.bib",
+    ]
+    # The extension's tables, figures and captions that sections/data_comparison.tex
+    # reads: the .tex and .pdf outputs of its tasks, so doit builds them first and
+    # recompiles the report when they change.
+    extension = [
+        module.OUT_DIR / name
+        for module in (
+            sample_comparison,
+            coverage_history,
+            overlap_audit,
+            source_comparison,
+        )
+        for name in module.OUTPUT_FILES
+        if name.endswith((".tex", ".pdf"))
     ]
     yield {
         "name": "report",
@@ -1787,6 +1807,7 @@ def task_compile_latex_docs():
             RV_REPORT_MACROS,
             RV_FIGURE7_MACROS,
             SAMPLE_PERIOD_MACROS,
+            *extension,
             *[
                 OUTPUT_DIR / kind / n / f"{n}.{ext}"
                 for period in PERIODS
