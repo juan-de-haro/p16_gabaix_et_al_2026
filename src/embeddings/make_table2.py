@@ -3,7 +3,9 @@
 Reproduces Table 2 of Gabaix, Koijen, Richmond and Yogo (Section 7.1): the ten
 firms closest to Apple, Citigroup and Walmart by the cosine similarity of their
 OpenAI text embeddings (Appendix D.2: "we use cosine similarity to measure firm
-similarity"), in PAPER_CROSS_SECTION_QUARTER (2022Q4).
+similarity"), in the cross section of a period of the report (--period, PERIODS
+in settings.py): PAPER_CROSS_SECTION_QUARTER (2022Q4) for the replication, and
+UPDATE_CROSS_SECTION_QUARTER (2025Q4) for the update.
 
 Each firm is compared with every other firm of the preprocessed sample of the
 quarter, so the neighbors depend on that sample: a firm that is not in the
@@ -11,7 +13,8 @@ paper's sample can enter the table, and push out one of the paper's.
 
 Reads DATA_DIR/embeddings/{model}/asset/YYYYQn.parquet (make_openai_embeddings.py
 or make_cohere_embeddings.py) and DATA_DIR/preprocessed/firm_names/YYYYQn.parquet.
-Writes, in TABLE_DIR = OUTPUT_DIR/tables/table02_openai_nearest_firms/:
+Writes, in TABLE_DIR = OUTPUT_DIR/tables/table02_openai_nearest_firms/ (the
+update: table02_openai_nearest_firms_update/, and "_update" added to each file):
 
     table02_{model}_nearest_firms.csv   long format, with similarities
                                         and the rank in the paper
@@ -23,6 +26,7 @@ Usage, from the project root:
 
     uv run python src/embeddings/make_table2.py                   # OpenAI, as the paper
     uv run python src/embeddings/make_table2.py --model cohere    # same table, Cohere
+    uv run python src/embeddings/make_table2.py --period update   # 2025Q4
 """
 
 import argparse
@@ -35,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-from settings import PAPER_CROSS_SECTION_QUARTER, config
+from settings import PERIODS, config, output_name
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
@@ -188,14 +192,20 @@ def to_latex(table, model, quarter):
     return caption + "\n".join(lines) + "\n"
 
 
-def run(model="openai", quarter=PAPER_CROSS_SECTION_QUARTER, output_dir=TABLE_DIR):
+def run(model="openai", period="replication", output_dir=None):
+    """Make the table for the period (a key of PERIODS), in its cross section, in
+    OUTPUT_DIR/tables/<name>/, where name is OUT_NAME with the suffix of the
+    period. The paper's ranks are those of 2022Q4, in both periods."""
+    quarter = PERIODS[period]["cross_section"]
+    if output_dir is None:
+        output_dir = OUTPUT_DIR / "tables" / output_name(OUT_NAME, period)
     vectors, names = load(model, quarter)
     table = nearest_firms(vectors, names)
     if model == "openai":
         table = add_paper_ranks(table)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    stem = output_dir / f"table02_{model}_nearest_firms"
+    stem = output_dir / output_name(f"table02_{model}_nearest_firms", period)
     table.to_csv(f"{stem}.csv", index=False)
     Path(f"{stem}.tex").write_text(to_latex(table, model, quarter))
     return table
@@ -204,8 +214,9 @@ def run(model="openai", quarter=PAPER_CROSS_SECTION_QUARTER, output_dir=TABLE_DI
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--model", default="openai", choices=MODELS)
+    parser.add_argument("--period", choices=tuple(PERIODS), default="replication")
     args = parser.parse_args()
-    table = run(args.model)
+    table = run(args.model, args.period)
     for target, group in table.groupby("target", sort=False):
         line = f"{display_name(target)}: " + ", ".join(
             f"{display_name(n)} ({s:.2f})"

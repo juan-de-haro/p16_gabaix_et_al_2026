@@ -1,9 +1,10 @@
-"""Figure 7: text-based embeddings in the relative valuation benchmark, 2022Q4.
+"""Figure 7: text-based embeddings in the relative valuation benchmark, one quarter.
 
 Reproduces Figure 7 of Gabaix, Koijen, Richmond and Yogo (Section 7.1) from the
 text-based run of run_relative_valuation.py (--text): the bars of Figure 5 plus
-Cohere and OpenAI, every one from the single cross section of
-PAPER_CROSS_SECTION_QUARTER (2022Q4), not the mean over quarters of Figure 5,
+Cohere and OpenAI, every one from the single cross section of the period
+(--period: PAPER_CROSS_SECTION_QUARTER, 2022Q4, or UPDATE_CROSS_SECTION_QUARTER,
+2025Q4), not the mean over quarters of Figure 5,
 because the text-based embeddings are current snapshots. Each embedding model
 is drawn at the base dimension (4) and the large one (10); the text vectors are
 reduced to those dimensions first, as in the paper
@@ -29,7 +30,8 @@ Writes, in FIGURE_DIR = OUTPUT_DIR/figures/figure07_relative_valuation_text/:
 
 Usage, from the project root:
 
-    uv run python src/plots/plot_figure7.py
+    uv run python src/plots/plot_figure7.py         # the replication
+    uv run python src/plots/plot_figure7.py --period update   # in <name>_update/
 """
 
 import argparse
@@ -61,7 +63,7 @@ from plots.plot_figure5 import (
 )
 from plots.relative_valuation_bars import check_common, select
 from plots.relative_valuation_bars import load_left_out as read_left_out
-from settings import PAPER_CROSS_SECTION_QUARTER, config
+from settings import PAPER_CROSS_SECTION_QUARTER, PERIODS, config, output_name
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 OUT_NAME = "figure07_relative_valuation_text"
@@ -167,21 +169,29 @@ def plot(table):
     return fig
 
 
-def run(quarter=PAPER_CROSS_SECTION_QUARTER, out_dir=OUT_DIR, output_dir=FIGURE_DIR):
+def run(out_dir=OUT_DIR, output_dir=None, period="replication"):
+    """Draw the figure for the period (a key of PERIODS), in its cross section,
+    in OUTPUT_DIR/figures/<name>/, where name is OUT_NAME with the suffix of
+    the period."""
+    quarter = PERIODS[period]["cross_section"]
+    name = output_name(OUT_NAME, period)
+    if output_dir is None:
+        output_dir = OUTPUT_DIR / "figures" / name
     check_text_quarter(quarter)
     table = figure_table(
         load_results(quarter, out_dir), load_left_out(quarter, out_dir), quarter
     )
     table.insert(0, "quarter", quarter)
-    style.save_figure(plot(table), table, output_dir, OUT_NAME)
+    style.save_figure(plot(table), table, output_dir, name)
     return table
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.parse_args()
-    table = run()
-    print(f"Figure 7, {PAPER_CROSS_SECTION_QUARTER}")
+    parser.add_argument("--period", choices=tuple(PERIODS), default="replication")
+    args = parser.parse_args()
+    table = run(period=args.period)
+    print(f"Figure 7, {PERIODS[args.period]['cross_section']}")
     print(
         table[["label", "bar", "n_dimensions", "rv", "paper_approx"]]
         .round(4)
