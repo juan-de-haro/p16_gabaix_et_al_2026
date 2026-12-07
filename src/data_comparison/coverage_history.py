@@ -31,8 +31,8 @@ A shaded band marks the update: the sample quarters of the update period
 (UPDATE_QUARTERS in settings.py), which the S12/S34 comparison leaves out.
 
 S12 also has unusually few funds in 2010Q3 (1,974, against about 5,300 to 5,500
-in the quarters around it), inside the paper's window and so inside the
-comparison. Until 2010Q2, most fund reports
+in the quarters around it), inside the paper's sample period but outside the
+comparison, which uses 2022. Until 2010Q2, most fund reports
 reached S12 only in later file vintages; from 2011Q1, almost all arrive in the
 quarter's own vintage. The later vintages add few 2010Q3 reports, consistent
 with the data quality issues that WRDS (2020) reports in the legacy SP feed
@@ -43,8 +43,10 @@ Sources: WRDS, "Ownership Data on WRDS", June 2020, slides 12-13; WRDS,
 "Thomson/Refinitiv Data Feed Change from Legacy SP to Strategic Collection in
 S12 Mutual Fund Holdings", January 2023.
 
-The caption ends with where our sample (START_DATE to END_DATE in settings.py)
-lies relative to these changes, with its match rates read from the tables.
+The caption, written for the report, is short: what the figure shows and what to
+take from it, ending with where our sample (START_DATE to END_DATE in
+settings.py) lies relative to the two changes. The details are in this
+docstring.
 
 Outside these quarters, the number of firms changes by less than FIRM_LIMIT and
 the match rate by less than MATCH_LIMIT from one quarter to the next in both
@@ -113,8 +115,6 @@ KNOWN_BREAKS = {
 FIRM_LIMIT = 0.10  # largest change in the number of firms, as a share
 MATCH_LIMIT = 3.0  # largest change in the match rate, in percentage points
 MEASURES = ("investors", "firms", "match")
-# The S12 quarter with unusually few funds (see the docstring); not a break.
-FUND_DIP = "2010Q3"
 # The quarters of the S12/S34 comparison (preprocess_s34.py).
 COMPARED = QUARTERS
 # The update, shaded: the sample quarters of the update period.
@@ -192,62 +192,41 @@ def _value(measure, x):
 LABELS = {"investors": "Investors", "firms": "Firms", "match": "Matched (%)"}
 
 
-def update_sentence(histories, update=UPDATE):
-    """Where the update (the shaded band) lies relative to the documented
-    changes, from the data; empty when the sample has no update."""
+def update_sentence(update=UPDATE):
+    """Where the update (the shaded band) lies relative to the documented changes
+    and to the comparison; empty when the sample has no update."""
     if not update:
         return ""
     years = sorted({q[:4] for q in update})
     span = years[0] if len(years) == 1 else f"{years[0]}-{years[-1]}"
-    band = f"The update after the paper's sample period ({span}, shaded)"
-    last = max(q for _, q in KNOWN_BREAKS)
-    if min(update) <= last:
-        return f"{band} is not entirely after these changes."
-    before = str(pd.Period(last, freq="Q") - 1)
-    rates = {s: h.set_index("quarter")["match"] for s, h in histories.items()}
-    now = {s: r.reindex(list(update)).mean() for s, r in rates.items()}
-    then = {s: r.get(before) for s, r in rates.items()}
-    if any(pd.isna(x) for x in [*now.values(), *then.values()]):
-        return f"{band} lies after both changes."
-    now_text = " and ".join(f"{now[s]:.1f}% in {s.upper()}" for s in SOURCES)
-    then_text = " and ".join(f"{then[s]:.1f}%" for s in SOURCES)
-    return (
-        f"{band} lies after both changes. Its mean match rate is {now_text}, "
-        f"against {then_text} in {before}, before the {last} drop."
+    if min(update) > max(q for _, q in KNOWN_BREAKS):
+        where = "lies after both changes"
+    else:
+        where = "is not entirely after these changes"
+    left_out = (
+        "" if set(update) & set(COMPARED) else " and is left out of the comparison"
     )
+    band = f"The update period ({span}, shaded)"
+    return f"{band} {where}{left_out}."
 
 
-def caption(histories):
-    """What the figure shows and what it means for the results."""
+def caption():
+    """What the figure shows and what to take from it, for the report."""
+    first, last = sorted({q for _, q in KNOWN_BREAKS})
     return (
-        "Coverage of the clean S12 and S34 data by quarter, based on the history "
-        "tables in design/. The two match rates have different denominators. S12 "
-        "uses the preselected candidate positions, those whose CUSIP the SQL pull "
-        "finds in the CRSP names table; S34 uses all reported positions with "
-        "positive shares. A position whose CUSIP is not in CRSP counts as unmatched "
-        "in S34 but never enters S12, so the S12 level is mechanically higher. The "
-        "levels are therefore not comparable across sources: each match rate is "
-        "comparable only with itself over time. Except in 2011Q1 and 2017Q4, the "
+        "Coverage of the clean S12 and S34 data by quarter. Outside the two changes "
+        f"that come from Thomson Reuters (dashed lines, {first} and {last}), the "
         f"number of firms changes by less than {FIRM_LIMIT:.0%} and the match rate "
-        f"by less than {MATCH_LIMIT:.0f} percentage points from one quarter to the "
-        "next in both sources. The two exceptions both come from Thomson Reuters. "
-        "In 2011Q1, after TR regenerated its data, S12 has fewer firms. In 2017Q4, "
-        "holdings recorded under CUSIPs that the securities only received later "
-        "lower the match rate and the number of firms in both sources, while S12 "
-        "adds many funds: from 2017Q4, Thomson/Refinitiv builds S12 from its "
-        "strategic collection feed, which includes mutual funds outside North "
-        "America (WRDS 2023). Averages over quarters on both sides of these dates "
-        "therefore mix data of different quality. The dip in S12 funds in "
-        f"{FUND_DIP} lies {'inside' if FUND_DIP in COMPARED else 'outside'} the "
-        "compared quarters; WRDS (2020) reports data quality issues in the legacy "
-        "SP feed around 2011. " + update_sentence(histories)
+        f"by less than {MATCH_LIMIT:.0f} percentage points a quarter. The two match "
+        "rates have different denominators, so only their changes over time are "
+        "comparable. " + update_sentence()
     )
 
 
-def breaks_markdown(table, histories):
+def breaks_markdown(table):
     """The caption, then the documented changes as a Markdown table."""
     lines = [
-        caption(histories),
+        caption(),
         "",
         "| Source | Quarter | Measure | Quarter before | Quarter of the change |",
         "|---|---|---|---:|---:|",
@@ -353,13 +332,13 @@ def main(paths=None, out_dir=OUT_DIR):
         fig.savefig(out_dir / f"coverage_history.{ext}", dpi=150)
     table = breaks_table(histories)
     outputs = {
-        "coverage_caption.tex": caption(histories).replace("%", r"\%") + "\n",
-        "coverage_breaks.md": breaks_markdown(table, histories),
+        "coverage_caption.tex": caption().replace("%", r"\%") + "\n",
+        "coverage_breaks.md": breaks_markdown(table),
         "coverage_breaks.tex": breaks_latex(table),
     }
     for name, text in outputs.items():
         (out_dir / name).write_text(text, encoding="utf-8")
-    print(breaks_markdown(table, histories))
+    print(breaks_markdown(table))
 
 
 if __name__ == "__main__":
