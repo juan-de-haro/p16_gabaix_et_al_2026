@@ -52,19 +52,34 @@ firms, the ten firms whose OpenAI text embeddings are the most similar.
 \OutputFigure{figure03_rs_variance_explained}{Variance of Holdings Explained
 by the Recommender-System Embeddings}{Share of the cross-sectional variance of
 holdings explained by each embedding, by dimension, averaged over
-\ReplicationPeriod{}; dashed lines are the paper's. \placeholder{takeaway: how close
-our curves are and why they differ.}}
+\ReplicationPeriod{}; dashed lines are the paper's. Our curves are close
+to the paper's: RS-Binary, RS-Ranks and RS-L-Min within \EmbOtherGap{} at
+every dimension, and RS-L-0 above the paper's at every dimension, by
+\EmbLZeroGapLow{} to \EmbLZeroGapHigh{}.}
 
 \OutputFigure{figure04_variance_explained_chars_text}{Variation Explained by
 Holdings, Characteristics and Text}{Variation in each data set explained by the
 first $K$ factors of holdings embeddings, JKP characteristics, text embeddings
-and a placebo, in \PaperQuarter{}. \placeholder{takeaway: which
-representation explains most, and whether this matches the paper.}}
+and a placebo, in \PaperQuarter{}. As in the paper, each data set is best
+explained by its own representation. With four factors, the holdings
+embeddings explain \EmbHoldOwn{} of the holdings, the characteristics
+\EmbHoldChars{} and the text embeddings at most \EmbHoldText{}. Our values are
+within \FindFigFourMaxGap{} of the paper's; the largest gap, at
+\EmbFigFourGapDim{} factors, is the characteristics explaining more of the
+holdings than in the paper.}
 
 \OutputTable{table02_openai_nearest_firms}{Nearest Firms by OpenAI Text
 Embeddings}{The ten firms closest to Apple, Citigroup and Walmart by the cosine
-similarity of their OpenAI text embeddings, in \PaperQuarter{}.
-\placeholder{takeaway: how many of the paper's neighbours we recover, and why
-some differ.}}
+similarity of their OpenAI text embeddings, in \PaperQuarter{}. We recover
+\EmbTableTwoFound{} of the paper's \EmbTableTwoTotal{} neighbours, those of
+Citigroup and Walmart in the paper's order. The one difference is Apple's:
+\EmbTableTwoNew{}, which is in our sample, enters at rank
+\EmbTableTwoNewRank{} and pushes out \EmbTableTwoDropped{}.}
 
-\placeholder{Comparison with the paper, citing Table~\ref{tab:replication-summary}.}
+Both conclusions of these figures hold (Table~\ref{tab:replication_summary}).
+The most likely source of the gaps that remain is the data. Our holdings are
+S12's mutual funds, not FactSet's investors, so the RS embeddings are
+estimated on a different panel. The text embeddings, from the same models
+applied to the same CRSP names, differ only through the firms in the sample,
+which is why Table~\ref{tab:table02_openai_nearest_firms} is almost exactly
+the paper's.

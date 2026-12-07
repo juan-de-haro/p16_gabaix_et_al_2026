@@ -1,0 +1,28 @@
+% On main this follows the quarterly-refit figures in Relative Valuation / Update.
+\InputMacros{\PathToOutput/figures/frozen_valuation_update/frozen_valuation_macros.tex}
+\paragraph{How long do the 2022Q4 company embeddings retain valuation information?}
+We keep the four-dimensional RS-Binary vectors learned from 2022Q4 S12
+holdings fixed from \FrozenRVFirstQuarter{} through \FrozenRVLastQuarter{}.
+Each quarter, we estimate a new valuation target from the current cross-section.
+We then fit a ridge regression on training firms and score it on held-out firms.
+The three specifications in Figure~\ref{fig:frozen_valuation_update} use the same
+firms and split within each quarter. This measures how much the older vectors
+explain about contemporaneous relative valuations. It does not test a
+trading strategy or freeze the valuation regression.
+
+The share of eligible firms with a usable vector fell from
+\FrozenRVFirstMatched{} of \FrozenRVFirstEligible{} (\FrozenRVFirstCoverage{})
+to \FrozenRVLastMatched{} of \FrozenRVLastEligible{} (\FrozenRVLastCoverage{}).
+The embedding-only score fell from \FrozenRVFirstScore{} to a low of
+\FrozenRVLowScore{} in \FrozenRVLowQuarter{}, then recovered to
+\FrozenRVLastScore{} in the final quarter. Adding the frozen vectors to current
+characteristics improved on characteristics alone in \FrozenRVCombinedWins{}
+of \FrozenRVQuarterCount{} quarters. Changes in the firms that qualify and in
+their valuations make it difficult to isolate the effect of the vectors' age.
+
+\OutputFigure{frozen_valuation_update}{Relative valuation with fixed 2022Q4
+holdings embeddings}{The upper panel shows the share of eligible firms that
+match to a saved vector. The lower panel shows the held-out variance score for
+each specification. Matching coverage declined, while the embedding-only
+score partly recovered from its low. The matched firms, valuation target and
+ridge fit can change each quarter.}

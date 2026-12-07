@@ -50,6 +50,11 @@ DOIT_CONFIG = {
         "text_embeddings_k",
         "tables",
         "sample_period_macros",
+        "findings_macros",
+        "sample_coverage",
+        "replication_summary",
+        "section_macros",
+        "sample_periods_table",
         # The provisional S12/S34 pilot (holdings_provisional,
         # firm_characteristics) is left out. Run it by name.
         "run_notebooks",
@@ -160,6 +165,39 @@ def cross_section_problem(quarter):
 ##################################
 ## Begin rest of PyDoit tasks here
 ##################################
+
+
+FROZEN_VALUATION_DIR = OUTPUT_DIR / "figures" / "frozen_valuation_update"
+FROZEN_VALUATION_PDF = FROZEN_VALUATION_DIR / "frozen_valuation_update.pdf"
+FROZEN_VALUATION_PNG = FROZEN_VALUATION_DIR / "frozen_valuation_update.png"
+FROZEN_VALUATION_HTML = FROZEN_VALUATION_DIR / "frozen_valuation_update.html"
+FROZEN_VALUATION_MACROS = FROZEN_VALUATION_DIR / "frozen_valuation_macros.tex"
+
+
+def task_frozen_valuation_figure():
+    """Render the fixed-2022Q4 valuation update from the committed aggregates."""
+    script = "src/plots/frozen_valuation_update.py"
+    summary = "design/frozen_valuation_update/quarterly_results.csv"
+    return {
+        "actions": [
+            [
+                sys.executable,
+                script,
+                "--input",
+                summary,
+                "--output-dir",
+                str(FROZEN_VALUATION_DIR),
+            ]
+        ],
+        "file_dep": [script, summary],
+        "targets": [
+            FROZEN_VALUATION_PDF,
+            FROZEN_VALUATION_PNG,
+            FROZEN_VALUATION_HTML,
+            FROZEN_VALUATION_MACROS,
+        ],
+        "clean": True,
+    }
 
 
 def task_config():
@@ -1796,6 +1834,166 @@ def task_sample_period_macros():
     }
 
 
+SAMPLE_COVERAGE_DIR = Path(OUTPUT_DIR) / "figures/sample_coverage"
+SAMPLE_COVERAGE_MACROS = SAMPLE_COVERAGE_DIR / "sample_coverage_macros.tex"
+
+
+def task_sample_coverage():
+    """Plot funds and firms per quarter after preprocessing (Sample section),
+    and write the macros of its caption."""
+    import pandas as pd
+
+    from settings import PERIODS
+
+    script = "src/plots/plot_sample_coverage.py"
+    logs = [
+        DATA_DIR / "preprocessed/filter_log" / f"{q}.parquet"
+        for spec in PERIODS.values()
+        for q in pd.period_range(*spec["quarters"], freq="Q").astype(str)
+    ]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [script, "src/plots/style.py", *logs],
+        "targets": [
+            *[
+                SAMPLE_COVERAGE_DIR / f"sample_coverage.{e}"
+                for e in ("png", "pdf", "csv")
+            ],
+            SAMPLE_COVERAGE_MACROS,
+        ],
+        "clean": True,
+    }
+
+
+FINDINGS_MACROS = Path(OUTPUT_DIR) / "findings_macros.tex"
+
+
+def task_findings_macros():
+    """Write the macros of the main findings of the introduction,
+    _output/findings_macros.tex, after checking each finding still holds."""
+    from settings import PERIODS, output_name
+
+    script = "src/report_findings.py"
+    names = [
+        "figure03_rs_variance_explained",
+        "figure04_variance_explained_chars_text",
+        "figure05_relative_valuation",
+        "figure06_relative_valuation_emb_plus_chars",
+        "figure09_return_comovement",
+        "figure10_return_comovement_emb_plus_chars",
+        "figure12_managed_portfolio",
+    ]
+    csvs = [
+        OUTPUT_DIR / "figures" / n / f"{n}.csv"
+        for period in PERIODS
+        for n in (output_name(name, period) for name in names)
+    ]
+    benchmarks = DATA_DIR / "benchmarks"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            *csvs,
+            benchmarks / "relative_valuation/summary/results.parquet",
+            *[
+                benchmarks
+                / "managed_portfolio/differences"
+                / f"{PERIODS[p]['cross_section']}.parquet"
+                for p in PERIODS
+            ],
+        ],
+        "targets": [FINDINGS_MACROS],
+        "clean": True,
+    }
+
+
+REPLICATION_SUMMARY_DIR = Path(OUTPUT_DIR) / "tables/replication_summary"
+REPLICATION_SUMMARY_TARGETS = [
+    REPLICATION_SUMMARY_DIR / "replication_summary.tex",
+    REPLICATION_SUMMARY_DIR / "replication_summary_macros.tex",
+    Path(OUTPUT_DIR) / "tables/update_summary/update_summary.tex",
+]
+
+
+def task_replication_summary():
+    """Write the summary tables of the Replication Approach section and their
+    macros, from the figures' CSVs and the benchmarks' paired tests."""
+    from settings import PAPER_FIGURES, PERIODS, output_name
+
+    script = "src/replication_summary.py"
+    csvs = [
+        OUTPUT_DIR / "figures" / n / f"{n}.csv"
+        for period in PERIODS
+        for n in (output_name(name, period) for name in PAPER_FIGURES)
+    ]
+    benchmarks = DATA_DIR / "benchmarks"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            *csvs,
+            benchmarks / "return_comovement/summary/differences.parquet",
+            *[
+                benchmarks
+                / "managed_portfolio/differences"
+                / f"{PERIODS[p]['cross_section']}.parquet"
+                for p in PERIODS
+            ],
+        ],
+        "targets": REPLICATION_SUMMARY_TARGETS,
+        "clean": True,
+    }
+
+
+SECTION_MACROS = Path(OUTPUT_DIR) / "section_macros.tex"
+
+
+def task_section_macros():
+    """Write the macros of the takeaways and comparisons of the benchmark
+    sections, after checking each claim the text makes."""
+    script = "src/section_macros.py"
+    replication_summary = task_replication_summary()
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            "src/replication_summary.py",
+            "src/embeddings/make_table2.py",
+            *replication_summary["file_dep"][1:],
+            OUTPUT_DIR
+            / "tables/table02_openai_nearest_firms/table02_openai_nearest_firms.csv",
+        ],
+        "targets": [SECTION_MACROS],
+        "clean": True,
+    }
+
+
+SAMPLE_PERIODS_TABLE = Path(OUTPUT_DIR) / "tables/sample_periods/sample_periods.tex"
+
+
+def task_sample_periods_table():
+    """Write the table of the quarters behind each output (Sample section)."""
+    from settings import PAPER_FIGURES, PERIODS, output_name
+
+    script = "src/sample_periods_table.py"
+    csvs = [
+        OUTPUT_DIR / "figures" / n / f"{n}.csv"
+        for period in PERIODS
+        for n in (output_name(name, period) for name in PAPER_FIGURES)
+    ]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            "src/plots/plot_sample_coverage.py",
+            *csvs,
+            *task_sample_coverage()["file_dep"][2:],
+        ],
+        "targets": [SAMPLE_PERIODS_TABLE],
+        "clean": True,
+    }
+
+
 def task_compile_latex_docs():
     """Compile the project report, reports/report.tex, to a PDF."""
     import hashlib
@@ -1847,6 +2045,8 @@ def task_compile_latex_docs():
         ],
         "file_dep": [
             "./reports/report.tex",
+            FROZEN_VALUATION_PDF,
+            FROZEN_VALUATION_MACROS,
             *headers,
             *sorted(Path("reports/sections").glob("*.tex")),
             RV_REPORT_MACROS,
@@ -1854,6 +2054,12 @@ def task_compile_latex_docs():
             SAMPLE_PERIOD_MACROS,
             S12_VALIDATION_MACROS,
             OUTPUT_DIR / "brookfield_result.tex",
+            FINDINGS_MACROS,
+            SAMPLE_COVERAGE_MACROS,
+            SAMPLE_COVERAGE_DIR / "sample_coverage.pdf",
+            *REPLICATION_SUMMARY_TARGETS,
+            SECTION_MACROS,
+            SAMPLE_PERIODS_TABLE,
             *[
                 OUTPUT_DIR / kind / n / f"{n}.{ext}"
                 for period in PERIODS
@@ -1883,6 +2089,7 @@ def task_build_chartbook_site():
     file_dep = [
         "./README.md",
         "./chartbook.toml",
+        FROZEN_VALUATION_HTML,
         *notebook_scripts,
     ]
 

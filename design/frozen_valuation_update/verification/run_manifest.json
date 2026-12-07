@@ -1,0 +1,206 @@
+{
+  "description": "Aggregate-only evidence for the fixed 2022Q4 S12 relative valuation run corresponding to PR #77. Every SHA-256 is over file content (except where a separate Git blob SHA-1 is explicitly named).",
+  "scope": {
+    "training_quarter": "2022Q4",
+    "evaluation_quarters": [
+      "2023Q1",
+      "2023Q2",
+      "2023Q3",
+      "2023Q4",
+      "2024Q1",
+      "2024Q2",
+      "2024Q3",
+      "2024Q4",
+      "2025Q1",
+      "2025Q2",
+      "2025Q3",
+      "2025Q4"
+    ],
+    "models": [
+      "rs_binary",
+      "rs_ranks",
+      "rs_l_0",
+      "rs_l_min"
+    ],
+    "dimensions_scored": 4,
+    "seed": 32800,
+    "metric": "paper_rv_variance_ratio"
+  },
+  "code": {
+    "original_training_commit": "38adcc88d06abbecf82f68b74ed615a18d60e15b",
+    "original_training_metadata_dirty": true,
+    "dirty_flag_scope": "The training script checked tracked working-tree/index changes with git status --porcelain --untracked-files=no. The saved metadata identify neither changed paths nor their diff. No contemporaneous diff was located; no clean-source retraining claim is made.",
+    "training_created_utc": {
+      "rs_binary": "2026-12-06T03:27:28+00:00",
+      "rs_ranks": "2026-12-06T03:27:37+00:00",
+      "rs_l_0": "2026-12-06T03:27:45+00:00",
+      "rs_l_min": "2026-12-06T03:27:53+00:00"
+    },
+    "single_quarter_pilot_and_original_scoring_logic_commit": "801f80a83bc362ec68caa649395d6f01c9fc3794",
+    "portable_reproduction_files_at_pr_commit": "9fec81abeb8e1a7a75c05ce7e9e6d9865686d35a",
+    "portable_rerun_provenance": "The local reproduction was performed with the reviewed draft before publication of the PR commit. Its tracked scoring/preparation source bytes (with Git LF normalization) and output files match that commit; its commit timestamp is not the local calculation time.",
+    "scoring_and_preparation_file_sha256": {
+      "src/benchmarks/relative_valuation/frozen_pilot.py": {
+        "recorded_pilot_file_bytes": "d7a752f50f9e3168a4394f4b8391b894081afb4ef79449214a2b772e9424e762",
+        "committed_blob_content_sha256": "bf05bf0a51513ba3e46c13cadcdfe1103731ea5cd499a7f9e27e0f6f4d6b3086"
+      },
+      "src/benchmarks/relative_valuation/relative_valuation.py": {
+        "recorded_pilot_file_bytes": "55860cdabd17472ffd6aa7f0810a271ae1dd451d41934c8913c4df47f423ad9d",
+        "committed_blob_content_sha256": "687006d8facc4e4b95959114d2ce2cdb99933f507d68482e6e0dd11ac80ed291"
+      },
+      "src/benchmarks/relative_valuation/compare_embeddings.py": {
+        "recorded_pilot_file_bytes": "d50e05ae707264aada70ad1b9b2c10e039e32273b3367847e6a8eae8813acf29",
+        "committed_blob_content_sha256": "4de5161b9b5f6e2b20f3e6244ff87172a2c4904bbb761ce9062c4971d00096a2"
+      },
+      "src/benchmarks/relative_valuation/frozen_update.py": {
+        "committed_blob_content_sha256": "920e3ce8065f78ea3d43177130062da004ea9e3ae8f9873515f30bd9c3ac68f5"
+      },
+      "src/holdings_pipeline/prepare_frozen_valuation_inputs.py": {
+        "committed_blob_content_sha256": "fa31a15ef92de9318979afa3c0bf943f1faa1ef04281483dc29366fa9dfcfae0"
+      }
+    }
+  },
+  "software": {
+    "recorded_by_original_scoring_runs": {
+      "python": "3.12.16",
+      "numpy": "1.26.4",
+      "pandas": "2.2.3"
+    },
+    "recorded_by_training_metadata": {
+      "numpy": "1.26.4",
+      "pandas": "2.2.3",
+      "pyarrow": "19.0.1",
+      "python": "3.12.16"
+    }
+  },
+  "direct_scoring_input_sha256": {
+    "training_holdings_2022Q4_parquet": "a1f19a8d9c9e431335d79d3bf6d508c9247f48e3cb4d0b6d46bcc64d611568d4",
+    "frozen_assets_and_training_metadata": {
+      "rs_binary": {
+        "asset_parquet": "7f830d294f14263f127ed7bcf0cd8e14ecb705847dbc76814cbde4fc3f67466b",
+        "source_metadata_json": "f120e1e73818a05da44c1770e5aa46215c7ca007c332e6fb27151097e3abc721"
+      },
+      "rs_ranks": {
+        "asset_parquet": "2ebf3fd5787c9d44cebb2826d753f2e3edb8f3666449f1d96d419c3e4aba42f9",
+        "source_metadata_json": "613225ee1c3a36b887a42da8f7af60f95fa209086fb1aa6f9551890933b68f0a"
+      },
+      "rs_l_0": {
+        "asset_parquet": "f05a0e404ecd06096b6b5fd3103302111d96af30e1c0acdf43e7b609dae236d7",
+        "source_metadata_json": "586cf111864a685aea2c772d5cd6511e1bee28a82798f4e78499da0690fa1031"
+      },
+      "rs_l_min": {
+        "asset_parquet": "ff91e0ba0ad9d5d159d9dab3011e63f4899b6d6a5ec2ab805e9c61033eaeb0d9",
+        "source_metadata_json": "0d9633bb370d5745ae48e937d956765a5a2e612a03ffec83e65cb914c9576e36"
+      }
+    },
+    "evaluation_firm_tables_by_quarter": {
+      "2023Q1": "e330fbc8a55cb123189f4a3e970c065c73b93ecd35217de73c634b313b5c0e24",
+      "2023Q2": "982e906c1b2c2f3383ee0edf67c6ad02991f7c126ccbce4dbec043bd6ce2294c",
+      "2023Q3": "44400356b2d7b26f604525e04acb57d658ad9383a7ec6a94eeac06adf9f38d94",
+      "2023Q4": "1252b2bb02a68297a3394fa405f2da240d55864a5d2cb5bd2789a567c2e137b2",
+      "2024Q1": "0074e60264540bdfc22e376c6ce157be92760fd83aeb8b0823eabf1cd785ba71",
+      "2024Q2": "e7bfb2ab1ece588605a3080cbdf24d889735d66319c24bfe8d5dae19549d842b",
+      "2024Q3": "741db90c0fae16a259681d71286e0b668007b84c7db1cfd897c53d14921f44f0",
+      "2024Q4": "2c5f9ec63a208b3005ae2161d92a40734dfb92f151acfea3f69280b7a667622e",
+      "2025Q1": "9e6a4153addf0b0d7168a1204af24afa76818a3c8b379ec53cd51df2cb8c4a09",
+      "2025Q2": "bed051b818b9b7be3ea851f6fb6d54791b3aa692804eb000a6b1eae16859b74f",
+      "2025Q3": "14466b9ef1f1419733f933d69faeea575eaf9ae1594a17fa37550c28046e536b",
+      "2025Q4": "0e2b1e7911bc4c63cb5e04c55410980ec59de414dd9d09bddcd3a6a34c6a8d4d"
+    }
+  },
+  "upstream_preparation_input_sha256": {
+    "s12_clean_parquet_by_quarter": {
+      "2023Q1": {
+        "holdings_s12.parquet": "5122895fb024807dd3f89d45d00d9d52eedab43804d5ee0bb0b0c0cb6f52fd7c",
+        "investors_s12.parquet": "9518e8a8bcf8091d98fd02ae5d5a3bc236b9a3c4b17e2ab2617ce41c08086f42",
+        "firm_names_s12.parquet": "7a0655a9a7fc89ce825c63ac561229f9122001ace9937d493ed6b86dc80f7049"
+      },
+      "2023Q2": {
+        "holdings_s12.parquet": "d6c85172918723865798ede1480a340e206d78d551938879792d595a19719689",
+        "investors_s12.parquet": "ba20a3edafb261a93a6cfc69b853cd0ae845ce1a4790fc033287a6e18eca4ca7",
+        "firm_names_s12.parquet": "59a7260c6d519244eb75e978c875cbba69975bec22506d729366cf76e921b496"
+      },
+      "2023Q3": {
+        "holdings_s12.parquet": "b2e82897b86043e94037336e9e5136eabd2bb3f927cb49c3a249b99acf6e1bf5",
+        "investors_s12.parquet": "2ce7dce1d96b82d1573059210b34cc937cc358981e4faeb69dbfea2afc40d72c",
+        "firm_names_s12.parquet": "d63707c884579276d7ad70fc6f7447fecdd20c2c0dd3860a2638c5e9a4d4d620"
+      },
+      "2023Q4": {
+        "holdings_s12.parquet": "79d2592884993e5c08f642ef7827f3ec8021992af67652f14a484e4a8fcc9b8c",
+        "investors_s12.parquet": "9be3e74e7981ae2c15d330add350058b4dc816674b015cbe2f5e3b50601ecf02",
+        "firm_names_s12.parquet": "317d6090ea362d2680eb9ef814d219fd5d99eab347578e7df45bfd6b987e477b"
+      },
+      "2024Q1": {
+        "holdings_s12.parquet": "1e9951a6934a53865171ed9d7b528f7db44b4589c3a99b96fa639c87cfeb48bd",
+        "investors_s12.parquet": "cb15d30d34860352dadf18fce032514155d2da5a8ecfb474fd780d10a8390fce",
+        "firm_names_s12.parquet": "2dc4845b966e98d0f0c5be52de25798fb0a6bfa817a856d1d2cda9dba9e04f34"
+      },
+      "2024Q2": {
+        "holdings_s12.parquet": "f62e2b0aba1c0fc2402c6dfee8cb67a0856839f3a00d4784e5f4beb8eb2904f3",
+        "investors_s12.parquet": "64ccdbd85cbf6b9131a7f0e575c28bf67386bd5ff1e972a79f56cf640789f1b4",
+        "firm_names_s12.parquet": "5865d76c3a010ec38f2ee5bbac1b2914928eb637f671f63ad8d7799097d7d120"
+      },
+      "2024Q3": {
+        "holdings_s12.parquet": "7f35f460badd4a9a19b6774100d275debf8d2c3a0bba649600ae614c6fd0fd0a",
+        "investors_s12.parquet": "277d23d3b7b78d504e5cb1e83c1742cb17306d66f9614172b2107dd09009ea7f",
+        "firm_names_s12.parquet": "765b6575a17f73c99208b5959839f6c22bf75536d300b0544718e0c617f18d7b"
+      },
+      "2024Q4": {
+        "holdings_s12.parquet": "9f9b1b9334deda31ee30a57da2ca14c302b8459cdf034a662243f56584a478ab",
+        "investors_s12.parquet": "ba8cf28e48d4695b58fd182e6e4e89c86e34488d5e7e0593250464bbd1457db2",
+        "firm_names_s12.parquet": "9df1a1b5ac7f6cac8f6226fac41cae50faa9b90fc7c80faf7a6768b39994ea10"
+      },
+      "2025Q1": {
+        "holdings_s12.parquet": "188b279724feb0794404750297a2f4c7db642c7f4f1c85dc5e3c48dfe1bdf7ed",
+        "investors_s12.parquet": "dad90be86c9e9dfc8a331953320812f74bf020754dfc198e085abab58736caa3",
+        "firm_names_s12.parquet": "9f18749bffbc672710d599762e2b6c1db6939520f6cc607607610522ef6626d5"
+      },
+      "2025Q2": {
+        "holdings_s12.parquet": "243ddc293cea1cc158078d2b71e3ab682df29d9d01b3967a05e174958d841a5e",
+        "investors_s12.parquet": "f871d33475978b4791c88577956e52d8dac4051565a8dca366eb151f79cbfbdf",
+        "firm_names_s12.parquet": "3c54283197a9dda91b4b9f9890bc354ce9cebea8bcbb44c3e40b3d6a1e1fa276"
+      },
+      "2025Q3": {
+        "holdings_s12.parquet": "5e4a642526d692d871e2d154b113a0621f1a1f6ff0087c65221917741d3d9ba1",
+        "investors_s12.parquet": "a99ee2fa486f1a3ec232e29a1f7e878f548e54442e05cdfc3a6f7e34ff9da835",
+        "firm_names_s12.parquet": "92d9e48210c0a04a96f720d1e4012cba5e44b89478c66a5f806d0c93d441b949"
+      },
+      "2025Q4": {
+        "holdings_s12.parquet": "078cdc6ca735b54aec7a6307881a5d1db705bd85eaba216ca1a91b8c46742cf5",
+        "investors_s12.parquet": "4881a58f78369822b9ea06aa529e456c03646c73b6cd5bde9d2637337c9e0468",
+        "firm_names_s12.parquet": "b9e5c54c82c7f10c196d6c090895b58d51a419e5ea3172751f54be6e94744f85"
+      }
+    },
+    "jkp_quarter_end_all_column_projection": "fd81b3514b9d13e67b605e119666cad42046145444d6e3ad58d3ccc4230f955e",
+    "original_q1_separate_jkp_projections": {
+      "jkp_raw.parquet": "20efc238d301c781e9170fc944935ca67d8b8e4480ae56d1de6bfa93109da435",
+      "jkp_full_raw.parquet": "16acaeffc46f740b1afe7f944e7067ec1cdd91326e173ed96c017a30efd52b7d"
+    }
+  },
+  "outputs": {
+    "design/frozen_valuation_update/quarterly_results.csv": {
+      "git_blob_id_sha1": "58539c3935ba702ce737d7b666548d589e6d68e1",
+      "committed_blob_content_sha256_lf": "9da7c4b803ee6771185259ad9552d97fa4c8add5a6a81c0795ea5b4c1782473e",
+      "rerun_file_sha256_as_written_windows": "d1c979b5a6d8f850e3c8e69dbe5e82183588e1089b448137b85cfef9ced68652",
+      "rerun_after_lf_normalization_sha256": "9da7c4b803ee6771185259ad9552d97fa4c8add5a6a81c0795ea5b4c1782473e",
+      "data_rows": 12
+    },
+    "design/frozen_valuation_update/annual_means.csv": {
+      "git_blob_id_sha1": "299fd415515b8963b86b4c21fed9eaa0cc9cb8b4",
+      "committed_blob_content_sha256_lf": "b04cd455bdaa9fe57f6b7864fa75833cfbd22b205a395f817cda1efaf020d97f",
+      "rerun_file_sha256_as_written_windows": "70d34a271169d562e04c3ee22ff93cffc3ce27034685f1557ab78e8a7b79c7e6",
+      "rerun_after_lf_normalization_sha256": "b04cd455bdaa9fe57f6b7864fa75833cfbd22b205a395f817cda1efaf020d97f",
+      "data_rows": 3
+    }
+  },
+  "verification": {
+    "licenced_inputs_read_locally": true,
+    "original_run_input_manifests_checked": 48,
+    "independently_checked_model_score_rows_in_saved_QA": 240,
+    "firm_tables_byte_identical_original_vs_portable_rerun": 12,
+    "published_csvs_byte_identical_after_LF_normalization": true,
+    "raw_CRLF_vs_LF": "Windows rerun files use CRLF. The committed Git blobs use LF; normalizing only CRLF to LF reproduces both blobs byte for byte.",
+    "all_numeric_aggregate_cells_matching": 240,
+    "aggregate_only": true
+  }
+}
