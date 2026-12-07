@@ -29,6 +29,9 @@ result means for trusting the results.
 | **S12** (mutual fund holdings) | Every embedding | 15 checks per quarter, in the build (`validation.json`), incl. WRDS counts and ownership <= 100%; full history in `design/s12_history/` | Run them as pytest tests; sample against the paper's; filter-count and coverage exhibits | [06. S12](<project:/cb/notebooks/juan-de-haro--p16_gabaix_et_al_2026/06_validate_s12.ipynb>) |
 | **S34** (13F holdings) | The data-comparison extension | Minimum share kept by each filter (`tests/test_validation_s34.py`) | Ownership <= 100%; exhibits of PR #9 (filter table, coverage figure) and PR #39 (overlap with S12) | [07. S34](<project:/cb/notebooks/juan-de-haro--p16_gabaix_et_al_2026/07_validate_s34.ipynb>) |
 
+The tables of the S12 checks, run on every quarter, are on
+[Validation of the S12 sample](data_validation/s12.md).
+
 ## Where each check lives
 
 | | Where |
@@ -38,3 +41,9 @@ result means for trusting the results.
 | Second-source data (never committed or published) | `_data/benchmarks/<dataset>/` |
 | Notebooks (tables, figures, captions) | `src/notebooks/04_validate_crsp.ipynb.py` ... `07_validate_s34.ipynb.py` |
 | Report section | `reports/sections/data_validation.tex` |
+
+```{toctree}
+:hidden:
+
+data_validation/s12
+```

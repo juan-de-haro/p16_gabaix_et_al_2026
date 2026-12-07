@@ -32,8 +32,8 @@ The update's pages and files have `update` in their name.
 - **[Benchmarks](benchmarks.md):** the three benchmarks (relative
   valuation, return comovement, managed portfolio): what each asks, how it is
   scored, and its figures.
-- **[Data](data.md):** every table the pipeline builds, from the clean
-  holdings to the benchmark scores, grouped by step.
+- **[Data](data.md):** the tables of each layer of the pipeline, from the
+  clean holdings to the embeddings.
 - **[Project Overview](project_overview.md):** goals, data sources and
   methodology.
 - **[Data Validation](data_validation.md):** how we check each dataset

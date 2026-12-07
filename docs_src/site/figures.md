@@ -58,5 +58,11 @@ The score is MP (eq. 19): 0 for a uniform guess, 1 for a perfect one.
 | [Figure 13](<project:/cb/charts/juan-de-haro--p16_gabaix_et_al_2026.figure13_managed_portfolio_high_dim.md>) | RS-L-Min at 4 to 128 dimensions | 2022Q4, [plotted values](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/figure13_managed_portfolio_high_dim.md>) | [2025Q4](<project:/cb/charts/juan-de-haro--p16_gabaix_et_al_2026.figure13_managed_portfolio_high_dim_update.md>), [plotted values](<project:/cb/dataframes/juan-de-haro--p16_gabaix_et_al_2026/figure13_managed_portfolio_high_dim_update.md>) |
 
 The scores of every model and dimension are on the
-[Benchmark results](data/benchmark_results.md) page, and the numbers behind
-each figure on [Plotted values of the figures](data/figure_values.md).
+[Benchmark results](benchmarks/results.md) page, and the numbers behind
+each figure on [Plotted values of the figures](figures/plotted_values.md).
+
+```{toctree}
+:hidden:
+
+figures/plotted_values
+```

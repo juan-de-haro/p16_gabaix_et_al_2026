@@ -13,7 +13,8 @@ placebo of random vectors, the market beta and the firm characteristics.
 | [Return comovement](#return-comovement) | Do firms close in embedding space move together? | RC, eq. (17) | 9, 10, 11 |
 | [Managed portfolio](#managed-portfolio) | Which firm does a fund hold, given its other holdings? | MP, eq. (19) | 12, 13 |
 
-Each figure is made for the two periods: the **replication**, the paper's
+The scores of every model and dimension, for the three benchmarks, are on
+[Benchmark results](benchmarks/results.md). Each figure is made for the two periods: the **replication**, the paper's
 window, and the **update**, 2023–2025. Each figure link opens the figure's page.
 
 ## Relative valuation
@@ -94,3 +95,9 @@ Scores of every model and dimension:
 The code and the choices the paper leaves open are in
 `design/04_models_and_benchmarks.md` in the
 [repository](https://github.com/juan-de-haro/p16_gabaix_et_al_2026).
+
+```{toctree}
+:hidden:
+
+benchmarks/results
+```
