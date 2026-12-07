@@ -30,16 +30,16 @@ def generate(figure5, figure6, summary, metadata):
     if digest != meta["outputs"]["results"]["sha256"]:
         raise ValueError("Summary parquet hash disagrees with metadata")
     summary_rows = pd.read_parquet(summary).to_dict("records")
-    quarters = meta["windows"]["paper"]
+    quarters = meta["windows"]["replication"]
     if not quarters:
-        raise ValueError("The paper window is empty")
+        raise ValueError("The replication window is empty")
     for row in five + six:
         if (
             row["window"],
             row["first_quarter"],
             row["last_quarter"],
             int(row["n_quarters"]),
-        ) != ("paper", quarters[0], quarters[-1], len(quarters)):
+        ) != ("replication", quarters[0], quarters[-1], len(quarters)):
             raise ValueError("Figure window disagrees with metadata")
 
     def get(table, model, spec, k):
@@ -77,7 +77,7 @@ def generate(figure5, figure6, summary, metadata):
         plus = get(six, model, "plus_chars", 10)
         if not (large > base and plus > same and abs(large - same) < 1e-10):
             raise ValueError(f"Report findings do not hold for {model}")
-    omitted = meta["left_out"]["paper"]
+    omitted = meta["left_out"]["replication"]
     if not all(
         any(
             r["model"] == "word2vec"

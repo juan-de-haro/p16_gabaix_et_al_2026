@@ -243,11 +243,14 @@ def test_summary_averages_quarters_by_window(tmp_path):
         write_quarter(tmp_path, q, seed=i)
         rv.run(q, tmp_path, out, DIMS, log=lambda *_: None)
     summary = rv.summarize(["2022Q3", "2022Q4", "2023Q1"], out, log=lambda *_: None)
-    assert set(summary.window) == {"paper", "sample"}
-    paper = summary[summary.window.eq("paper")]
-    # The paper's window ends in 2022Q4.
+    assert set(summary.window) == {"replication", "update"}
+    paper = summary[summary.window.eq("replication")]
+    # The replication ends in 2022Q4; the update starts in 2023Q1.
     assert set(paper.n_quarters) == {2}
     assert set(paper.last_quarter) == {"2022Q4"}
+    update = summary[summary.window.eq("update")]
+    assert set(update.n_quarters) == {1}
+    assert set(update.first_quarter) == {"2023Q1"}
     per_quarter = pd.concat(
         pd.read_parquet(rv.output_path("results", q, out)) for q in ("2022Q3", "2022Q4")
     )
@@ -275,7 +278,7 @@ def test_summary_lists_the_results_left_out_by_window(tmp_path):
     meta = json.loads(rv.summary_metadata_path(out).read_text())
     left_out = {
         (e["model"], e["spec"], e["n_dimensions"]): e["reason"]
-        for e in meta["left_out"]["paper"]
+        for e in meta["left_out"]["replication"]
     }
     assert left_out[("rs_l", "embeddings", 4)] == "scored in 1 of 2 quarters"
     assert left_out[("rs_l", "plus_chars", 10)] == "not saved in any quarter"
@@ -295,6 +298,11 @@ def test_sample_quarters_are_whole_quarters(monkeypatch):
         lambda: (pd.Timestamp("2024-02-01"), pd.Timestamp("2025-06-30")),
     )
     assert rv.sample_quarters() == ["2024Q2", "2024Q3", "2024Q4", "2025Q1", "2025Q2"]
+
+
+def test_the_text_quarter_of_each_period():
+    assert rv.text_quarter("replication") == "2022Q4"
+    assert rv.text_quarter("update") == "2025Q4"
 
 
 # ---------------------------------------------------------------- text inputs

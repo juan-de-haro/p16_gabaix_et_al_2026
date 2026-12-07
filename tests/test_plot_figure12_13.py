@@ -80,17 +80,17 @@ def test_figure12_leaves_out_missing_models_with_a_warning(
 def test_figure12_writes_outputs(tmp_path, estimated):
     _write_results(tmp_path / "bench", estimated)
     if estimated:
-        plot_figure12.run("2022Q4", tmp_path / "bench", tmp_path / "fig")
+        plot_figure12.run(tmp_path / "bench", tmp_path / "fig")
     else:
         with pytest.warns(UserWarning, match="left out"):
-            plot_figure12.run("2022Q4", tmp_path / "bench", tmp_path / "fig")
+            plot_figure12.run(tmp_path / "bench", tmp_path / "fig")
     for ext in ("png", "pdf", "csv"):
         assert (tmp_path / "fig" / f"{plot_figure12.OUT_NAME}.{ext}").exists()
 
 
 def test_figure13_plots_the_high_dimensions(tmp_path):
     _write_results(tmp_path / "bench")
-    table = plot_figure13.run("2022Q4", tmp_path / "bench", tmp_path / "fig")
+    table = plot_figure13.run(tmp_path / "bench", tmp_path / "fig")
     assert table["n_dimensions"].tolist() == [4, 8, 16, 32, 64, 128]
     assert table["paper_approx"].notna().all()
     for ext in ("png", "pdf", "csv"):
