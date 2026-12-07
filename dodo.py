@@ -1660,7 +1660,35 @@ def task_run_notebooks():
 
 
 def task_compile_latex_docs():
-    """Compile the LaTeX documents to PDFs"""
+    """Compile the LaTeX documents to PDFs: the project report and the examples."""
+    from settings import PAPER_FIGURES, PAPER_TABLES
+
+    # The project report. Its sections are in reports/sections/; it includes
+    # every figure and table of the paper, so they are listed here and doit
+    # builds them first. A pull request that writes a macro file for the report
+    # adds it to this list as well.
+    headers = [
+        "./reports/my_article_header.sty",
+        "./reports/my_common_header.sty",
+        "./reports/bibliography.bib",
+    ]
+    yield {
+        "name": "report",
+        "actions": [
+            "latexmk -xelatex -halt-on-error -cd ./reports/report.tex",
+            "latexmk -xelatex -c -cd ./reports/report.tex",
+        ],
+        "file_dep": [
+            "./reports/report.tex",
+            *headers,
+            *sorted(Path("reports/sections").glob("*.tex")),
+            *[OUTPUT_DIR / "figures" / n / f"{n}.pdf" for n in PAPER_FIGURES],
+            *[OUTPUT_DIR / "tables" / n / f"{n}.tex" for n in PAPER_TABLES],
+        ],
+        "targets": ["./reports/report.pdf"],
+        "clean": True,
+    }
+
     file_dep = [
         "./reports/report_example.tex",
         "./reports/my_article_header.sty",
@@ -1682,7 +1710,8 @@ def task_compile_latex_docs():
         "./reports/slides_simple_example.pdf",
     ]
 
-    return {
+    yield {
+        "name": "examples",
         # For each .tex file: compile, then clean auxiliary files.
         # report_example / slides_example are my custom LaTeX templates;
         # the *_simple_* ones are small adjustments to Overleaf templates.
