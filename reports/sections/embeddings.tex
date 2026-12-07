@@ -1,4 +1,5 @@
-% Asset embeddings and what they capture: Figures 3 and 4 and Table 2.
+% Asset embeddings and what they capture: Figures 3 and 4 and Table 2, in the
+% replication (\ReplicationPeriod) and again in the update (\UpdatePeriod).
 \section{Asset Embeddings and the Variation They Explain}
 \label{sec:embeddings}
 
@@ -10,19 +11,19 @@ text embeddings; the variance-explained measure of Section 6 of the paper.}
 \subsection{Replication}
 \OutputFigure{figure03_rs_variance_explained}{Variance of Holdings Explained
 by the Recommender-System Embeddings}{Share of the cross-sectional variance of
-holdings explained by each embedding, by dimension, averaged over the paper's
-window; dashed lines are the paper's. \placeholder{takeaway: how close our
-curves are and why they differ.}}
+holdings explained by each embedding, by dimension, averaged over
+\ReplicationPeriod{}; dashed lines are the paper's. \placeholder{takeaway: how close
+our curves are and why they differ.}}
 
 \OutputFigure{figure04_variance_explained_chars_text}{Variation Explained by
 Holdings, Characteristics and Text}{Variation in each data set explained by the
 first $K$ factors of holdings embeddings, JKP characteristics, text embeddings
-and a placebo. \placeholder{takeaway: which representation explains most, and
-whether this matches the paper.}}
+and a placebo, in \PaperQuarter{}. \placeholder{takeaway: which
+representation explains most, and whether this matches the paper.}}
 
 \OutputTable{table02_openai_nearest_firms}{Nearest Firms by OpenAI Text
 Embeddings}{The ten firms closest to Apple, Citigroup and Walmart by the cosine
-similarity of their OpenAI text embeddings, \PaperQuarter.
+similarity of their OpenAI text embeddings, in \PaperQuarter{}.
 \placeholder{takeaway: how many of the paper's neighbours we recover, and why
 some differ.}}
 
@@ -38,7 +39,8 @@ reference: the update is compared with our replication.
 \placeholder{Does the result hold? Compare with
 Figures~\ref{fig:figure03_rs_variance_explained}
 and~\ref{fig:figure04_variance_explained_chars_text} and
-Table~\ref{tab:table02_openai_nearest_firms}.}
+Table~\ref{tab:table02_openai_nearest_firms}, and cite
+Table~\ref{tab:update-summary}.}
 
 \UpdateFigure{figure03_rs_variance_explained}{Variance of Holdings Explained
 by the Recommender-System Embeddings, Update}{Share of the cross-sectional

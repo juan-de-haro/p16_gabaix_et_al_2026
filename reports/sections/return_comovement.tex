@@ -1,4 +1,5 @@
-% Return comovement benchmark: Figures 9-11.
+% Return comovement benchmark: Figures 9-11, in the replication
+% (\ReplicationPeriod) and again in the update (\UpdatePeriod).
 \section{Return Comovement}
 \label{sec:return-comovement}
 
@@ -6,25 +7,27 @@
 \placeholder{The RC score (eq.~17 of the paper): out-of-sample $R^2$ of
 monthly returns in quarter $t$ on the embeddings of quarter $t-1$; the
 train--test split; the base (6) and large (10) dimensions; the retrospective
-S12 sample and its timing caveat.}
+S12 sample and its timing caveat. Because the embeddings are lagged, the
+first quarter of the update uses the embeddings of the last quarter of the
+replication; say whether that is allowed.}
 
 \subsection{Replication}
 \OutputFigure{figure09_return_comovement}{Return Comovement, Base and Large
 Models}{Return comovement score of each model at the base and large
-dimensions, averaged over the paper's window; whiskers are $\pm 1.96$
+dimensions, averaged over \ReplicationPeriod{}; whiskers are $\pm 1.96$
 bootstrap standard errors and dark marks the paper's values.
 \placeholder{takeaway}}
 
 \OutputFigure{figure10_return_comovement_emb_plus_chars}{Return Comovement,
 Embeddings Plus Characteristics}{Return comovement score of each large
-embedding alone and combined with the six characteristics.
-\placeholder{takeaway: whether embeddings add information beyond
-characteristics.}}
+embedding alone and combined with the six characteristics, averaged over
+\ReplicationPeriod{}. \placeholder{takeaway: whether embeddings add information
+beyond characteristics.}}
 
 \OutputFigure{figure11_return_comovement_high_dim}{Return Comovement at High
-Dimensions}{Return comovement score of RS-L-Min from 4 to 128 dimensions, with
-its 95\% bootstrap band; dashed lines are the paper's.
-\placeholder{takeaway}}
+Dimensions}{Return comovement score of RS-L-Min from 4 to 128 dimensions,
+averaged over \ReplicationPeriod{}, with its 95\% bootstrap band; dashed lines are
+the paper's. \placeholder{takeaway}}
 
 \placeholder{Comparison with the paper and models not replicated.}
 
@@ -35,7 +38,8 @@ embeddings of quarter $t-1$ are also in it: the first return quarter is the
 second of the period. The paper's marks are its values for its own period,
 kept as a reference: the update is compared with our replication.
 \placeholder{Does the ranking of models hold? Compare with
-Figures~\ref{fig:figure09_return_comovement}--\ref{fig:figure11_return_comovement_high_dim}.}
+Figures~\ref{fig:figure09_return_comovement}--\ref{fig:figure11_return_comovement_high_dim}
+and cite Table~\ref{tab:update-summary}.}
 
 \UpdateFigure{figure09_return_comovement}{Return Comovement, Base and Large
 Models, Update}{Return comovement score of each model at the base and large

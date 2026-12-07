@@ -1,22 +1,24 @@
-% Managed portfolio benchmark: Figures 12 and 13.
+% Managed portfolio benchmark: Figures 12 and 13, in the replication
+% (\PaperQuarter) and again in the update (\UpdateQuarter).
 \section{Managed Portfolio}
 \label{sec:managed-portfolio}
 
 \subsection{Method}
 \placeholder{The MP score (eq.~19 of the paper): hide the second-largest
 position of each held-out fund and score how well each model predicts it;
-number of test funds as a macro; dimensions.}
+number of test funds as a macro, in each period; dimensions.}
 
 \subsection{Replication}
 \OutputFigure{figure12_managed_portfolio}{Managed Portfolio, Base and Large
 Models}{Managed portfolio score of each model at the base and large dimensions
-in \PaperQuarter; whiskers are $\pm 1.96$ bootstrap standard
+in \PaperQuarter{}; whiskers are $\pm 1.96$ bootstrap standard
 errors across test funds and dark marks the paper's values.
 \placeholder{takeaway}}
 
 \OutputFigure{figure13_managed_portfolio_high_dim}{Managed Portfolio at High
-Dimensions}{Managed portfolio score of RS-L-Min from 4 to 128 dimensions;
-dashed lines are the paper's RS-L-Min and PS-BERT. \placeholder{takeaway}}
+Dimensions}{Managed portfolio score of RS-L-Min from 4 to 128 dimensions in
+\PaperQuarter{}; dashed lines are the paper's RS-L-Min and PS-BERT.
+\placeholder{takeaway}}
 
 \placeholder{Comparison with the paper and models not replicated.}
 
@@ -27,7 +29,8 @@ of \UpdateQuarter, the last quarter of the update period. The paper's marks
 are its values for \PaperQuarter, kept as a reference: the update is compared
 with our replication. \placeholder{Does the result hold? Compare with
 Figures~\ref{fig:figure12_managed_portfolio}
-and~\ref{fig:figure13_managed_portfolio_high_dim}.}
+and~\ref{fig:figure13_managed_portfolio_high_dim}, and cite
+Table~\ref{tab:update-summary}.}
 
 \UpdateFigure{figure12_managed_portfolio}{Managed Portfolio, Base and Large
 Models, Update}{Managed portfolio score of each model at the base and large
