@@ -16,6 +16,7 @@ its five steps, and the [Overview](overview.md) explains each.
 
 overview
 figures
+benchmarks
 data
 ```
 

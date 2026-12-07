@@ -29,6 +29,9 @@ The update's pages and files have `update` in their name.
 
 - **[Figures and Tables](figures.md):** Figures 3–7 and 9–13 and Table 2,
   for both periods, each with the paper's values next to ours.
+- **[Benchmarks](benchmarks.md):** the three benchmarks (relative
+  valuation, return comovement, managed portfolio): what each asks, how it is
+  scored, and its figures.
 - **[Data](data.md):** every table the pipeline builds, from the clean
   holdings to the benchmark scores, grouped by step.
 - **[Project Overview](project_overview.md):** goals, data sources and

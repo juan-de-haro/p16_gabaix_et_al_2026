@@ -10,7 +10,8 @@ Every figure and table is made for two periods (`PERIODS` in
 2005Q1–2022Q4 and single cross sections in 2022Q4. The **update** applies the
 same method to the years after the paper: averages over 2023Q1–2025Q4 and
 single cross sections in 2025Q4. Both mark the paper's values as the
-reference.
+reference. The [Benchmarks](benchmarks.md) page explains how each benchmark of
+Figures 5–7 and 9–13 is scored.
 
 ## Holdings, characteristics and text (Section 6)
 
