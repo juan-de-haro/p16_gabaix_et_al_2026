@@ -15,32 +15,24 @@
 # %% [markdown]
 # # 06. Data validation: S12 (mutual fund holdings)
 #
-# > **Placeholder.** This notebook lists the checks we will run on S12 and
-# > leaves a slot for each table and figure. The cells that load the data and
-# > run the checks are still TODO.
+# S12 mutual fund holdings are an input to the holdings-based embeddings.
+# Each observation in the clean holdings table represents a fund's position
+# in a firm at quarter end. This notebook displays the definitions of the
+# checks. The underlying holdings stay in the local data directory.
 #
-# Unit tests check our code against inputs we built. The checks here check the
-# **data** against something we know independently: an identity it must
-# satisfy, the number of rows each filter should remove, a second source, or
-# its known behaviour through time. Each check runs as a test with a
-# tolerance **fixed before we look at the result**. A *stop* check fails the
-# build (a wrong number); a *flag* check warns, for something a person has to
-# interpret (a coverage break with a known cause).
-#
-# S12 (Thomson Reuters mutual fund holdings, WRDS `tfn.s12`) is the main input
-# of every embedding: one row per fund, firm and quarter in
-# `_data/clean/s12/<quarter>/holdings_s12.parquet`. Each quarter's cleaning
-# already runs 15 checks (`_output/s12/<quarter>/validation.json`). The full
-# history, 2002Q1-2025Q4, is summarised in `design/s12_history/`.
+# Run `uv run pytest tests/test_validation_s12.py` to check saved quarters
+# in the configured sample. Pytest reads the clean files and recomputes
+# the checks. For the WRDS comparisons, it uses the raw extraction and the
+# independent WRDS counts. Without a clean S12 quarter the tests skip.
 #
 # ## The checks
 #
-# One row per check. `status`: `exists` (runs today), `partial`, `open PR`,
-# or `todo`. A tolerance marked *fix first* must be written into the test
-# before the check is run on the real data.
+# Each row has the check's pytest ID and its fixed acceptance rule.
+# `exists` identifies an implemented test. See the pytest output to find
+# which checks ran or skipped for a given quarter.
 
 # %%
-"""Outline planned checks for S12 mutual fund holdings and quarterly coverage."""
+"""Document the S12 holdings checks, their tested quarters and ownership warnings."""
 
 import pandas as pd
 
@@ -49,29 +41,43 @@ pd.set_option("display.max_colwidth", None)
 # %%
 # fmt: off
 CHECKS = [
-    ('identity', 'Portfolio weights of each fund sum to one; aggregation to PERMCO preserves value', 'identity', 'as in validation.json', 's12 checks portfolio_weights_sum_to_one, aggregation_preserves_value', 'exists (build check)'),
-    ('identity', "Funds' combined ownership of a firm <= 100% of CRSP shares outstanding", 'CRSP shares outstanding', 'flag; each exception listed', 's12 check firm_ownership_at_most_one; audit_s12_ownership.py', 'exists (build check)'),
-    ('reconciliation', 'Selected rows = an independent WRDS count, per year and per quarter', 'WRDS count query', 'exact', 's12 checks annual_rows_match_wrds_count, quarter_rows_match_wrds_count', 'exists (build check)'),
-    ('reconciliation', "Funds, firms and positions in the cross-section quarter vs the paper's sample", 'the paper', 'fix first', 'tests/test_validation_s12.py', 'todo'),
-    ('filter counts', 'Rows never increase across the filter log; share kept by each step', 'what each step does', 'min share per step (fix first)', 's12 check filter_rows_nonincreasing; tests/test_validation_s12.py', 'partial'),
-    ('coverage', 'Funds, firms and positions per quarter, 2002Q1-2025Q4: no break without a known cause', 'known history of the S12 feed', 'flag a quarterly change > ...% (fix first)', 'tests/test_validation_s12.py', 'todo'),
-    ('pipeline', 'Run the 15 validation.json checks as pytest tests too, so they fail `chartbook run test`', '-', '-', 'tests/test_validation_s12.py', 'todo'),
+    ("nonempty", "The fund–firm holdings table contains at least one row."),
+    ("unique_fund_firm", "Each (quarter, investor_id, permco) key occurs once."),
+    ("unique_fund_security", "Each (quarter, investor_id, permno) key occurs once in security-level holdings."),
+    ("positive_finite_values", "Shares, holding value, market equity, portfolio weight and ownership share are finite and strictly positive."),
+    ("portfolio_weights_sum_to_one", "Each fund’s portfolio weights sum to one, with absolute deviation < 1e-10."),
+    ("aggregation_preserves_value", "Total security-level and firm-level holding values agree within relative tolerance 1e-12 and absolute tolerance 1e-8."),
+    ("investor_coverage", "The holdings and investors tables contain exactly the same investor IDs."),
+    ("firm_coverage", "The holdings and firm names tables contain exactly the same PERMCOs."),
+    ("filter_rows_nonincreasing", "The observation count never increases between successive steps in the filter log."),
+    ("quarter_keys_are_quarter_end_dates", "The quarter keys in all four clean tables and the filter log are quarter-end dates."),
+    ("reports_within_five_days_of_quarter_end", "The report date is 0 to MAX_REPORT_AGE_DAYS (5) days before quarter end, inclusive."),
+    ("vintage_not_before_report", "The database vintage date (FDATE) is on or after the report date (RDATE)."),
+    ("firm_ownership_at_most_one", "Flags above 1 + 1e-6 must exactly match the known (quarter, PERMCO) exceptions."),
+    ("annual_rows_match_wrds_count", "Raw rows for the full year match the corresponding independent WRDS count exactly."),
+    ("quarter_rows_match_wrds_count", "Raw rows for the quarter match the corresponding independent WRDS count exactly."),
 ]
 # fmt: on
 
-COLUMNS = ["kind", "check", "independent answer", "tolerance", "test", "status"]
-checks = pd.DataFrame(CHECKS, columns=COLUMNS)
+checks = pd.DataFrame(CHECKS, columns=["check", "acceptance rule"]).assign(
+    status="exists"
+)
 checks
 
 # %% [markdown]
 # ## 1. The 15 checks of every quarter
 #
-# **Table (TODO).** Pass, warning or fail of each check in each quarter, from
-# `design/s12_history/validation_by_quarter.csv`, and the companies flagged by
-# the ownership check (`design/s12_history/exceptions.csv`).
+# `design/s12_history/validation_by_quarter.csv` summarises the build's
+# quarterly `validation.json` records for 2002Q1–2025Q4. A build warning
+# for total ownership above 100% can coexist with a passing pytest check.
+# The test requires the flagged firms in each tested quarter to match the
+# committed list in `design/s12_history/exceptions.csv`. Both a newly
+# flagged firm and a previously listed firm that drops below the threshold
+# need investigation.
 #
-# *Caption (write once the check has run): what the check found, with the
-# numbers, and what it means for trusting our results.*
+# The full-sample pytest results are in
+# `design/s12_history/pytest_validation/quarterly_results.csv`. Each row
+# gives a quarter's coverage and the outcome of each of the 15 tests.
 
 # %% [markdown]
 # ## 2. Filter counts
@@ -106,5 +112,23 @@ checks
 # %% [markdown]
 # ## Findings
 #
-# TODO: one paragraph per check: what it found, and whether it changes how
-# much we trust the S12 embeddings.
+# All 1,440 pytest cases passed on the archived files for 2002Q1–2025Q4.
+# The current project sample starts in 2005Q1. Its 84 quarters account for
+# 1,260 checks and 16 of the 25 unresolved company–quarter flags below.
+# Across 17 quarters, the 25 flagged company–quarter pairs matched the
+# existing list. No quarter gained or lost a flagged firm. The other
+# 79 quarters had no ownership flags. The company-level comparison is in
+# `design/s12_history/pytest_validation/ownership_reconciliation.csv`.
+# These firms remain flagged for economic review.
+#
+# The 2022Q4 pilot had 1,933,575 selected raw positions, exactly the
+# independent WRDS count for the quarter.
+# After cleaning there were 1,735,866 fund–firm positions. Five firms
+# exceeded the ownership threshold, all already listed. Matching the list
+# does not establish that their reported ownership is economically correct.
+#
+# In a scratch copy, adding one duplicate fund–firm row failed the key,
+# portfolio-weight and dollar-value checks. The original files were unchanged.
+# The duplicate-row experiment applies to 2022Q4. The historical coverage
+# figure, per-step minimum retention rates and comparison with the paper
+# remain open.
