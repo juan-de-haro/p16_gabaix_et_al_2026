@@ -10,7 +10,9 @@ code-generated outputs before incorporating numerical results into the report.
 
 - [PR #71](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/pull/71)
   reports 15 real-data checks in each of 96 quarters, 2002Q1–2025Q4: 1,440
-  passed. CI without the data skips these checks. Ownership above `1 + 1e-6`
+  passed in the archived run. The current 2005Q1–2025Q4 sample was separately
+  rerun after syncing main: 1,260 checks passed over 84 quarters, with 16 of
+  the 25 ownership flags. CI without the data skips these checks. Ownership above `1 + 1e-6`
   was reconciled to the known exception list; passing that reconciliation does
   not resolve the underlying economic warning. The original values were kept.
 - The full audit has 25 flagged firm-quarters; 16 fall in 2005Q1–2025Q4.
@@ -23,16 +25,16 @@ code-generated outputs before incorporating numerical results into the report.
   sensitivity check for this specific exception, not proof that all data
   issues are immaterial. Verify the final sensitivity artifacts and provenance
   before using these figures in the report.
-- #71 and the update analysis in [#77](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/pull/77)
-  remain open at this draft revision; recheck their final status and outputs.
+- #71 is merged. The update analysis in [#77](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/pull/77)
+  is merged into the pilot branch and awaits integration to main through #87.
 
 ## S34 and extension evidence from Yanne
 
 [Yanne's review](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/pull/80#issuecomment-7474245116)
 identifies the following intended inputs from #39/#65:
 
-- The committed S12 and S34 coverage histories cover 2002Q1–2025Q4. Main's
-  older S34 table begins in 2005Q1; use the rebuilt table after #39 is integrated.
+- The committed S12 and S34 coverage histories cover 2002Q1–2025Q4. #39 has
+  integrated the rebuilt S34 history into main.
 - The sample table's displayed cross-section is 2022Q4; the source-comparison
   benchmark covers 2022Q1–2022Q4. The S12TYPE5 mapping window is
   2021Q1–2023Q4; the actual overlap audit is limited to sample quarters within
@@ -62,5 +64,5 @@ identifies the following intended inputs from #39/#65:
 - Verify the full report with real artifacts, its references, sample labels,
   missing-input behavior and remaining placeholders. A preview compile alone
   does not establish that the final artifacts or clean-clone build work.
-- The default S34 build requirements are being confirmed in #39. Do not assume
-  that an offline notebook build can trigger WRDS downloads safely.
+- #39 leaves the S34 extension out of the default run; the final report and
+  ChartBook interfaces still need verification when #65 is integrated.
