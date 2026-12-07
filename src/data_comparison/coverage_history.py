@@ -8,7 +8,7 @@ Draws the quarterly coverage of the clean S12 and S34 data from the two history
 tables committed to the repository:
 
     design/s12_history/quarterly_coverage.csv   2002Q1-2025Q4 (s12_history.py)
-    design/s34_history/quarterly_coverage.csv   2005Q1-2025Q4 (s34_history.py)
+    design/s34_history/quarterly_coverage.csv   2002Q1-2025Q4 (s34_history.py)
 
 The pipeline rebuilds these tables only for the sample quarters, so the full
 history comes from the committed copies; their READMEs say how to rebuild them.

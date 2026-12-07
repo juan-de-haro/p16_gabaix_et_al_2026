@@ -19,16 +19,17 @@ so they are conditional on the fitted models and on the held-out firms: they
 leave out the uncertainty of estimating the embeddings, fitting the ridge
 models and drawing the split.
 
-The quarters are those of preprocess_s34.py: the sample quarters inside the
-paper's window, PAPER_SAMPLE_QUARTERS. The summary averages them, as eq. (15)
-does, so its window is the `paper` window of the team's benchmark (Figure 5).
-Each average of S12 - S34 has two standard errors. difference_se
+The quarters are those of preprocess_s34.py: the four sample quarters of the
+year of the paper's cross section, 2022Q1-2022Q4. The summary averages them, as
+eq. (15) does.
+Each average of S12 - S34 has up to two standard errors. difference_se
 combines the quarters' paired bootstrap SEs as if the quarters were
 independent. difference_se_nw is the Newey-West SE of the mean of the quarterly
 differences, from how much they move from quarter to quarter: it also reflects
 what the bootstrap holds fixed (the embeddings, the ridge models and the split,
 which are drawn again each quarter) and allows for the correlation of adjacent
-quarters. s12_ahead is the share of quarters in which S12 scores higher. The
+quarters. It needs MIN_NW_QUARTERS quarters, so the four quarters of 2022 have
+none. s12_ahead is the share of quarters in which S12 scores higher. The
 Markdown output also shows S12 - S34 quarter by quarter, so one can see whether
 a few quarters drive an average. The placebo,
 Beta and the four characteristics are scored once: they use no embeddings, so

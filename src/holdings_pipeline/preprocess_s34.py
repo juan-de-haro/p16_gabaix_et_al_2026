@@ -11,12 +11,9 @@ writes the same six tables to a parallel folder:
         firm_names, filter_log
 
 It builds the quarters of the S12/S34 comparison (QUARTERS): the sample
-quarters, START_DATE to END_DATE in settings.py, that lie inside the paper's
-window, PAPER_SAMPLE_QUARTERS (2005Q1-2022Q4). preprocess.py builds every sample
-quarter for S12; the extension stops at the paper's window so that its averages
-are over the same quarters as the paper's and as Figure 5 (the `paper` window of
-run_relative_valuation.py), and so that the S34 pull stays within the quarters
-of the committed S34 history (2005Q1-2025Q4). Two inputs differ from S12:
+quarters of the year of the paper's cross section (PAPER_CROSS_SECTION_QUARTER
+in settings.py), 2022Q1-2022Q4. preprocess.py builds every sample quarter for
+S12. Two inputs differ from S12:
 
 - log_h, the log dollar holding, is added to the holdings: the S12 cleaning
   writes it, the S34 cleaning does not, and the RS embeddings need it.
@@ -47,21 +44,16 @@ from holdings_pipeline.preprocess import (
     save_quarter,
 )
 from holdings_pipeline.pull_s34 import sample_quarters
-from settings import PAPER_SAMPLE_QUARTERS, config
+from settings import PAPER_CROSS_SECTION_QUARTER, config
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUT_DIR = DATA_DIR / "preprocessed_s34"
 
 
-def in_paper_window(quarter):
-    """Whether the quarter is in the paper's sample period (PAPER_SAMPLE_QUARTERS)."""
-    first, last = (pd.Period(q, freq="Q") for q in PAPER_SAMPLE_QUARTERS)
-    return first <= pd.Period(quarter, freq="Q") <= last
-
-
 # The quarters this module builds, and so the quarters of the S12/S34 comparison:
-# the sample quarters inside the paper's window.
-QUARTERS = tuple(q for q in sample_quarters() if in_paper_window(q))
+# the sample quarters of the year of the paper's cross section (2022).
+PAPER_YEAR = PAPER_CROSS_SECTION_QUARTER[:4]
+QUARTERS = tuple(q for q in sample_quarters() if q.startswith(PAPER_YEAR))
 
 
 def input_files(quarter, data_dir=DATA_DIR):

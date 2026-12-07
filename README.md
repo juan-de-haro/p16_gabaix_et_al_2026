@@ -185,11 +185,12 @@ with the paper.
 holdings and S34 13F holdings: the samples next to the paper's (Tables A and B),
 their coverage over the full history, how far the same holdings can appear in
 both, and the relative valuation benchmark with S12-only and S34-only
-embeddings. It compares the sample quarters inside the paper's window,
-2005Q1-2022Q4 (`QUARTERS` in `src/holdings_pipeline/preprocess_s34.py`), and
-averages S12 - S34 over them; the update after 2022 is left out. It is not in
-the default `uv run doit`, because it pulls and cleans S34 for each of those 72
-quarters. Tables and figures are in
+embeddings. The comparison and the sample counts use the four quarters of 2022,
+the year of the paper's cross section (`QUARTERS` in
+`src/holdings_pipeline/preprocess_s34.py`); the overlap audit covers the quarters
+of the fund-to-manager mapping, 2021Q1-2023Q4, and the coverage figure the full
+history. It is part of the default `uv run doit`, and
+`uv run doit data_comparison` runs it alone. Tables and figures are in
 `_output/data_comparison/`; `src/data_comparison/__init__.py` describes every
 part and the four validation tests, which skip without the WRDS outputs.
 
