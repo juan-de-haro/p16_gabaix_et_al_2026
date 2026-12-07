@@ -90,8 +90,8 @@ checks
 # security on NYSE, AMEX and NASDAQ, we keep common stocks), so the test is on
 # the correlation and the size of the gap, not on equality.
 #
-# The benchmark series is pulled by its own task into `_data/benchmarks/crsp/`,
-# not `_output/`.
+# The index is pulled by its own task into `_data/validation/crsp/`, not
+# `_output/`. (`_data/benchmarks/` holds the paper's benchmarks.)
 #
 # Limitation: the index and our table both come from CRSP, so this catches errors
 # in our filters, merges and weights, not errors in CRSP itself.
