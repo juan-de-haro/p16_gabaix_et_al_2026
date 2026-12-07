@@ -21,7 +21,8 @@ in FIGURE_DIR = OUTPUT_DIR/figures/figure10_return_comovement_emb_plus_chars/:
 
 Usage, from the project root:
 
-    uv run python src/plots/plot_figure10.py
+    uv run python src/plots/plot_figure10.py        # the replication
+    uv run python src/plots/plot_figure10.py --period update   # in <name>_update/
 """
 
 import argparse
@@ -45,7 +46,7 @@ from plots.plot_figure9 import (
     period_note,
     subtitle,
 )
-from settings import config
+from settings import PERIODS, config, output_name
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 OUT_NAME = "figure10_return_comovement_emb_plus_chars"
@@ -152,18 +153,24 @@ def plot(table):
     return fig
 
 
-def run(out_dir=OUT_DIR, output_dir=FIGURE_DIR, window=WINDOW):
-    table = figure_table(load_results(out_dir, window))
-    table.insert(0, "window", window)
-    style.save_figure(plot(table), table, output_dir, OUT_NAME)
+def run(out_dir=OUT_DIR, output_dir=None, period=WINDOW):
+    """Draw the figure for the period (a key of PERIODS), from the window of
+    the same name of the summary, in OUTPUT_DIR/figures/<name>/, where name is
+    OUT_NAME with the suffix of the period."""
+    name = output_name(OUT_NAME, period)
+    if output_dir is None:
+        output_dir = OUTPUT_DIR / "figures" / name
+    table = figure_table(load_results(out_dir, period))
+    table.insert(0, "window", period)
+    style.save_figure(plot(table), table, output_dir, name)
     return table
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--window", choices=("paper", "sample"), default=WINDOW)
+    parser.add_argument("--period", choices=tuple(PERIODS), default=WINDOW)
     args = parser.parse_args()
-    table = run(window=args.window)
+    table = run(period=args.period)
     print(f"Figure 10, {period_note(table)}")
     print(
         table[["label", "bar", "n_dimensions", "drawn", "rc", "rc_se", "paper_approx"]]

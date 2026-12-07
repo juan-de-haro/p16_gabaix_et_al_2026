@@ -17,7 +17,7 @@ from plots import plot_figure5, plot_figure7
 
 def test_the_text_quarter_must_be_in_the_sample():
     rv.check_text_quarter("2022Q4", ["2022Q3", "2022Q4"])
-    with pytest.raises(ValueError, match="PAPER_CROSS_SECTION_QUARTER"):
+    with pytest.raises(ValueError, match="cross section of a period"):
         rv.check_text_quarter("2022Q4", ["2021Q4"])
 
 
@@ -127,7 +127,7 @@ def test_figure7_files_are_written(tmp_path):
     meta.write_text(json.dumps({"models": {"left_out": entries}}))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
-        table = plot_figure7.run("2022Q4", out, tmp_path / "fig")
+        table = plot_figure7.run(out, tmp_path / "fig")
     for ext in ("png", "pdf", "csv"):
         assert (tmp_path / "fig" / f"{plot_figure7.OUT_NAME}.{ext}").is_file()
     assert (table["quarter"] == "2022Q4").all()
