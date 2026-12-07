@@ -8,7 +8,13 @@ import pandas as pd
 import pytest
 
 from embeddings.make_rs_embeddings import MODELS
-from embeddings.plot_figure3 import OUT_NAME, average_curves, load_components, run
+from plots.plot_figure3 import (
+    OUT_NAME,
+    average_curves,
+    in_paper_window,
+    load_components,
+    run,
+)
 
 
 def _write_components(root, quarters, models=MODELS, n=8):
@@ -40,6 +46,30 @@ def test_load_components_requires_same_quarters(tmp_path):
     _write_components(tmp_path, ["2022Q1", "2022Q2"])
     _write_components(tmp_path, ["2022Q3"], models=["rs_l_min"])
     with pytest.raises(ValueError, match="different quarters"):
+        load_components(tmp_path)
+
+
+def test_in_paper_window():
+    assert in_paper_window("2005Q1") and in_paper_window("2022Q4")
+    assert not in_paper_window("2004Q4") and not in_paper_window("2023Q1")
+
+
+def test_load_components_keeps_paper_window(tmp_path):
+    _write_components(tmp_path, ["2004Q4", "2005Q1", "2022Q4", "2023Q1"])
+    components = load_components(tmp_path)
+    assert sorted(components["label"].unique()) == ["2005Q1", "2022Q4"]
+
+
+def test_load_components_ignores_coverage_outside_window(tmp_path):
+    _write_components(tmp_path, ["2022Q3", "2022Q4"])
+    _write_components(tmp_path, ["2023Q1"], models=["rs_l_min"])
+    components = load_components(tmp_path)
+    assert sorted(components["label"].unique()) == ["2022Q3", "2022Q4"]
+
+
+def test_load_components_requires_paper_window(tmp_path):
+    _write_components(tmp_path, ["2023Q1", "2023Q2"])
+    with pytest.raises(ValueError, match="paper's sample period"):
         load_components(tmp_path)
 
 

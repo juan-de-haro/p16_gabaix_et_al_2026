@@ -21,20 +21,22 @@ TR carries reports forward for several quarters, so a manager-rdate pair can
 appear under several fdates; keeping all of them here lets the cleaning step
 choose the vintage.
 
-Usage (from the project root). The default is the 2022Q4 pilot:
+The quarters are those of the sample, START_DATE to END_DATE in settings.py, as
+for S12. doit runs one task per quarter (s34_pull:<YYYYQn>) and one for the
+names (s34_pull:names), so it downloads only what is missing or out of date.
 
-    uv run python src/holdings_pipeline/pull_s34.py
+Usage (from the project root), outside doit:
 
-Full history:
+    uv run python src/holdings_pipeline/pull_s34.py --names
+    uv run python src/holdings_pipeline/pull_s34.py --quarter 2022Q4
+    uv run python src/holdings_pipeline/pull_s34.py           # every sample quarter
 
-    uv run python src/holdings_pipeline/pull_s34.py \\
-        --S34_START=2005-03-31 --S34_END=2025-12-31
-
-Then run clean_s34.py with the same dates. S34_SKIP_EXISTING=True skips
-quarters already downloaded, which is safe because raw files do not depend on
-any cleaning choice. CRSP currently ends in 2025-12.
+--quarter accepts only quarters of the sample. To pull another range, such as
+the full history behind design/s34_history/, change START_DATE and END_DATE in
+settings.py. CRSP currently ends in 2025-12.
 """
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -42,19 +44,57 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pandas as pd
-import wrds
 
 from settings import config
 
 DATA_DIR = Path(config("DATA_DIR"))
-S34_START = config("S34_START", default="2022-12-31", cast=str)
-S34_END = config("S34_END", default="2022-12-31", cast=str)
-S34_SKIP_EXISTING = config(
-    "S34_SKIP_EXISTING", default="False", cast=lambda s: str(s).lower() == "true"
-)
 RAW_DIR = DATA_DIR / "raw" / "s34"
 NAMES_PATH = DATA_DIR / "raw" / "crsp" / "stocknames_v2.parquet"
 RAW_TABLES = ("s34type1", "s34type3", "msf_v2")
+
+
+def sample_quarters(start=None, end=None):
+    """Full quarters from start to end, by default START_DATE to END_DATE in
+    settings.py, as labels such as '2022Q4'."""
+    start = pd.Timestamp(config("START_DATE") if start is None else start)
+    end = pd.Timestamp(config("END_DATE") if end is None else end)
+    return [
+        str(p)
+        for p in pd.period_range(start, end, freq="Q")
+        if p.start_time >= start and p.end_time.normalize() <= end
+    ]
+
+
+def quarter_rdate(quarter):
+    """Report date of a quarter label: '2022Q4' -> '2022-12-31'."""
+    return f"{pd.Period(quarter, freq='Q').end_time:%Y-%m-%d}"
+
+
+def add_quarter_args(parser):
+    """The --quarter option, shared with clean_s34.py and s34_history.py."""
+    parser.add_argument(
+        "--quarter",
+        action="append",
+        help="A quarter of the sample, such as 2022Q4; repeatable.",
+    )
+
+
+def quarters_from_args(args):
+    """--quarter if given, else every sample quarter.
+
+    The sample is fixed in settings.py, so a quarter outside it is an error.
+    """
+    sample = sample_quarters()
+    if not args.quarter:
+        return sample
+    quarters = [str(pd.Period(q, freq="Q")) for q in args.quarter]
+    outside = [q for q in quarters if q not in sample]
+    if outside:
+        raise SystemExit(
+            f"{', '.join(outside)} not in the sample ({sample[0]} to {sample[-1]}). "
+            "The sample is START_DATE to END_DATE in src/settings.py."
+        )
+    return quarters
 
 
 def raw_quarter_dir(rdate, raw_dir=RAW_DIR):
@@ -67,19 +107,6 @@ def raw_file(rdate, table, raw_dir=RAW_DIR):
     if table not in RAW_TABLES:
         raise ValueError(f"Unknown raw S34 table: {table}")
     return raw_quarter_dir(rdate, raw_dir) / f"{table}.parquet"
-
-
-def list_quarters(db, start, end):
-    """Report dates in TR S34 between start and end (inclusive), as 'YYYY-MM-DD'."""
-    q = db.raw_sql(
-        f"""
-        SELECT DISTINCT rdate FROM tr_13f.s34type1
-        WHERE rdate BETWEEN '{start}' AND '{end}'
-        ORDER BY rdate
-        """,
-        date_cols=["rdate"],
-    )
-    return q["rdate"].dt.strftime("%Y-%m-%d").tolist()
 
 
 def pull_names(db):
@@ -126,11 +153,9 @@ def pull_quarter(db, rdate):
     return {"s34type1": type1, "s34type3": type3, "msf_v2": msf}
 
 
-def pull_s34(db, quarters, raw_dir=RAW_DIR, skip_existing=False):
+def pull_s34(db, quarters, raw_dir=RAW_DIR):
     """Download and save the raw tables for each report date."""
     for q in quarters:
-        if skip_existing and all(raw_file(q, t, raw_dir).exists() for t in RAW_TABLES):
-            continue
         tables = pull_quarter(db, q)
         raw_quarter_dir(q, raw_dir).mkdir(parents=True, exist_ok=True)
         for name, frame in tables.items():
@@ -147,12 +172,30 @@ def load_crsp_names(data_dir=DATA_DIR):
     return pd.read_parquet(Path(data_dir) / "raw" / "crsp" / "stocknames_v2.parquet")
 
 
-if __name__ == "__main__":
-    db = wrds.Connection(wrds_username=config("WRDS_USERNAME"))
+def main(argv=None, connect=None):
+    """Download the CRSP names (--names) or the raw tables of some quarters."""
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument(
+        "--names", action="store_true", help="Download only the CRSP names table."
+    )
+    add_quarter_args(parser)
+    args = parser.parse_args(argv)
+    # Check the quarters before connecting to WRDS.
+    rdates = [] if args.names else [quarter_rdate(q) for q in quarters_from_args(args)]
+    if connect is None:
+        import wrds
 
-    NAMES_PATH.parent.mkdir(parents=True, exist_ok=True)
-    pull_names(db).to_parquet(NAMES_PATH, index=False)
+        def connect():
+            return wrds.Connection(wrds_username=config("WRDS_USERNAME"))
 
-    quarters = list_quarters(db, S34_START, S34_END)
-    pull_s34(db, quarters, skip_existing=S34_SKIP_EXISTING)
+    db = connect()
+    if args.names:
+        NAMES_PATH.parent.mkdir(parents=True, exist_ok=True)
+        pull_names(db).to_parquet(NAMES_PATH, index=False)
+    else:
+        pull_s34(db, rdates, raw_dir=RAW_DIR)
     db.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -53,22 +53,32 @@ The dependency lock pins PyArrow 19.0.1 for compatibility with NumPy 1.26.4.
 ### S34 and JKP data contribution
 
 S34 (TR 13F institutional holdings) and JKP (firm characteristics) scripts and
-tests live in `src/holdings_pipeline/`. They use the same `.env` settings as S12
-and retain the 2022Q4 joint development sample. On
-Windows, also set `USER=<your name>` in `.env`, because `dodo.py` reads it.
+tests live in `src/holdings_pipeline/`. Like S12, S34 covers every quarter from
+`START_DATE` to `END_DATE` in `src/settings.py`: doit runs one task per quarter
+(`s34_pull:<YYYYQn>`, `s34_clean:<YYYYQn>`), and the default run includes them.
+On Windows, also set `USER=<your name>` in `.env`, because `dodo.py` reads it.
 
 ```bash
-uv run doit s34_clean jkp
-uv run pytest -q tests/test_s34.py tests/test_jkp.py
+uv run doit s34_clean s34_history jkp
+uv run pytest -q tests/test_s34.py tests/test_s34_history.py tests/test_jkp.py
 ```
 
 Outputs in `_data/`:
 
 - `clean/s34/<YYYYQn>/holdings_s34.parquet`, `investors_s34.parquet`, `filter_log_s34.parquet`
 - `clean/s34/<YYYYQn>/holdings_s34_security.parquet` (accepted security-level links for reconciliation)
-- `clean/s34/filter_log_s34.parquet` (all quarters)
-- Raw layer (`pull_s34.py`, as delivered): `raw/s34/<YYYYQn>/s34type1.parquet`, `s34type3.parquet`, `msf_v2.parquet`, and `raw/crsp/stocknames_v2.parquet`. `clean_s34.py` reads only these, so a cleaning change (e.g. `S34_HISTORICAL_FALLBACK`) reruns without WRDS.
+- `clean/s34/filter_log_s34.parquet` (the logs of the sample quarters, stacked)
+- Raw layer (`pull_s34.py`, as delivered): `raw/s34/<YYYYQn>/s34type1.parquet`, `s34type3.parquet`, `msf_v2.parquet`, and `raw/crsp/stocknames_v2.parquet`. `clean_s34.py` reads only these, so a cleaning change reruns without WRDS.
 - JKP: `clean/jkp/firm_quarterly_jkp.parquet`, `firm_quarterly_jkp_full.parquet`, `filter_log_jkp.parquet` (every JKP firm, aggregated to PERMCO; not filtered or winsorized); raw layer `raw/jkp/jkp_raw.parquet` and `jkp_full_raw.parquet`
+
+`_output/s34_history/quarterly_coverage.csv` summarizes each sample quarter
+(`s34_history.py`, as `s12_history.py` does for S12). `design/s34_history/` keeps
+the same table for the full history, 2005Q1–2025Q4, and says how it was made.
+
+The historical-CUSIP fallback is off, the agreed matching policy. The
+sensitivity run, `uv run python src/holdings_pipeline/clean_s34.py
+--historical-fallback`, writes to `_data/clean/s34_historical_fallback/`, so it
+never replaces the main tables.
 
 Units: S34 `dollar_holding` and `aum` are in USD; JKP `me` and `be` are in
 millions of USD. Each script's docstring documents its processing rules.
@@ -80,8 +90,8 @@ Two TR data issues found while building S34 also apply to S12:
   universe firms without S34 holdings were foreign-incorporated. S34 keeps them.
 - From 2011, and heavily from 2017Q4, TR records some holdings under a CUSIP the
   security only received later (e.g. GE in 2017Q4 uses its post-2021 CUSIP).
-  S34 adds a historical-CUSIP fallback; without it, about 8% of 2017Q4 holdings
-  are lost.
+  The historical-CUSIP fallback recovers them (about 8% of 2017Q4 holdings); it
+  is off by default, so they are not matched.
 
 S34 includes fund families that are also in S12 (e.g. Vanguard), so S34 and S12
 must not be combined until the overlap rule is agreed. See
@@ -94,9 +104,8 @@ holdings report date, followed by US-exchange-listed ordinary-share eligibility.
 Foreign incorporation alone is not an exclusion. Ambiguous S34 direct CUSIPs and
 multiple source CUSIPs resolving to one manager/security are quarantined rather
 than arbitrarily selected or summed. S34's historical-CUSIP fallback is **off**
-for the common pilot; set `S34_HISTORICAL_FALLBACK=True` only for a separately
-labelled sensitivity run, then rerun `s34` and the combined task. Do not use
-`S34_SKIP_EXISTING=True` while changing this matching policy.
+for the common pilot; its sensitivity run (`clean_s34.py --historical-fallback`)
+writes to its own folder and does not feed this table.
 
 After configuring local WRDS access, run the pilot with the following commands.
 
@@ -138,14 +147,65 @@ the initial valuation benchmark. Final sample filters and winsorization belong
 after Juan's combined sample is agreed; the S12/S34 economic overlap remains
 unresolved.
 
-### Initial relative valuation benchmark
+### Relative valuation benchmark
 
-After building the provisional company table, run `python -m doit
-relative_valuation` in the project environment. This evaluates the paper's
-placebo, market-beta and four-characteristic reference models for 2022Q4.
-Results, the shared firm split, and run metadata are saved locally under
-`_output/relative_valuation/2022Q4/`. The [layer 4 notes](design/04_models_and_benchmarks.md#initial-relative-valuation-pilot)
-describe the score, pilot assumptions, and optional embedding input.
+After building the preprocessed holdings and firm characteristics and the RS and
+placebo embeddings, run `uv run doit relative_valuation`. Subtask
+`relative_valuation:<quarter>` scores the placebo, market-beta,
+four-characteristic and RS models of one quarter on one common set of firms, at
+4 (base), 10 (large) and 128 embedding dimensions, alone and with the four
+characteristics; `relative_valuation:summary` averages the quarters (eq. 15).
+`relative_valuation:text` scores the Cohere and OpenAI text embeddings in 2022Q4
+only, with the RS models on the same split (Figure 7): OpenAI reduced to K
+dimensions by truncation and Cohere by UMAP, as in Appendix D.2 of the paper.
+Tables are saved in `_data/benchmarks/relative_valuation/<table>/<quarter>.parquet`
+(`text_2022Q4.parquet` for Figure 7) and `summary/`, and `uv run doit figures`
+draws Figures 5, 6 and 7 in `_output/figures/`. The [2022 handoff](design/relative_valuation_2022_handoff.md)
+describes the inputs, outputs and limits.
+
+### Managed portfolio benchmark (Figures 12 and 13)
+
+`uv run doit managed_portfolio figures:figure12_managed_portfolio
+figures:figure13_managed_portfolio_high_dim` hides the second largest position
+of 1,067 held-out funds in 2022Q4 and scores how well each model predicts it:
+placebo, market beta, six characteristics, and the four PCA recommender systems
+re-estimated on the training funds (RS-L-Min also at 4 to 128 dimensions for
+Figure 13). It needs the preprocessed 2022Q4 tables and the placebo embeddings,
+and takes about a minute. Results, with the paired standard error of every difference between two models,
+are in `_data/benchmarks/managed_portfolio/`
+and the figures in `_output/figures/figure12_managed_portfolio/` and
+`_output/figures/figure13_managed_portfolio_high_dim/`. RS-L, Word2Vec and
+PS-BERT are not replicated yet. The [layer 4 notes](design/04_models_and_benchmarks.md#managed-portfolio-benchmark)
+describe the method, the choices where the paper is silent, and the comparison
+with the paper.
+
+### Paper figures and their style
+
+`uv run doit figures` draws every replicated figure of the paper (3, 4, 5, 6,
+7, 9, 10, 11, 12 and 13), one subtask per figure, each in its own folder
+`_output/figures/<name>/` (the names are in `PAPER_FIGURES` in
+`src/settings.py`) as `<name>.png`, `<name>.pdf` and `<name>.csv`, the plotted
+values. Each `plot_figure<N>.py` script in `src/plots/`
+keeps its own data and the paper's values (`PAPER`), read from the coordinates
+of the bars and lines in the PDF of the paper, and draws them next to ours: a
+dark mark on each bar, or a dashed line of the model's colour.
+
+The look is shared: every script draws with `src/plots/style.py`.
+
+- `new_figure(kind)` makes the figure (`"bars"`, `"wide_bars"`, `"lines"` or
+  `"panels"`) after `apply_style()`, which sets the shared matplotlib
+  `rcParams` (`RC_PARAMS`: fonts, inks, grid, spines, DPI).
+- The colours are the paper's: `BAR_COLORS` (blue for Placebo, Beta and Chars,
+  red for base, green for large) and `LINE_COLORS`, the colours of each line
+  figure in the paper, so a model can change colour between figures as it does
+  there.
+- `draw_bars` draws the grouped bars (single bars and base/large pairs, ±1.96 SE
+  whiskers, the paper's marks), `our_line` and `paper_line` the lines,
+  `bar_legend`, `line_legend`, `titles` and `figure_titles` the legends and
+  titles, `missing_note` names the models left out, and `save_figure` writes the
+  three files.
+
+Change a colour, size or font there, not in a figure script.
 
 ## Setup
 
@@ -175,15 +235,27 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
 ## Directory structure
 
 - `src/holdings_pipeline/`: data pulls, cleaning, and holdings integration.
-- `src/valuation/`: valuation benchmarks and holdings-based models.
-- `src/` examples, kept as starting points: `01_example_notebook_interactive.ipynb.py`
-  (a ChartBook notebook), and `example_plot.py`, `example_table.py` and
+- `src/embeddings/`: the RS, placebo and text embeddings, and Table 2.
+- `src/benchmarks/`: the benchmarks; `relative_valuation/` holds the relative
+  valuation benchmark.
+- `src/plots/`: every figure of the paper, one `plot_figure<N>.py` script per
+  figure (3 to 13), and `style.py`, the style they share (see
+  [Paper figures and their style](#paper-figures-and-their-style)); also
+  `example_plot.py`, the template's example plot.
+- `src/notebooks/`: the ChartBook notebooks, as jupytext sources
+  (`NN_name.ipynb.py`), built into `_output/notebooks/`; how to write one is in
+  [src/notebooks/README.md](src/notebooks/README.md).
+- `src/` examples, kept as starting points: `notebooks/01_example_notebook_interactive.ipynb.py`
+  (a ChartBook notebook), and `plots/example_plot.py`, `example_table.py` and
   `pandas_to_latex_demo.py`, which write the figure and tables that the example
   reports include. They use synthetic data.
 - `design/`: design notes and handoff documents.
 - `data_manual/`: hand-curated inputs that cannot be recreated; tracked in Git.
-- `reports/`: LaTeX headers, bibliography, and example reports and slides
-  (`*_example.tex`). `uv run doit compile_latex_docs` builds the PDFs.
+- `reports/`: the project report, `report.tex`, with one file per section in
+  `reports/sections/`; LaTeX headers, bibliography, and the template's example
+  reports and slides (`*_example.tex`). `uv run doit compile_latex_docs:report`
+  builds the report after every figure and table it includes;
+  `uv run doit compile_latex_docs` builds the examples as well.
 - `assets/`: figures made by hand rather than by code (e.g. `star_network_n_nodes`,
   an [Ipe](https://ipe.otfried.org/) drawing and its PDF). Unlike `_output/`,
   they cannot be regenerated, so they are tracked in Git.
@@ -262,9 +334,8 @@ path = "./_output/my_chart.html"     # charts must be HTML: for a matplotlib PNG
 docs_path = "./docs_src/charts/my_chart.md"
 ```
 
-For a notebook, register its `.ipynb.py` in `notebook_tasks` in `dodo.py` and
-add `[notebooks.NAME]` with `path = "_output/NAME.ipynb"`. Declared files are
-written by the pipeline (`doit`), not by ChartBook.
+To add a notebook, follow [src/notebooks/README.md](src/notebooks/README.md).
+Declared files are written by the pipeline (`doit`), not by ChartBook.
 
 Check the manifest with `uv run chartbook run --check`, then rebuild the site.
 It warns about recommended fields that are missing (`sources`, `tags`, ...);

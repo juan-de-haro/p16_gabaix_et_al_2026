@@ -31,20 +31,27 @@ In DATA_DIR/clean/s34/<YYYYQn>/, one folder per quarter:
                                    investor_type, n_holdings, aum (USD)
     holdings_s34_security.parquet  accepted security-level links
     filter_log_s34.parquet         quarter, step, n_obs, n_investors, n_firms
-Plus DATA_DIR/clean/s34/filter_log_s34.parquet (all quarters). Use
-quarter_file() to locate them.
+Plus DATA_DIR/clean/s34/filter_log_s34.parquet, the logs of the sample
+quarters stacked (--combined-log). Use quarter_file() to locate them.
 
-Usage (from the project root), after pull_s34.py with the same dates. The
-default is the 2022Q4 pilot:
+The quarters are those of the sample, START_DATE to END_DATE in settings.py, as
+for S12; doit runs one task per quarter (s34_clean:<YYYYQn>) and one for the
+stacked log (s34_clean:log). The agreed matching policy has the
+historical-CUSIP fallback off. --historical-fallback runs the sensitivity
+analysis instead and writes to DATA_DIR/clean/s34_historical_fallback/, so it
+never replaces the main tables.
 
-    uv run python src/holdings_pipeline/clean_s34.py
+Usage (from the project root), after pull_s34.py for the same quarters:
 
-Full history:
+    uv run python src/holdings_pipeline/clean_s34.py --quarter 2022Q4
+    uv run python src/holdings_pipeline/clean_s34.py           # every sample quarter
+    uv run python src/holdings_pipeline/clean_s34.py --combined-log
 
-    uv run python src/holdings_pipeline/clean_s34.py \\
-        --S34_START=2005-03-31 --S34_END=2025-12-31
+--quarter accepts only quarters of the sample (START_DATE to END_DATE in
+settings.py). To clean another range, change the sample there.
 """
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -54,16 +61,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-from holdings_pipeline.pull_s34 import RAW_DIR, load_crsp_names, load_raw_s34
+from holdings_pipeline.pull_s34 import (
+    add_quarter_args,
+    load_crsp_names,
+    load_raw_s34,
+    quarter_rdate,
+    quarters_from_args,
+    sample_quarters,
+)
 from settings import config
 
 DATA_DIR = Path(config("DATA_DIR"))
-S34_START = config("S34_START", default="2022-12-31", cast=str)
-S34_END = config("S34_END", default="2022-12-31", cast=str)
-S34_HISTORICAL_FALLBACK = config(
-    "S34_HISTORICAL_FALLBACK", default="False", cast=lambda s: str(s).lower() == "true"
-)
 S34_DIR = DATA_DIR / "clean" / "s34"
+FALLBACK_DIR = DATA_DIR / "clean" / "s34_historical_fallback"
 LOG_PATH = S34_DIR / "filter_log_s34.parquet"
 FILES = {
     "holdings": "holdings_s34",
@@ -267,17 +277,6 @@ def build_s34_quarter(
     return (*result, security) if include_security else result
 
 
-def raw_quarters(start, end, data_dir=DATA_DIR):
-    """Report dates with raw files between start and end, as 'YYYY-MM-DD'."""
-    folders = (Path(data_dir) / "raw" / "s34").glob("*/s34type1.parquet")
-    dates = sorted(
-        pd.Period(p.parent.name, freq="Q").end_time.normalize() for p in folders
-    )
-    return [
-        f"{d:%Y-%m-%d}" for d in dates if pd.Timestamp(start) <= d <= pd.Timestamp(end)
-    ]
-
-
 def clean_s34(quarters, historical_fallback=False, out_dir=S34_DIR, data_dir=DATA_DIR):
     """Clean the raw tables of each quarter and save the S34 files."""
     names = load_crsp_names(data_dir)
@@ -306,21 +305,55 @@ def clean_s34(quarters, historical_fallback=False, out_dir=S34_DIR, data_dir=DAT
         print(q, len(hold_q), len(inv_q), len(adj_q))
 
 
-def load_s34(kind="holdings", data_dir=DATA_DIR):
-    """Load saved S34 files for all quarters.
+def load_s34(kind="holdings", data_dir=DATA_DIR, quarters=None):
+    """Load saved S34 files, stacked over quarters.
 
-    kind is 'holdings', 'investors', 'security', or 'log'.
+    kind is 'holdings', 'investors', 'security', or 'log'. quarters lists the
+    quarters to read (labels such as '2022Q4'); by default every saved quarter.
     """
     s34_dir = Path(data_dir) / "clean" / "s34"
-    files = sorted(s34_dir.glob(f"*/{FILES[kind]}.parquet"))
+    if quarters is None:
+        files = sorted(s34_dir.glob(f"*/{FILES[kind]}.parquet"))
+    else:
+        files = [quarter_file(quarter_rdate(q), kind, s34_dir) for q in quarters]
     if not files:
         raise FileNotFoundError(f"No S34 {kind} files in {s34_dir}")
     return pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
 
 
+def write_combined_log(quarters=None, data_dir=DATA_DIR, path=None):
+    """Stack the filter logs of the given quarters (by default the sample)."""
+    quarters = sample_quarters() if quarters is None else quarters
+    path = Path(data_dir) / "clean" / "s34" / LOG_PATH.name if path is None else path
+    load_s34("log", data_dir, quarters).to_parquet(path, index=False)
+
+
+def main(argv=None, data_dir=DATA_DIR):
+    """Clean some quarters (by default the sample) or stack their filter logs."""
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    add_quarter_args(parser)
+    parser.add_argument(
+        "--historical-fallback",
+        action="store_true",
+        help="Sensitivity run that also matches later CUSIPs, in its own folder.",
+    )
+    parser.add_argument(
+        "--combined-log",
+        action="store_true",
+        help="Only stack the filter logs of the quarters into filter_log_s34.parquet.",
+    )
+    args = parser.parse_args(argv)
+    quarters = quarters_from_args(args)
+    if args.combined_log:
+        write_combined_log(quarters, data_dir)
+    else:
+        clean_s34(
+            [quarter_rdate(q) for q in quarters],
+            historical_fallback=args.historical_fallback,
+            out_dir=FALLBACK_DIR if args.historical_fallback else S34_DIR,
+            data_dir=data_dir,
+        )
+
+
 if __name__ == "__main__":
-    quarters = raw_quarters(S34_START, S34_END)
-    if not quarters:
-        raise FileNotFoundError(f"No raw S34 files in {RAW_DIR}; run pull_s34.py first")
-    clean_s34(quarters, historical_fallback=S34_HISTORICAL_FALLBACK)
-    load_s34("log").to_parquet(LOG_PATH, index=False)
+    main()

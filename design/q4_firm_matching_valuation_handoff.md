@@ -2,6 +2,13 @@
 
 **Status:** Pilot, pending team review and final sample construction.
 
+> **Superseded.** The relative valuation pilot this handoff describes was
+> removed. Its scoring code is now
+> `src/benchmarks/relative_valuation/relative_valuation.py`, run on every sample
+> quarter by `uv run doit relative_valuation`; see the
+> [2022 handoff](relative_valuation_2022_handoff.md). The commands and paths
+> below are as they were when this handoff was written.
+
 **Scope:** S12/S34 identifier matching, the firm-quarter characteristic table,
 and the initial relative valuation benchmark.
 
@@ -34,8 +41,9 @@ tests, and this handoff are intended to be shared through the repository.
 
 1. Set up the repository's Python dependencies from `uv.lock`, and activate the
    project environment. Create a local, Git-ignored `.env` from `.env.example`.
-   Set your WRDS username and `S34_HISTORICAL_FALLBACK=False` (the 2022 sample
-   dates are set in `src/settings.py`). Configure WRDS authentication locally.
+   Set your WRDS username (the 2022 sample dates are set in `src/settings.py`,
+   and S34 runs without the historical-CUSIP fallback by default). Configure
+   WRDS authentication locally.
 2. From the repository root, run:
 
    ```bash
