@@ -49,8 +49,13 @@ with the same doit database is up to date; if a previous snapshot directory is
 incomplete or the database was lost, use a new output directory rather than
 deleting or overwriting existing work.
 
-With the same environment, `uv run doit compile_latex_docs:report` uses these
-historical targets in its normal dependency graph. **It still requires all other
+With the same environment, `uv run doit compile_latex_docs:report` uses the
+historical targets in its normal dependency graph and reads figures and macros
+from the configured `OUTPUT_DIR` when compiling the PDF. Direct
+LaTeX compilation without the doit task defaults to `../_output`; do not use
+that direct command for a custom output directory. The path may contain spaces,
+but shell and TeX special characters are rejected by the build.
+**It still requires all other
 report inputs**, including the update figures, Figure 7 and the project's
 normal data and model outputs; those tasks may pull data or call APIs. Opting in
 does not create 2023–2025 results, provide licensed inputs, or make a report

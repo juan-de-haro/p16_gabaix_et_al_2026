@@ -1882,6 +1882,26 @@ def task_sample_period_macros():
     }
 
 
+def compile_report(output_dir):
+    """Compile against the configured output directory, not a stale default."""
+    import re
+    import subprocess
+
+    output = str(Path(output_dir).resolve())
+    # latexmk passes pretex through a shell; reject shell and TeX metacharacters.
+    if not re.fullmatch(r"[\w ./-]+", output):
+        raise ValueError("OUTPUT_DIR contains unsupported shell or TeX characters")
+    pretex = rf"\def\PathToOutput{{\detokenize{{{output}}}}}"
+    subprocess.run(
+        ["latexmk", "-xelatex", "-halt-on-error", "-usepretex=" + pretex, "report.tex"],
+        cwd="reports",
+        check=True,
+    )
+    subprocess.run(
+        ["latexmk", "-xelatex", "-c", "report.tex"], cwd="reports", check=True
+    )
+
+
 def task_compile_latex_docs():
     """Compile the project report, reports/report.tex, to a PDF."""
     import hashlib
@@ -1927,10 +1947,7 @@ def task_compile_latex_docs():
     }
     yield {
         "name": "report",
-        "actions": [
-            "latexmk -xelatex -halt-on-error -cd ./reports/report.tex",
-            "latexmk -xelatex -c -cd ./reports/report.tex",
-        ],
+        "actions": [(compile_report, (OUTPUT_DIR,))],
         "file_dep": [
             "./reports/report.tex",
             *headers,
@@ -1948,7 +1965,11 @@ def task_compile_latex_docs():
                 for n in (output_name(name, period) for name in names)
             ],
         ],
-        "uptodate": [config_changed(extension)],
+        "uptodate": [
+            config_changed(
+                {"extension": extension, "output_dir": str(OUTPUT_DIR.resolve())}
+            )
+        ],
         "targets": ["./reports/report.pdf"],
         "clean": True,
     }
