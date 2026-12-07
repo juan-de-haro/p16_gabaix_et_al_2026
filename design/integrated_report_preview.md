@@ -37,3 +37,15 @@ original and converted numerical rows were checked; XeLaTeX compiled the
 combined preview twice. `doit` can load with isolated numba/llvmlite, and the
 S12 count, Brookfield, coverage and frozen-figure tasks ran successfully. The
 full report target has many absent inputs and was not executed end to end.
+
+For a read-only extension preflight, run:
+
+```bash
+PYTHONPATH=src python -m data_comparison.check_report_exhibits \
+  --section reports/sections/data_comparison.tex \
+  --output-dir _output/data_comparison
+```
+
+It exits nonzero when a literal extension exhibit referenced by the report is
+missing or empty. This is an explicit preflight, not a replacement for
+verifying artifact provenance, consistency, or the complete release build.
