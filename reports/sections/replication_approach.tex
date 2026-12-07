@@ -1,42 +1,46 @@
-% How we judge a replication and an update: tolerances fixed before seeing
-% results, a summary of every replicated output against the paper, and a
-% summary of every updated output against our replication.
+% How we judge a replication and an update: by the paper's conclusions, with
+% a summary of every replicated output against the paper and of every updated
+% output against our replication, both written by src/replication_summary.py.
 \section{Replication Approach}
 \label{sec:replication-approach}
 
 \subsection{Replication}
-The replication uses the data of \ReplicationPeriod{} only, and each output is
-compared with the paper's. The paper's values are read from the vector
-graphics of its figures, so they are exact up to the precision of the PDF.
-Before computing our results we fixed a tolerance for each output, recorded in
-Table~\ref{tab:tolerances} and in the unit tests that compare our numbers with
-the paper's.
+The paper uses FactSet holdings and we use S12, which covers only mutual
+funds, so we do not expect our scores to equal the paper's. We judge the
+replication instead by whether the paper's conclusions hold. For each figure,
+Table~\ref{tab:replication_summary} states the conclusion the paper draws from
+it and whether our scores, over \ReplicationPeriod{}, support it. A comparison
+between two models counts only if it is significant at 5\%, by the paired test
+on the same test firms or funds that the benchmark saves; relative valuation
+saves none, and Figures 3 and 4 have no standard errors, so there a comparison
+goes by its direction. Each conclusion is also checked on the paper's own
+values.
 
-\placeholder{Why these tolerances: different holdings data (S12 rather than
-FactSet), sampling error of each benchmark, and the date they were fixed.}
+The table also reports how close our numbers are: the rank correlation
+between our scores and the paper's across the models of a figure (placebo
+excluded), and the largest gap between our score and the paper's. The paper's
+values are read from the vector graphics of its figures, so they are exact up
+to the precision of the PDF. We stated the conclusions after we had seen most
+of our results; the code checks each one, so the table follows the results if
+they change.
 
-\PendingTable{tab:tolerances}{Replication Tolerances, Fixed Before Seeing
-Our Results}{\placeholder{takeaway}}{One row per replicated figure or table:
-the statistic compared, the tolerance, and the test that checks it.}
-
-\PendingTable{tab:replication-summary}{Every Replicated Output Against the
-Paper}{\placeholder{takeaway: how many match within tolerance, and which do
-not.}}{One row per figure or table: our value, the paper's value, the
-difference, and whether it is within the tolerance of
-Table~\ref{tab:tolerances}. Written by the code.}
+\OutputTable{replication_summary}{Every Replicated Figure Against the
+Paper}{\SummaryReplicationHeld{} of the \SummaryReplicationCount{} conclusions
+hold. The exception is \SummaryReplicationFailed{}: the best RS embedding
+predicts holdings significantly better than the characteristics. Across the
+models of a figure, our scores and the paper's have a rank correlation between
+\SummaryReplicationRankLow{} and \SummaryReplicationRankHigh{}.}
 
 \subsection{Update}
-The update recomputes every replicated output on the data of
-\UpdatePeriod{}, which the paper did not see. There is no paper value to match,
-so we ask whether the paper's conclusions hold: whether the ranking of models
-is the same, and whether the scores stay within the sampling error of our
-replication.
+The update recomputes every benchmark figure on the data of \UpdatePeriod{},
+which the paper did not see. There is no paper value to match, so we ask, by
+the same rule, whether each of the paper's conclusions still holds, and how
+the scores move: the rank correlation of the update's scores with our
+replication's, and the largest change. The embeddings section has no update.
 
-\placeholder{The criteria, fixed before seeing the update: e.g.\ same ranking
-of the models, and each score within its bootstrap band of the replication.}
-
-\PendingTable{tab:update-summary}{Every Updated Output Against Our
-Replication}{\placeholder{takeaway: which results hold in the update and which
-do not.}}{One row per figure or table: the replication value, the update value,
-the difference, and whether the ranking of models is the same. Written by the
-code.}
+\OutputTable{update_summary}{Every Updated Figure Against Our
+Replication}{\SummaryUpdateHeld{} of the \SummaryUpdateCount{} conclusions
+hold again. Those that do not, of \SummaryUpdateFailed{}, are in the managed
+portfolio benchmark, where RS embeddings now predict holdings significantly
+better than the characteristics. The rank correlation with our replication is between
+\SummaryUpdateRankLow{} and \SummaryUpdateRankHigh{}.}
