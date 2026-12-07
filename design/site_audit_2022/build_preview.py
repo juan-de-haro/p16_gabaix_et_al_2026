@@ -19,6 +19,41 @@ SNAPSHOTS = {
     "managed_portfolio_results": "managed_portfolio/results/2022Q4.parquet",
 }
 
+# Only the isolated preview uses these descriptions. Its two pooled tables
+# predate the production catalog's split into replication and update windows.
+SNAPSHOT_TEXT = {
+    "relative_valuation_results": (
+        "Both window labels, paper and sample, use the same four quarters "
+        "from 2022Q1 through 2022Q4 in this relative valuation snapshot.",
+        """Each `window` contains the same 29 model specifications. Each row gives
+the score for one model, specification and dimension. The model uses the
+quarter's embeddings to explain valuation residuals on held-out firms.
+
+`rv` is the mean quarterly out-of-sample R² (equation 15). The bounds are
+in `first_quarter` and `last_quarter`, and `n_quarters` is four in every row.
+`rv_se_quarters` reports the standard error across quarters.""",
+    ),
+    "return_comovement_results": (
+        "Both window labels, paper and sample, use the same nine months of returns "
+        "from 2022Q2 through 2022Q4. The score is retrospective because S12 "
+        "FDATE does not establish when holdings became public.",
+        """Each `window` contains the same 26 model specifications. Each row gives
+the score for one model, specification and dimension. Embeddings from the
+previous quarter explain monthly returns on held-out firms, so the first
+quarter of returns in this snapshot is Q2.
+
+`rc` is the mean monthly out-of-sample R² (equation 17). The bounds in
+`first_quarter` and `last_quarter` refer to return quarters. Each row
+has three return quarters (`n_quarters`) and nine months (`n_months`).
+`rc_se` is the bootstrap standard error across test firms, and `rc_se_months`
+reports the standard error across months.
+
+S12 `FDATE` records the database vintage. The one-quarter lag does not
+establish that the holdings
+were publicly available before the returns were observed.""",
+    ),
+}
+
 
 def prepare_project(root, stage):
     """Copy site sources and reviewed files. Leave the live data and outputs alone."""
@@ -36,7 +71,12 @@ def prepare_project(root, stage):
         snapshot = AUDIT / "benchmarks" / rel
         (stage / snapshot).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / snapshot, stage / snapshot)
-        manifest["dataframes"][name]["path"] = snapshot.as_posix()
+        entry = manifest["dataframes"][name]
+        entry["path"] = snapshot.as_posix()
+        if name in SNAPSHOT_TEXT:
+            description, details = SNAPSHOT_TEXT[name]
+            entry["description"] = description
+            entry["docs"] = f"{description}\n\n{details}\n"
 
     (stage / "chartbook.toml").write_text(tomlkit.dumps(manifest), encoding="utf-8")
     shutil.copyfile(root / "README.md", stage / "README.md")

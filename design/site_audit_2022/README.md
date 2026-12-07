@@ -68,6 +68,13 @@ Open `_output/site_audit_2022/docs/index.html` and `_output/site_audit_2022/docs
 
 The preview leaves the checkout’s `_data/`, `_output/notebooks/` and regular `docs/` alone. On a clean checkout the benchmark tests still see no saved run. With a complete local run, the tests continue to check the original outputs and their metadata. Use `uv run doit build_chartbook_site` with the complete research inputs for a production build. A standalone managed-portfolio snapshot does not include the run’s metadata and cannot stand in for that run.
 
+The temporary catalog describes the RV and RC files using their original
+`paper` and `sample` labels. Both labels cover 2022Q1 through 2022Q4 for RV
+and 2022Q2 through 2022Q4 for RC. To verify a rebuild, compare each
+dataframe page and its `index.json` entry with the corresponding Parquet.
+The production catalog keeps its full-period `replication` and `update`
+definitions.
+
 Compare the indexed content hashes against these reviewed files.
 
 | Parquet | SHA-256 |
