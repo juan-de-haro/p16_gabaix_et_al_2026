@@ -276,5 +276,12 @@ if __name__ == "__main__":
     parser.add_argument("--year", type=int, required=True)
     parser.add_argument("--mapping", choices=MAPPINGS)
     args = parser.parse_args()
+    # The sample is START_DATE to END_DATE in settings.py, never an argument.
+    years = range(config("START_DATE").year, config("END_DATE").year + 1)
+    if args.year not in years:
+        raise SystemExit(
+            f"{args.year} is not a year of the sample ({years[0]}-{years[-1]}), "
+            "START_DATE to END_DATE in src/settings.py."
+        )
     source_coverage()
     pull_year(args.year, args.mapping)

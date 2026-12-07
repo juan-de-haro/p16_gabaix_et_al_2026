@@ -30,6 +30,7 @@ from IPython.display import Markdown, display
 
 from benchmarks.relative_valuation import openai_reductions as oar
 from benchmarks.relative_valuation import run_relative_valuation as rv
+from embeddings import make_text_embeddings_k as text_k
 from plots import text_reduction_figures as figures
 from plots.plot_figure7 import PAPER
 from settings import PAPER_CROSS_SECTION_QUARTER
@@ -72,7 +73,7 @@ pd.Series(
 # $$v^{(K)} = \frac{(v_1, \dots, v_K)}{\lVert (v_1, \dots, v_K) \rVert}.$$
 #
 # That is what Figure 7 does with the 3,072-dimensional vectors we saved
-# (`reduce_text(..., "truncate", k)` in `run_relative_valuation.py`), with no
+# (`reduce_text(..., "truncate", k)` in `make_text_embeddings_k.py`), with no
 # new request. To check that it is the same, we also asked the API for the
 # firm names at K = 4 and 10 (`check_openai_dimensions.py`). Each point below
 # is one coordinate of one firm.
@@ -93,7 +94,7 @@ SKIPPED = "*Skipped: the API check has not been run (see above).*"
 if api is None:
     display(Markdown(MISSING_CHECK))
 else:
-    truncated = {k: rv.reduce_text(saved, "truncate", k) for k in oar.K_VALUES}
+    truncated = {k: text_k.reduce_text(saved, "truncate", k) for k in oar.K_VALUES}
     display(
         figures.api_vs_truncation({k: api[k] for k in oar.K_VALUES}, truncated, names)
     )

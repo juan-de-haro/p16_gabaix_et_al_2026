@@ -8,13 +8,17 @@ sample). Each embedding model is drawn at the base dimension (4, the number of
 characteristics) and the large one (10). Beta and the characteristics have a
 single dimension count, so a single bar, as in the paper; so does the placebo,
 drawn at the base dimension. These three bars take the paper's third colour.
-A model missing from the summary (RS-L and Word2Vec, until they are estimated)
-is left out, with a warning, and the subtitle names it. With more than one
+A bar with no result in the summary is left out, with a warning, and the
+subtitle names it, if the summary's metadata reports it as left out: RS-L and
+Word2Vec until they are estimated, or one K of a model that was not scored in
+every quarter (its other K is still drawn). A bar missing without that report,
+or a duplicate, raises (src/plots/relative_valuation_bars.py). With more than one
 quarter, the whiskers are +/- 1.96 standard errors of the mean over quarters.
 The short dark marks are the paper's values (2005Q1-2022Q4), read from the
 coordinates of its bars in the PDF. The style is that of src/plots/style.py.
 
-Reads DATA_DIR/benchmarks/relative_valuation/summary/results.parquet. Writes,
+Reads DATA_DIR/benchmarks/relative_valuation/summary/{results.parquet,
+metadata.json}. Writes,
 in FIGURE_DIR = OUTPUT_DIR/figures/figure05_relative_valuation/:
 
     figure05_relative_valuation.png   the figure
@@ -28,7 +32,6 @@ Usage, from the project root:
 
 import argparse
 import sys
-import warnings
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -41,9 +44,17 @@ from benchmarks.relative_valuation.run_relative_valuation import (
     LABELS,
     LARGE_K,
     OUT_DIR,
+    summary_metadata_path,
     summary_path,
 )
 from plots import style
+from plots.relative_valuation_bars import (
+    Bar,
+    check_common,
+    omitted_labels,
+    select,
+)
+from plots.relative_valuation_bars import load_left_out as read_left_out
 from settings import config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
@@ -66,6 +77,27 @@ BARS = (
 )
 ALL_LABELS = {**LABELS, "rs_l": "RS-L", "word2vec": "W2V"}
 SINGLE = ("placebo", "beta", "chars")
+# How the notes name a bar of a model whose other bar is drawn.
+PARTS = {"base": f"K = {BASE_K}", "large": f"K = {LARGE_K}"}
+# The bars of the figure table must share these: the same quarters.
+PERIOD_COLUMNS = ("first_quarter", "last_quarter", "n_quarters")
+
+
+def base_and_large_bars(models):
+    """The bars of Figures 5 and 7: placebo (at the base K), Beta and Chars
+    single, every other model at the base and the large K."""
+    bars = []
+    for model in models:
+        if model in SINGLE:
+            k = BASE_K if model == "placebo" else None
+            bars.append(Bar(model, "single", "embeddings", k))
+        else:
+            bars.append(Bar(model, "base", "embeddings", BASE_K))
+            bars.append(Bar(model, "large", "embeddings", LARGE_K))
+    return tuple(bars)
+
+
+FIGURE_BARS = base_and_large_bars(BARS)
 
 # The paper's Figure 5 (2005Q1-2022Q4), read from the coordinates of its bars in
 # the PDF of the paper (the figure is vector graphics), calibrated on the
@@ -109,26 +141,10 @@ def load_results(out_dir=OUT_DIR, window=WINDOW):
     return results
 
 
-def missing_models(results):
-    """Models of BARS with no result, warned about once."""
-    missing = [m for m in BARS if not results["model"].eq(m).any()]
-    if missing:
-        warnings.warn(
-            "No results for "
-            + ", ".join(ALL_LABELS[m] for m in missing)
-            + ": left out of the figure",
-            stacklevel=3,
-        )
-    return missing
-
-
-def one_result(results, model, spec, k=None):
-    match = results[results["model"].eq(model) & results["spec"].eq(spec)]
-    if k is not None:
-        match = match[match["n_dimensions"].eq(k)]
-    if len(match) != 1:
-        raise ValueError(f"Expected one result for {model} {spec} K={k}")
-    return match.iloc[0]
+def load_left_out(out_dir=OUT_DIR, window=WINDOW):
+    """The results the summary left out in the window (load_left_out of
+    relative_valuation_bars.py)."""
+    return read_left_out(summary_metadata_path(out_dir), window)
 
 
 def bar_row(model, bar, row, paper=PAPER):
@@ -147,29 +163,24 @@ def bar_row(model, bar, row, paper=PAPER):
     }
 
 
-def figure_table(results):
-    """One row per bar of the figure."""
-    missing = missing_models(results)
-    rows = []
-    for model in BARS:
-        if model in missing:
-            continue
-        if model in SINGLE:
-            k = BASE_K if model == "placebo" else None
-            rows.append(
-                bar_row(model, "single", one_result(results, model, "embeddings", k))
-            )
-            continue
-        for bar, k in (("base", BASE_K), ("large", LARGE_K)):
-            rows.append(
-                bar_row(model, bar, one_result(results, model, "embeddings", k))
-            )
-    return pd.DataFrame(rows)
+def summary_table(results, left_out, bars, paper, figure):
+    """One row per bar of a figure on the summary (Figures 5 and 6), the bars
+    left out excepted (select of relative_valuation_bars.py)."""
+    found = select(results, bars, left_out or {}, ALL_LABELS, PARTS, figure)
+    table = pd.DataFrame([bar_row(b.model, b.bar, row, paper) for b, row in found])
+    check_common(table, PERIOD_COLUMNS, figure)
+    return table
 
 
-def missing_note(table, bars=BARS, labels=ALL_LABELS):
-    """Subtitle note naming the models of bars left out, or "" if none is."""
-    return style.missing_note(labels[m] for m in bars if m not in set(table["model"]))
+def figure_table(results, left_out=None):
+    """One row per bar of the figure. left_out (load_left_out) lists the
+    results that may be missing; without it, every bar must have a result."""
+    return summary_table(results, left_out, FIGURE_BARS, PAPER, "Figure 5")
+
+
+def missing_note(table, bars=FIGURE_BARS, labels=ALL_LABELS, parts=PARTS):
+    """Subtitle note naming the bars left out, or "" if none is."""
+    return style.missing_note(omitted_labels(table, bars, labels, parts))
 
 
 def period_note(table):
@@ -195,10 +206,10 @@ def draw_bars(ax, table, labels=ALL_LABELS):
     return centers
 
 
-def subtitle(table, bars=BARS, extra="", labels=ALL_LABELS):
+def subtitle(table, bars=FIGURE_BARS, extra="", labels=ALL_LABELS, parts=PARTS):
     return (
         f"S12 funds, {period_note(table)}.{whisker_note(table)}"
-        f"{missing_note(table, bars, labels)}{extra}"
+        f"{missing_note(table, bars, labels, parts)}{extra}"
     )
 
 
@@ -221,7 +232,7 @@ def plot(table):
 
 
 def run(out_dir=OUT_DIR, output_dir=FIGURE_DIR, window=WINDOW):
-    table = figure_table(load_results(out_dir, window))
+    table = figure_table(load_results(out_dir, window), load_left_out(out_dir, window))
     table.insert(0, "window", window)
     style.save_figure(plot(table), table, output_dir, OUT_NAME)
     return table

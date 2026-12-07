@@ -8,7 +8,7 @@ get them:
                  saved by embeddings/check_openai_dimensions.py, an opt-in
                  task: without its files, the API is left out (api is None)
     Truncation   the first K of the saved 3,072 dimensions, rescaled to unit
-                 length (run_relative_valuation.reduce_text, Figure 7)
+                 length (make_text_embeddings_k.reduce_text, Figure 7)
     PCA          the first K principal components across the firms (the
                  diagnostic `openai_pca` of the Figure 7 run)
 """
@@ -19,10 +19,11 @@ import pandas as pd
 from benchmarks.relative_valuation import run_relative_valuation as rv
 from benchmarks.relative_valuation.cohere_reductions import rv_score
 from embeddings import check_openai_dimensions as check
+from embeddings import make_text_embeddings_k as text_k
 from embeddings.make_openai_embeddings import N_DIMENSIONS
 from settings import PAPER_CROSS_SECTION_QUARTER
 
-K_VALUES = rv.TEXT_DIMENSIONS  # (4, 10)
+K_VALUES = text_k.DIMENSIONS  # (4, 10)
 METHODS = ("API", "Truncation", "PCA")
 
 
@@ -36,7 +37,7 @@ def load_openai(quarter=PAPER_CROSS_SECTION_QUARTER):
     """
     firms, vectors, _ = rv.load_inputs(quarter)
     permcos = np.sort(pd.to_numeric(firms["permco"]).unique())
-    saved = rv.load_text(quarter, permcos)[0]["openai"]
+    saved = text_k.load_sources(quarter, permcos, sources=("openai",))[1]["openai"]
     api = None
     if check.available(quarter):
         api, api_permcos = check.load(quarter)
@@ -49,8 +50,8 @@ def load_openai(quarter=PAPER_CROSS_SECTION_QUARTER):
 def reduce(saved, api, k):
     """{method: firms x k} for the ways of METHODS (without "API" if api is None)."""
     reduced = {} if api is None else {"API": api[k]}
-    reduced["Truncation"] = rv.reduce_text(saved, "truncate", k)
-    reduced["PCA"] = rv.reduce_text(saved, "pca", k)
+    reduced["Truncation"] = text_k.reduce_text(saved, "truncate", k)
+    reduced["PCA"] = text_k.reduce_text(saved, "pca", k)
     return reduced
 
 
@@ -74,11 +75,11 @@ def agreement(saved, api, identical=1e-5):
     for k in K_VALUES:
         pairs[(f"API vs truncation of the same session's {N_DIMENSIONS:,}", k)] = (
             api[k],
-            rv.reduce_text(api[N_DIMENSIONS], "truncate", k),
+            text_k.reduce_text(api[N_DIMENSIONS], "truncate", k),
         )
         pairs[(f"API vs truncation of the saved {N_DIMENSIONS:,} (Figure 7)", k)] = (
             api[k],
-            rv.reduce_text(saved, "truncate", k),
+            text_k.reduce_text(saved, "truncate", k),
         )
     pairs[(f"two identical {N_DIMENSIONS:,}-dimension requests", N_DIMENSIONS)] = (
         api[N_DIMENSIONS],
