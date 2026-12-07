@@ -36,30 +36,56 @@
     \section{#2}\label{#3}
     \placeholder{this section has not been merged yet}}}
 
+% Every figure and table has two captions: a short title above it (numbered,
+% and the entry in any list of figures) and, below it, a note that says what
+% the reader should take away.
+
 % A figure written by the pipeline to _output/figures/<name>/<name>.pdf.
-% #1: folder name (PAPER_FIGURES in settings.py), #2: caption (takeaway).
-\newcommand{\OutputFigure}[2]{%
+% #1: folder name (PAPER_FIGURES in settings.py), #2: title, #3: takeaway.
+% Label: fig:<name>.
+\newcommand{\OutputFigure}[3]{%
   \begin{figure}[htbp]
     \centering
-    \includegraphicsifexists[width=\linewidth]{\PathToOutput/figures/#1/#1.pdf}
     \caption{#2}
     \label{fig:#1}
+    \includegraphicsifexists[width=\linewidth]{\PathToOutput/figures/#1/#1.pdf}
+    \caption*{#3}
   \end{figure}}
 
 % A table written by the pipeline to _output/tables/<name>/<name>.tex.
-% #1: folder name (PAPER_TABLES in settings.py), #2: caption (takeaway).
-\newcommand{\OutputTable}[2]{%
+% #1: folder name (PAPER_TABLES in settings.py), #2: title, #3: takeaway.
+% Label: tab:<name>.
+\newcommand{\OutputTable}[3]{%
   \begin{table}[htbp]
     \centering
     \caption{#2}
     \label{tab:#1}
     \inputifexists{\PathToOutput/tables/#1/#1.tex}
+    \caption*{#3}
   \end{table}}
 
-% A figure or table the pipeline does not write yet. #1: what it will show.
-\newcommand{\PendingOutput}[1]{%
+% A figure or table the pipeline does not write yet: a box saying what it will
+% show, with the same two captions. #1: label (fig:... or tab:...), #2: title,
+% #3: takeaway, #4: what it will show.
+\newcommand{\PendingBox}[1]{%
   \fbox{\parbox[c][0.15\textheight][c]{0.9\linewidth}{\centering
     \placeholder{output not built yet}\\[0.5em] #1}}}
+\newcommand{\PendingFigure}[4]{%
+  \begin{figure}[htbp]
+    \centering
+    \caption{#2}
+    \label{#1}
+    \PendingBox{#4}
+    \caption*{#3}
+  \end{figure}}
+\newcommand{\PendingTable}[4]{%
+  \begin{table}[htbp]
+    \centering
+    \caption{#2}
+    \label{#1}
+    \PendingBox{#4}
+    \caption*{#3}
+  \end{table}}
 
 %% Macros written by the code %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % One line per macro file, added by the pull request that writes it.
@@ -99,5 +125,8 @@ update through 2025, and the extension.}
 \newpage
 \bibliographystyle{jpe}
 \bibliography{bibliography}
+
+\newpage
+\input{sections/appendix}
 
 \end{document}
