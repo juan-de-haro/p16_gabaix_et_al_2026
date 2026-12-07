@@ -5,14 +5,19 @@
 \subsection{Data sources}
 \begin{itemize}
   \item \textbf{Thomson Reuters S12} (WRDS): quarterly holdings of US mutual
-    funds. \placeholder{one sentence on the report-selection rule and the
-    report-date window.}
+    funds. Each quarter we keep each fund's last report of the quarter, as
+    first filed, and only if it is dated within five days of the quarter's
+    end.
+  \item \textbf{Thomson Reuters S34} (WRDS): quarterly 13F holdings of
+    institutional managers, each report as first filed. Used only to check
+    the data (Section~\ref{sec:data-validation}) and in the extension
+    (Section~\ref{sec:extension}), not in the main analysis.
   \item \textbf{CRSP} (WRDS): security identifiers used to link holdings to
     firms (PERMCO), prices, shares outstanding and returns.
   \item \textbf{JKP} \citep{jensen2023replication}: firm characteristics used
     by the benchmarks and the firm universe.
   \item \textbf{Text embeddings} (OpenAI and Cohere): embeddings of firms'
-    business descriptions. \placeholder{source of the text.}
+    CRSP company names, as in the paper.
 \end{itemize}
 
 \subsection{Sample}
@@ -26,18 +31,31 @@ periods that do not overlap:
     outputs that average over quarters use all of them, and the outputs of a
     single cross section use the last one, \UpdateQuarter{}.
 \end{itemize}
-Table~\ref{tab:sample-periods} lists, for each output, the quarters it uses in
-each period.
+Table~\ref{tab:sample_periods} lists, for each output, the quarters it uses in
+each period, and Figure~\ref{fig:sample_coverage} the funds and firms of every
+quarter.
 
-\placeholder{Number of quarters, funds and firms after preprocessing, in each
-period, as macros.}
+\OutputFigure{sample_coverage}{Funds and Firms per Quarter After
+Preprocessing}{The number of firms is stable; the number of funds is not. It
+falls to \CoverageFundsMin{} in \CoverageFundsMinQuarter{}, nearly doubles in
+\CoverageFundsJumpQuarter{}, and in the early years dips in the first and
+third quarters. The update therefore rests on more funds per quarter than most
+of the replication.}
 
-\PendingTable{tab:sample-periods}{The Quarters Behind Each Output, in the
-Replication and the Update}{\placeholder{takeaway: every output is computed
-on the same kind of sample in both periods, so the update is a like-for-like
-test.}}{One row per figure or table: whether it averages over quarters or uses
-one cross section, and the quarters it uses in the replication and in the
-update, with the number of funds and firms.}
+After preprocessing, the replication has \CoverageReplicationQuarters{}
+quarters with on average \CoverageReplicationMeanFunds{} funds and
+\CoverageReplicationMeanFirms{} firms each (\CoverageReplicationCrossFunds{}
+and \CoverageReplicationCrossFirms{} in \PaperQuarter{}); the update has
+\CoverageUpdateQuarters{} quarters with \CoverageUpdateMeanFunds{} funds and
+\CoverageUpdateMeanFirms{} firms (\CoverageUpdateCrossFunds{} and
+\CoverageUpdateCrossFirms{} in \UpdateQuarter{}).
+
+\OutputTable{sample_periods}{The Quarters Behind Each Output, in the
+Replication and the Update}{Each output follows the same rule in both periods,
+so the update is computed as the replication, on fewer quarters. Funds and
+firms are those after preprocessing in the quarters of holdings an output
+uses, per quarter on average where it averages; return comovement uses the
+holdings of the quarter before each return quarter.}
 
 \subsection{Pipeline}
 The pipeline runs in four layers, each reading only from the one before:
@@ -53,5 +71,3 @@ The pipeline runs in four layers, each reading only from the one before:
   \item \textbf{Models and benchmarks} estimate the embeddings on the
     preprocessed tables and score them.
 \end{enumerate}
-\placeholder{Optional figure: diagram of the four layers (drawn by hand, in
-assets/).}
