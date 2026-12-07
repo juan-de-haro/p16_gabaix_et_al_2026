@@ -25,10 +25,11 @@ draft preview. Historical PDFs are copied, not independently regenerated.
 The two data and filter rule tables come from the extension's rule definitions;
 generating those tables does not require or validate real-data filter counts.
 
-The conversion is an isolated, opt-in report path. It does not alter the normal
-`doit` dependency graph, which expects current-format benchmark files and all
-replication/update figure targets. A normal final build must choose and verify
-those artifacts, and must not silently replace missing inputs with this preview.
+The conversion is an explicit opt-in to the standard `doit` dependency graph;
+see `design/legacy_valuation_conversion.md`. Without that option the original
+graph remains in use. Even when selected, all other replication/update figure
+targets and final inputs are still required; the build must not silently replace
+missing inputs with this preview.
 In particular, filter-count, overlap and source-comparison outputs, several
 benchmark figures, the 2025Q4 text update, and complete citations and report
 takeaways were unavailable during the local preview. The upstream training
