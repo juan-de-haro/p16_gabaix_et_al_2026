@@ -10,16 +10,21 @@ A data science project
 ### S12 data contribution
 
 The main build includes quarterly S12 holdings from 2005Q1 through 2025Q4.
-The benchmarks and the paper's figures and tables are made once for each
-period of the report (`PERIODS` in `src/settings.py`): the **replication**,
-2005Q1–2022Q4, the paper's period, with single cross sections in 2022Q4; and
-the **update**, 2023Q1–2025Q4, with single cross sections in 2025Q4. The
-update's outputs go in folders with `_update` added to the name, such as
+The benchmarks, figures and tables use the two report periods defined by
+`PERIODS` in [`src/settings.py`](src/settings.py).
+
+| Report period | Quarterly sample | Single-quarter figures and tables |
+| --- | --- | --- |
+| Replication (the paper's sample) | 2005Q1–2022Q4 | 2022Q4 |
+| Update | 2023Q1–2025Q4 | 2025Q4 |
+
+Update outputs use the `_update` suffix, for example
 `_output/figures/figure09_return_comovement_update/`. Each figure script takes
-`--period replication|update`; doit has one subtask per figure and period.
-Set `WRDS_USERNAME` in the local, Git-ignored `.env` and use your existing WRDS
-PostgreSQL login. The fixed dates live in `src/settings.py`. A date in the
-environment, the dotenv file or the doit command line raises an error.
+`--period replication|update`, and doit has one subtask per figure and period.
+
+For WRDS pulls, set `WRDS_USERNAME` in your Git-ignored `.env` and use your
+existing WRDS PostgreSQL login. See [Local configuration](#local-configuration)
+for setup and the rules on fixed sample dates.
 
 ```bash
 uv sync --locked
@@ -133,7 +138,7 @@ or provide final portfolio weights. It is an input to Juan's final-sample stage.
 
 ### Provisional 2022Q4 company characteristics
 
-With the same ignored `.env` date range and WRDS access, run:
+With WRDS access configured, run the 2022Q4 task from the repository root.
 
 ```bash
 conda run -n finm python -m doit firm_characteristics
@@ -303,11 +308,47 @@ Dependencies are defined in `pyproject.toml` and locked in `uv.lock`.
 ```bash
 uv sync --locked      # install the locked environment
 uv add <package>      # add a dependency
-uv run doit list      # list the pipeline tasks
+uv run doit list      # list the pipeline tasks (set USER first on Windows)
+```
+
+Alternatively, activate a fresh Python 3.12 virtual environment and install the
+locked dependencies with pip. This includes pytest and Ruff.
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+After running `uv add` or `uv lock`, regenerate `requirements.txt` from the
+repository root and commit it along with any lockfile changes. CI uses uv
+0.13.6 to check that the export matches.
+
+```bash
+uv export --locked --format requirements-txt --no-hashes --no-emit-project -o requirements.txt
 ```
 
 Compiling LaTeX reports in `reports/` requires TeX Live (or another LaTeX
 distribution) on your path.
+
+### Local configuration
+
+If you need local settings, copy [`.env.example`](.env.example) to `.env` in
+the repository root. Uncomment the settings you need and leave unused API keys empty.
+Git ignores `.env`. If you already have one, keep it and add any missing entries.
+
+| Variable | When to set it |
+| --- | --- |
+| `DATA_DIR` | Optional. Downloaded and processed data go in `_data` by default. |
+| `OUTPUT_DIR` | Optional. Figures, tables and reports go in `_output` by default. |
+| `USER` | On Windows, set this to your local username if your shell does not already provide it. `dodo.py` reads it when loading tasks. |
+| `WRDS_USERNAME` | Required when pulling data from WRDS. Use your WRDS account name and existing PostgreSQL login. |
+| `OPENAI_API_KEY` | Only needed for calls to OpenAI by `text_embeddings` or the optional `openai_dimension_check` task. |
+| `COHERE_API_KEY` | Only needed for calls to Cohere by `text_embeddings`. |
+
+Relative data and output paths resolve from the repository root. The example
+also lists the defaults for the manual input directory, project root and
+operating system. The sample dates (`START_DATE` and `END_DATE`) are fixed in
+[`src/settings.py`](src/settings.py). Setting either in `.env`, the shell or
+the command line raises an error.
 
 ## Tests and formatting
 
