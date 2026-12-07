@@ -1,0 +1,1702 @@
+{
+  "benchmark": "relative_valuation",
+  "quarter": "2022Q4",
+  "created_at": "2026-12-06T21:48:05+00:00",
+  "seconds": 11.5,
+  "models": {
+    "scored": [
+      "placebo",
+      "beta",
+      "chars",
+      "rs_binary",
+      "rs_ranks",
+      "rs_l_0",
+      "rs_l_min",
+      "rs_l",
+      "cohere",
+      "openai",
+      "cohere_pca",
+      "openai_pca"
+    ],
+    "not_saved": [
+      "word2vec_k4",
+      "word2vec_k10"
+    ],
+    "left_out": [
+      {
+        "model": "word2vec",
+        "spec": "embeddings",
+        "n_dimensions": 4,
+        "reason": "not saved"
+      },
+      {
+        "model": "word2vec",
+        "spec": "plus_chars",
+        "n_dimensions": 4,
+        "reason": "not saved"
+      },
+      {
+        "model": "word2vec",
+        "spec": "embeddings",
+        "n_dimensions": 10,
+        "reason": "not saved"
+      },
+      {
+        "model": "word2vec",
+        "spec": "plus_chars",
+        "n_dimensions": 10,
+        "reason": "not saved"
+      }
+    ]
+  },
+  "input": {
+    "firm_quarterly": {
+      "path": "preprocessed/firm_quarterly/2022Q4.parquet",
+      "file_sha256": "70d09d54ed123d4ad4af05cbdef65ac7f74c02695e8530893cf44ef3dd222741"
+    },
+    "holdings": {
+      "path": "preprocessed/holdings/2022Q4.parquet",
+      "file_sha256": "dbc6e2469c42b6904f975f2dcacca2c0ffcafa3abcbc4b1dc4a87157b1f56dae"
+    },
+    "rs_binary:asset": {
+      "path": "embeddings/rs_binary/asset/2022Q4.parquet",
+      "file_sha256": "3e7dc48b429edfaed70466c63aad762e2a9c93a81ca34dffe55af40ce771d097"
+    },
+    "rs_ranks:asset": {
+      "path": "embeddings/rs_ranks/asset/2022Q4.parquet",
+      "file_sha256": "6b4259ecf6f36189444b7a5ac03e46a13e94631c4c70dfc4c67c5d8453eb51ca"
+    },
+    "rs_l_0:asset": {
+      "path": "embeddings/rs_l_0/asset/2022Q4.parquet",
+      "file_sha256": "3263ce1ecda383d5046c9ba8c70e584993b2830f09a64f57faa3c2813922b486"
+    },
+    "rs_l_min:asset": {
+      "path": "embeddings/rs_l_min/asset/2022Q4.parquet",
+      "file_sha256": "2807e3db6c0caa40bbec25ea2e4b9373e9e123d137d9582326404bab597349d5"
+    },
+    "placebo:asset": {
+      "path": "embeddings/placebo/asset/2022Q4.parquet",
+      "file_sha256": "60e522660dbf4b11e305af95b8a85ec929fdd3c6fd6d4c5636bd69b5aee5c0fc"
+    },
+    "rs_binary:metadata": {
+      "path": "embeddings/rs_binary/metadata/2022Q4.json",
+      "file_sha256": "d9d764a570242948dff619502b2575bc8743981f16f941b369f5a264b8c44246"
+    },
+    "rs_ranks:metadata": {
+      "path": "embeddings/rs_ranks/metadata/2022Q4.json",
+      "file_sha256": "456237e6f252cc91ad1e0d63e13356abd3d5742edde8a60f91aeb00619fae568"
+    },
+    "rs_l_0:metadata": {
+      "path": "embeddings/rs_l_0/metadata/2022Q4.json",
+      "file_sha256": "26dca731788ea70baa7c6ddfe79383bda44efe3c4d177a933b3ac022830fae7a"
+    },
+    "rs_l_min:metadata": {
+      "path": "embeddings/rs_l_min/metadata/2022Q4.json",
+      "file_sha256": "beb80660d784c75a9af2388c9fbac2d84516bd4f61b1fd06f78318bef3ec73b3"
+    },
+    "placebo:metadata": {
+      "path": "embeddings/placebo/metadata/2022Q4.json",
+      "file_sha256": "b1a808dbe75905f5c8c7e053b9f75bd6c4e5e40eb017391d3d5880036e0563da"
+    },
+    "rs_l_k4:asset": {
+      "path": "embeddings/rs_l_k4/asset/2022Q4.parquet",
+      "file_sha256": "7f2f369f8d938df0abb10ae85aa81465ff35923951900dba33cb6d4f49e66137"
+    },
+    "rs_l_k4:metadata": {
+      "path": "embeddings/rs_l_k4/metadata/2022Q4.json",
+      "file_sha256": "0ddc5f5fe1c7d1ea3b2e41e1af6f95b17318c1aff6ac29d2d2831052465aaf68"
+    },
+    "rs_l_k10:asset": {
+      "path": "embeddings/rs_l_k10/asset/2022Q4.parquet",
+      "file_sha256": "debd24f9c14fed92af348deb407bc97f79cb73f92959a33ca7dd3d83354d7596"
+    },
+    "rs_l_k10:metadata": {
+      "path": "embeddings/rs_l_k10/metadata/2022Q4.json",
+      "file_sha256": "cb7fd72a993f0d1940edd9ee87fc63733b1b8d1ca762db408f392884ebea46e8"
+    },
+    "cohere/umap_k4:asset": {
+      "path": "embeddings/cohere/umap_k4/asset/2022Q4.parquet",
+      "file_sha256": "7c0156443be53ffb1520874b0091a7a154d4b5d9ef65a04d46a585e1c4209135"
+    },
+    "cohere/umap_k4:metadata": {
+      "path": "embeddings/cohere/umap_k4/metadata/2022Q4.json",
+      "file_sha256": "b19ea3154dbd234f1192569d5fbcb7ff414ffe994132d76191ff7a2691471755"
+    },
+    "openai/truncate_k4:asset": {
+      "path": "embeddings/openai/truncate_k4/asset/2022Q4.parquet",
+      "file_sha256": "cbd5952350dd85df93b5cac30b0db5a32946ec645fadf4ba2945f2a64da46ecc"
+    },
+    "openai/truncate_k4:metadata": {
+      "path": "embeddings/openai/truncate_k4/metadata/2022Q4.json",
+      "file_sha256": "cfaef8f6d31739a5ad999d75e99c4c8c6ff31a54043287180a673a66ea00654a"
+    },
+    "cohere/pca_k4:asset": {
+      "path": "embeddings/cohere/pca_k4/asset/2022Q4.parquet",
+      "file_sha256": "5789431e85f921239eee4e965dc02970613984a2ffb4765f6555bcddb5ef7a14"
+    },
+    "cohere/pca_k4:metadata": {
+      "path": "embeddings/cohere/pca_k4/metadata/2022Q4.json",
+      "file_sha256": "95901cc565d9383ca8fee7c375f65b78c29ff9905e99e4432818df3370c54361"
+    },
+    "openai/pca_k4:asset": {
+      "path": "embeddings/openai/pca_k4/asset/2022Q4.parquet",
+      "file_sha256": "ee12b624d7369430f30adb407c7805e573c24275f3cd9005317ac136f68efc04"
+    },
+    "openai/pca_k4:metadata": {
+      "path": "embeddings/openai/pca_k4/metadata/2022Q4.json",
+      "file_sha256": "abb64defa566bf2e6f66185d4353e03981e8c97953e9d0682a0629b804d4c51b"
+    },
+    "cohere/umap_k10:asset": {
+      "path": "embeddings/cohere/umap_k10/asset/2022Q4.parquet",
+      "file_sha256": "918b4bf4868f7186afe679a5f4cfbc6dabc20273bce10c0ad7d7705f33a945dd"
+    },
+    "cohere/umap_k10:metadata": {
+      "path": "embeddings/cohere/umap_k10/metadata/2022Q4.json",
+      "file_sha256": "ed8ab12cfeef05734de96a77a453462b97dc7a8b8473300c28740c5172b4af3a"
+    },
+    "openai/truncate_k10:asset": {
+      "path": "embeddings/openai/truncate_k10/asset/2022Q4.parquet",
+      "file_sha256": "a5bf091afe112cc94343059e76314d133235e96388e98ad78ff1626b21549bf6"
+    },
+    "openai/truncate_k10:metadata": {
+      "path": "embeddings/openai/truncate_k10/metadata/2022Q4.json",
+      "file_sha256": "d8eedba696fa9961263cb8b8fcc47f02688975858263e0992902760cd6fa402f"
+    },
+    "cohere/pca_k10:asset": {
+      "path": "embeddings/cohere/pca_k10/asset/2022Q4.parquet",
+      "file_sha256": "e634900c16df85fb1a0f1f26892489dcbb09012c4716a717af293758a72f89e6"
+    },
+    "cohere/pca_k10:metadata": {
+      "path": "embeddings/cohere/pca_k10/metadata/2022Q4.json",
+      "file_sha256": "ca48bb7ca486abaced58d577b7aa2df682f03c48d97465da30ea5fe7f1be875c"
+    },
+    "openai/pca_k10:asset": {
+      "path": "embeddings/openai/pca_k10/asset/2022Q4.parquet",
+      "file_sha256": "a384524097c4a9dbe5c4101a655ccf97cfcead943fe54506be6cf9d0d9705033"
+    },
+    "openai/pca_k10:metadata": {
+      "path": "embeddings/openai/pca_k10/metadata/2022Q4.json",
+      "file_sha256": "1e1a9d096ff5b8b2cdd21bb8b34044d9e51c27509ee472f729498a5c4a4c7814"
+    },
+    "firm_names": {
+      "path": "preprocessed/firm_names/2022Q4.parquet",
+      "file_sha256": "a66843009ee705cd3dcf5eb30351b78fe7311fbefec59d1cddd62a75ab902b9f",
+      "content_sha256": "5ec29c6f08019567c000a5fed3f5e60eb9e40c3095498abaea0c23936a57fe62"
+    }
+  },
+  "parameters": {
+    "seed": 32800,
+    "test_size": 0.2,
+    "cv_folds": 10,
+    "alpha_grid": [
+      0.0001,
+      0.00021544346900318845,
+      0.00046415888336127773,
+      0.001,
+      0.002154434690031882,
+      0.004641588833612777,
+      0.01,
+      0.021544346900318822,
+      0.046415888336127774,
+      0.1,
+      0.21544346900318823,
+      0.46415888336127775,
+      1.0,
+      2.154434690031882,
+      4.641588833612772,
+      10.0,
+      21.54434690031882,
+      46.41588833612773,
+      100.0,
+      215.44346900318823,
+      464.1588833612773,
+      1000.0,
+      2154.4346900318824,
+      4641.588833612773,
+      10000.0
+    ],
+    "dimensions": [
+      4,
+      10
+    ],
+    "rs_variants": [
+      "rs_binary",
+      "rs_ranks",
+      "rs_l_0",
+      "rs_l_min"
+    ],
+    "per_k_models": {
+      "rs_l": {
+        "folder": "rs_l_k{K}",
+        "dimensions": [
+          4,
+          10
+        ]
+      },
+      "word2vec": {
+        "folder": "word2vec_k{K}",
+        "dimensions": [
+          4,
+          10
+        ]
+      }
+    },
+    "characteristics": [
+      "beta_60m",
+      "at_gr1",
+      "gp_at",
+      "div_at"
+    ],
+    "target": "eq. (13): residual of log me on log be, every firm",
+    "regression": "eq. (14): ridge on standardized x, penalty by ten-fold CV on the training firms",
+    "score": "eq. (15): 1 - Var(test error) / Var(test target)",
+    "text_models": {
+      "cohere": {
+        "source": "cohere",
+        "reduction": "umap",
+        "folder": "cohere/umap_k{K}"
+      },
+      "openai": {
+        "source": "openai",
+        "reduction": "truncate",
+        "folder": "openai/truncate_k{K}"
+      },
+      "cohere_pca": {
+        "source": "cohere",
+        "reduction": "pca",
+        "folder": "cohere/pca_k{K}"
+      },
+      "openai_pca": {
+        "source": "openai",
+        "reduction": "pca",
+        "folder": "openai/pca_k{K}"
+      }
+    },
+    "text_reduction_note": "reduced by src/embeddings/make_text_embeddings_k.py, whose metadata records the parameters (UMAP's among them). truncate: first K dimensions rescaled to unit length (the paper downloads OpenAI at K dimensions); umap: UMAP to K dimensions (the paper reduces Cohere by UMAP); pca: first K principal components across the firms (diagnostic)"
+  },
+  "per_k": {
+    "4": {
+      "seconds": 5.5,
+      "common_firms": 2088,
+      "excluded_permcos": [],
+      "coverage": {
+        "rs_binary": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "rs_ranks": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "rs_l_0": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "rs_l_min": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "rs_l": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "cohere": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "openai": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "cohere_pca": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "openai_pca": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "__placebo__": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        }
+      },
+      "per_model": {
+        "rs_binary": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "rs_ranks": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "rs_l_0": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "rs_l_min": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "rs_l": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "cohere": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "openai": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "cohere_pca": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "openai_pca": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        }
+      }
+    },
+    "10": {
+      "seconds": 5.8,
+      "common_firms": 2088,
+      "excluded_permcos": [],
+      "coverage": {
+        "rs_binary": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "rs_ranks": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "rs_l_0": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "rs_l_min": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "rs_l": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "cohere": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "openai": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "cohere_pca": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "openai_pca": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        },
+        "__placebo__": {
+          "missing_or_nonfinite_permcos": [],
+          "extra_permcos": []
+        }
+      },
+      "per_model": {
+        "rs_binary": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3",
+            "emb_4",
+            "emb_5",
+            "emb_6",
+            "emb_7",
+            "emb_8",
+            "emb_9"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "rs_ranks": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3",
+            "emb_4",
+            "emb_5",
+            "emb_6",
+            "emb_7",
+            "emb_8",
+            "emb_9"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "rs_l_0": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3",
+            "emb_4",
+            "emb_5",
+            "emb_6",
+            "emb_7",
+            "emb_8",
+            "emb_9"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "rs_l_min": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3",
+            "emb_4",
+            "emb_5",
+            "emb_6",
+            "emb_7",
+            "emb_8",
+            "emb_9"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "rs_l": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3",
+            "emb_4",
+            "emb_5",
+            "emb_6",
+            "emb_7",
+            "emb_8",
+            "emb_9"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "cohere": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3",
+            "emb_4",
+            "emb_5",
+            "emb_6",
+            "emb_7",
+            "emb_8",
+            "emb_9"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "openai": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3",
+            "emb_4",
+            "emb_5",
+            "emb_6",
+            "emb_7",
+            "emb_8",
+            "emb_9"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "cohere_pca": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3",
+            "emb_4",
+            "emb_5",
+            "emb_6",
+            "emb_7",
+            "emb_8",
+            "emb_9"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        },
+        "openai_pca": {
+          "quarter": "2022Q4",
+          "n_firms": 2088,
+          "seed": 32800,
+          "train_fraction": 0.8,
+          "cv_folds": 10,
+          "embedding_coverage": {
+            "n_firms_before_embedding_match": 2088,
+            "n_firms_excluded": 0,
+            "excluded_permcos": [],
+            "n_extra_embedding_firms": 0,
+            "partial_coverage_allowed": false
+          },
+          "alpha_grid": [
+            0.0001,
+            0.00021544346900318845,
+            0.00046415888336127773,
+            0.001,
+            0.002154434690031882,
+            0.004641588833612777,
+            0.01,
+            0.021544346900318822,
+            0.046415888336127774,
+            0.1,
+            0.21544346900318823,
+            0.46415888336127775,
+            1.0,
+            2.154434690031882,
+            4.641588833612772,
+            10.0,
+            21.54434690031882,
+            46.41588833612773,
+            100.0,
+            215.44346900318823,
+            464.1588833612773,
+            1000.0,
+            2154.4346900318824,
+            4641.588833612773,
+            10000.0
+          ],
+          "embedding_columns": [
+            "emb_0",
+            "emb_1",
+            "emb_2",
+            "emb_3",
+            "emb_4",
+            "emb_5",
+            "emb_6",
+            "emb_7",
+            "emb_8",
+            "emb_9"
+          ],
+          "placebo_source": "external",
+          "stage1_log_be_slope": 0.7786592558951188,
+          "stage1_intercept": 2.5728557804775694,
+          "winsorization": {
+            "at_gr1": {
+              "low": -0.36381862699035233,
+              "high": 1.5474874189782013
+            },
+            "gp_at": {
+              "low": -0.40878693259217025,
+              "high": 0.8379677133815855
+            },
+            "div_at": {
+              "low": null,
+              "high": 0.14347705813427955
+            }
+          },
+          "stage1_sample": "all firms in quarter, before train/test split",
+          "preprocessing": "characteristics clipped on the quarter's common preprocessed S12 cross-section; scaling fitted within CV training folds",
+          "score": "1 - variance(test residual - prediction) / variance(test residual)",
+          "status": "within-quarter cross-sectional test; no temporal out-of-sample test",
+          "paper": "https://finm-32800.github.io/_downloads/2bd761eb9fb9d2d6a30e958f837ff449/GabaixKoijenRichmondYogo2026AssetAndInvestorEmbeddings.pdf"
+        }
+      }
+    }
+  },
+  "checks": {
+    "warnings": []
+  },
+  "code": {
+    "script": "src/benchmarks/relative_valuation/run_relative_valuation.py",
+    "commit": "13d92b6c474fa4ea87c822f0e9d16455b84b4161",
+    "dirty": true
+  },
+  "versions": {
+    "python": "3.12.14",
+    "numpy": "1.26.4",
+    "pandas": "2.2.3",
+    "pyarrow": "19.0.1",
+    "scikit-learn": "1.5.2"
+  },
+  "outputs": {
+    "split": {
+      "file": "benchmarks/relative_valuation/split/text_2022Q4.parquet",
+      "sha256": "f798738c9c4c58a6e64dbfd01fb2c61fdbfd88364f4f7a534c48ac706bf5b5c7"
+    },
+    "predictions": {
+      "file": "benchmarks/relative_valuation/predictions/text_2022Q4.parquet",
+      "sha256": "d2c16fa9d31ba719c95d186d16217530782f4b416b0df9cceef526e288133eef"
+    },
+    "results": {
+      "file": "benchmarks/relative_valuation/results/text_2022Q4.parquet",
+      "sha256": "3be2c58643a790aa0e815cb30d197e1c1e1219e6c455a9d28d4fb7ed5745b35c"
+    }
+  }
+}
