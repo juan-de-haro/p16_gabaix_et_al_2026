@@ -41,9 +41,12 @@ counts) and unpenalized OLS. Every model is scored on the same firms and the
 same bootstrap draws of test firms, so the summary's differences table gives
 the paired standard error of each difference in RC.
 
-`summarize` pools the quarters: RC over every month of the window (paper:
-return quarters 2005Q2-2022Q4 within the sample; sample: every quarter
-scored), with the bootstrap and the paired differences of the pooled score.
+`summarize` pools the quarters: RC over every month of the window, one per
+period of the report (PERIODS in settings.py), with the bootstrap and the
+paired differences of the pooled score. A return quarter t is in a period if
+t - 1 and t both are (in_period_returns): `replication`, return quarters
+2005Q2-2022Q4, and `update`, 2023Q2-2025Q4. The quarters run are those of
+sample_quarters in one of the periods (benchmark_quarters).
 
 Reads, for return quarter t and embedding quarter s = t - 1:
 
@@ -92,7 +95,7 @@ import sklearn
 from sklearn.model_selection import train_test_split
 
 from embeddings.make_rs_embeddings import file_sha256, git_state
-from settings import PAPER_SAMPLE_QUARTERS, config
+from settings import PERIODS, config, in_period
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUT_DIR = DATA_DIR / "benchmarks" / "return_comovement"
@@ -190,15 +193,22 @@ def return_quarters(start, end):
     return [str(p) for p in inside[1:]]
 
 
-def in_paper_window(quarter):
-    """Whether return quarter t is in the paper's sample (Figures 9-11).
+def in_period_returns(quarter, period):
+    """Whether return quarter t is in the period (a key of PERIODS).
 
-    The paper's embeddings run from 2005Q1 to 2022Q4, so its return quarters
-    run from 2005Q2 to 2022Q4: t - 1 and t both inside PAPER_SAMPLE_QUARTERS.
+    The returns of t are explained by the embeddings of t - 1, so both must be
+    in the period: the paper's embeddings run from 2005Q1 to 2022Q4, so its
+    return quarters run from 2005Q2 to 2022Q4 (Figures 9-11), and those of the
+    update from 2023Q2 to 2025Q4.
     """
-    first, last = (pd.Period(q, freq="Q") for q in PAPER_SAMPLE_QUARTERS)
     t = pd.Period(quarter, freq="Q")
-    return first <= t - 1 and t <= last
+    return in_period(str(t - 1), period) and in_period(str(t), period)
+
+
+def period_of_returns(quarter):
+    """The period of return quarter t, or None if t - 1 and t are not both in
+    one period."""
+    return next((p for p in PERIODS if in_period_returns(quarter, p)), None)
 
 
 # ---------------------------------------------------------------- inputs
@@ -1041,15 +1051,21 @@ def sample_quarters():
     )
 
 
+def benchmark_quarters():
+    """The return quarters the benchmark runs: those of the sample in a period
+    of the report (period_of_returns). Not scored: the first quarter of the
+    update, 2023Q1, whose embeddings (2022Q4) are in the replication."""
+    return [q for q in sample_quarters() if period_of_returns(q) is not None]
+
+
 def summarize(quarters=None, out_dir=OUT_DIR, log=print):
     """Pool the saved quarters into the summary tables (Figure 9).
 
-    Two windows: `paper`, the return quarters of the paper's sample
-    (in_paper_window), and `sample`, every quarter given (default: the return
-    quarters of the sample period, sample_quarters). A window with no quarter
-    is skipped. Raises if a quarter has no saved results.
+    One window per period (PERIODS): the return quarters given (default:
+    benchmark_quarters) that are in the period (in_period_returns). A window
+    with no quarter is skipped. Raises if a quarter has no saved results.
     """
-    quarters = sorted(quarters if quarters is not None else sample_quarters())
+    quarters = sorted(quarters if quarters is not None else benchmark_quarters())
     if not quarters:
         raise ValueError("No return quarter to summarize")
     missing = [q for q in quarters if not output_path("monthly", q, out_dir).exists()]
@@ -1066,10 +1082,7 @@ def summarize(quarters=None, out_dir=OUT_DIR, log=print):
         [pd.read_parquet(output_path("bootstrap", q, out_dir)) for q in quarters],
         ignore_index=True,
     )
-    windows = {
-        "paper": [q for q in quarters if in_paper_window(q)],
-        "sample": quarters,
-    }
+    windows = {p: [q for q in quarters if in_period_returns(q, p)] for p in PERIODS}
     results, differences, notes = [], [], {}
     for window, qs in windows.items():
         if not qs:
@@ -1100,7 +1113,7 @@ def summarize(quarters=None, out_dir=OUT_DIR, log=print):
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "quarters": quarters,
         "windows": windows,
-        "paper_sample_quarters": list(PAPER_SAMPLE_QUARTERS),
+        "periods": {p: list(PERIODS[p]["quarters"]) for p in PERIODS},
         "notes": notes,
         "inputs": {
             q: {

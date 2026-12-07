@@ -1,12 +1,16 @@
-% How we judge a replication: tolerances fixed before seeing results, and a
-% summary of every replicated output against the paper.
+% How we judge a replication and an update: tolerances fixed before seeing
+% results, a summary of every replicated output against the paper, and a
+% summary of every updated output against our replication.
 \section{Replication Approach}
 \label{sec:replication-approach}
 
-The paper's values are read from the vector graphics of its figures, so they
-are exact up to the precision of the PDF. Before computing our results we fixed
-a tolerance for each output, recorded in Table~\ref{tab:tolerances} and in the
-unit tests that compare our numbers with the paper's.
+\subsection{Replication}
+The replication uses the data of \ReplicationPeriod{} only, and each output is
+compared with the paper's. The paper's values are read from the vector
+graphics of its figures, so they are exact up to the precision of the PDF.
+Before computing our results we fixed a tolerance for each output, recorded in
+Table~\ref{tab:tolerances} and in the unit tests that compare our numbers with
+the paper's.
 
 \placeholder{Why these tolerances: different holdings data (S12 rather than
 FactSet), sampling error of each benchmark, and the date they were fixed.}
@@ -20,3 +24,19 @@ Paper}{\placeholder{takeaway: how many match within tolerance, and which do
 not.}}{One row per figure or table: our value, the paper's value, the
 difference, and whether it is within the tolerance of
 Table~\ref{tab:tolerances}. Written by the code.}
+
+\subsection{Update}
+The update recomputes every replicated output on the data of
+\UpdatePeriod{}, which the paper did not see. There is no paper value to match,
+so we ask whether the paper's conclusions hold: whether the ranking of models
+is the same, and whether the scores stay within the sampling error of our
+replication.
+
+\placeholder{The criteria, fixed before seeing the update: e.g.\ same ranking
+of the models, and each score within its bootstrap band of the replication.}
+
+\PendingTable{tab:update-summary}{Every Updated Output Against Our
+Replication}{\placeholder{takeaway: which results hold in the update and which
+do not.}}{One row per figure or table: the replication value, the update value,
+the difference, and whether the ranking of models is the same. Written by the
+code.}

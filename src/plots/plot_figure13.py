@@ -18,7 +18,8 @@ FIGURE_DIR = OUTPUT_DIR/figures/figure13_managed_portfolio_high_dim/:
 
 Usage, from the project root:
 
-    uv run python src/plots/plot_figure13.py
+    uv run python src/plots/plot_figure13.py        # the replication
+    uv run python src/plots/plot_figure13.py --period update   # in <name>_update/
 """
 
 import argparse
@@ -32,7 +33,7 @@ import numpy as np
 from benchmarks.managed_portfolio import HIGH_DIMS, LABELS, OUT_DIR
 from plots import style
 from plots.plot_figure12 import Y_LABEL, Y_PAD, load_results, y_limits
-from settings import PAPER_CROSS_SECTION_QUARTER, config
+from settings import PAPER_CROSS_SECTION_QUARTER, PERIODS, config, output_name
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 OUT_NAME = "figure13_managed_portfolio_high_dim"
@@ -59,7 +60,7 @@ def figure_table(results, dims=HIGH_DIMS):
     return table.reset_index(drop=True)
 
 
-def plot(table, quarter, n_cases):
+def plot(table, quarter, n_cases, period="replication"):
     fig, ax = style.new_figure("lines")
     k = table["n_dimensions"].to_numpy()
     style.our_line(ax, k, table["mp"], COLORS["rs_l_min"], band=table["mp_se"])
@@ -80,7 +81,10 @@ def plot(table, quarter, n_cases):
         style.series_handle(COLORS["rs_l_min"]),
         style.series_handle(COLORS["ps_bert"]),
     ]
-    keys, key_labels = style.line_key_handles(quarter)
+    # The paper's lines are its values in its cross section, in every period.
+    keys, key_labels = style.line_key_handles(
+        PAPER_CROSS_SECTION_QUARTER, style.ours_label(period)
+    )
     style.legend(
         ax,
         handles + keys,
@@ -98,21 +102,28 @@ def plot(table, quarter, n_cases):
     return fig
 
 
-def run(quarter=PAPER_CROSS_SECTION_QUARTER, out_dir=OUT_DIR, output_dir=FIGURE_DIR):
+def run(out_dir=OUT_DIR, output_dir=None, period="replication"):
+    """Draw the figure for the period (a key of PERIODS), in its cross section,
+    in OUTPUT_DIR/figures/<name>/, where name is OUT_NAME with the suffix of
+    the period."""
+    quarter = PERIODS[period]["cross_section"]
+    name = output_name(OUT_NAME, period)
+    if output_dir is None:
+        output_dir = OUTPUT_DIR / "figures" / name
     results = load_results(quarter, out_dir)
     table = figure_table(results)
     n_cases = int(results.loc[results["status"].eq("estimated"), "n_cases"].max())
     table.insert(0, "quarter", quarter)
-    style.save_figure(plot(table, quarter, n_cases), table, output_dir, OUT_NAME)
+    style.save_figure(plot(table, quarter, n_cases, period), table, output_dir, name)
     return table
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--quarter", default=PAPER_CROSS_SECTION_QUARTER)
+    parser.add_argument("--period", choices=tuple(PERIODS), default="replication")
     args = parser.parse_args()
-    table = run(args.quarter)
-    print(f"Figure 13, {args.quarter}")
+    table = run(period=args.period)
+    print(f"Figure 13, {PERIODS[args.period]['cross_section']}")
     print(
         table[["n_dimensions", "mp", "mp_se", "paper_approx"]]
         .round(3)

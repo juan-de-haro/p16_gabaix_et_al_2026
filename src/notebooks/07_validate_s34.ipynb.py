@@ -42,6 +42,8 @@
 # before the check is run on the real data.
 
 # %%
+"""Outline planned checks for S34 institutional holdings and overlap with S12."""
+
 import pandas as pd
 
 pd.set_option("display.max_colwidth", None)

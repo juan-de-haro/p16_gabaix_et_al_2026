@@ -64,6 +64,15 @@
     \caption*{#3}
   \end{table}}
 
+% The update version of a replicated figure or table: the same output, over
+% the update period instead of the replication period. The pipeline writes it
+% to the folder of the replicated output with "_update" added, e.g.
+% _output/figures/figure03_rs_variance_explained_update/. #1: folder name of
+% the replicated output, #2: title, #3: takeaway. Label: fig:<name>_update or
+% tab:<name>_update.
+\newcommand{\UpdateFigure}[3]{\OutputFigure{#1_update}{#2}{#3}}
+\newcommand{\UpdateTable}[3]{\OutputTable{#1_update}{#2}{#3}}
+
 % A figure or table the pipeline does not write yet: a box saying what it will
 % show, with the same two captions. #1: label (fig:... or tab:...), #2: title,
 % #3: takeaway, #4: what it will show.
@@ -89,7 +98,26 @@
 
 %% Macros written by the code %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % One line per macro file, added by the pull request that writes it.
-\InputMacros{\PathToOutput/relative_valuation_report_macros.tex}
+\InputMacros{\PathToOutput/figures/figure05_relative_valuation/relative_valuation_macros.tex}
+\InputMacros{\PathToOutput/figures/figure07_relative_valuation_text/figure7_report_macros.tex}
+\InputMacros{\PathToOutput/sample_period_macros.tex}
+
+%% Sample periods %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% The report has two periods, and every benchmark section shows each output
+% twice, once for each:
+%  - Replication, \ReplicationPeriod: the paper's period. Time-averaged
+%    outputs average over all of it; single-quarter outputs use the paper's
+%    quarter, \PaperQuarter. Compared with the paper.
+%  - Update, \UpdatePeriod: the quarters after the paper. Time-averaged
+%    outputs average over all of it; single-quarter outputs use its last
+%    quarter, \UpdateQuarter. Compared with our replication.
+% The values come from settings.py, through a macro file written by the code
+% (sample_period_macros.tex). Until that file exists, the defaults below show
+% the agreed values as placeholders.
+\providecommand{\ReplicationPeriod}{\placeholder{2005Q1--2022Q4}}
+\providecommand{\PaperQuarter}{\placeholder{2022Q4}}
+\providecommand{\UpdatePeriod}{\placeholder{2023Q1--2025Q4}}
+\providecommand{\UpdateQuarter}{\placeholder{2025Q4}}
 
 \begin{document}
 
@@ -101,8 +129,9 @@
 
 \begin{abstract}
 \placeholder{100--150 words: what the paper does, what we replicated with S12
-data, whether the results match within our tolerances, whether they hold in the
-update through 2025, and the extension.}
+data over \ReplicationPeriod{}, whether the results match within our
+tolerances, whether they hold in the update over \UpdatePeriod{}, and the
+extension.}
 \end{abstract}
 
 \tableofcontents
@@ -113,7 +142,9 @@ update through 2025, and the extension.}
 \input{sections/data_and_pipeline}
 \input{sections/replication_approach}
 % Benchmark sections, in the order of the paper. Each has the same three
-% parts: method, replication, and update.
+% parts: method; replication (\ReplicationPeriod, every output of the paper
+% for that benchmark); and update (\UpdatePeriod, the same outputs again with
+% \UpdateFigure and \UpdateTable). The embeddings section has no update.
 \input{sections/embeddings}
 \InputSection{relative_valuation}{Relative Valuation}{sec:relative-valuation}
 \input{sections/return_comovement}

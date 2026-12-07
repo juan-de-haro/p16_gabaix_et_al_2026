@@ -11,7 +11,6 @@ from embeddings.make_rs_embeddings import MODELS
 from plots.plot_figure3 import (
     OUT_NAME,
     average_curves,
-    in_paper_window,
     load_components,
     run,
 )
@@ -49,15 +48,12 @@ def test_load_components_requires_same_quarters(tmp_path):
         load_components(tmp_path)
 
 
-def test_in_paper_window():
-    assert in_paper_window("2005Q1") and in_paper_window("2022Q4")
-    assert not in_paper_window("2004Q4") and not in_paper_window("2023Q1")
-
-
-def test_load_components_keeps_paper_window(tmp_path):
-    _write_components(tmp_path, ["2004Q4", "2005Q1", "2022Q4", "2023Q1"])
+def test_load_components_keeps_the_period(tmp_path):
+    _write_components(tmp_path, ["2004Q4", "2005Q1", "2022Q4", "2023Q1", "2025Q4"])
     components = load_components(tmp_path)
     assert sorted(components["label"].unique()) == ["2005Q1", "2022Q4"]
+    update = load_components(tmp_path, period="update")
+    assert sorted(update["label"].unique()) == ["2023Q1", "2025Q4"]
 
 
 def test_load_components_ignores_coverage_outside_window(tmp_path):
@@ -67,9 +63,9 @@ def test_load_components_ignores_coverage_outside_window(tmp_path):
     assert sorted(components["label"].unique()) == ["2022Q3", "2022Q4"]
 
 
-def test_load_components_requires_paper_window(tmp_path):
+def test_load_components_requires_the_period(tmp_path):
     _write_components(tmp_path, ["2023Q1", "2023Q2"])
-    with pytest.raises(ValueError, match="paper's sample period"):
+    with pytest.raises(ValueError, match="replication period"):
         load_components(tmp_path)
 
 
@@ -78,3 +74,10 @@ def test_run_writes_outputs(tmp_path):
     run(tmp_path / "emb", tmp_path / "out")
     for ext in ("png", "pdf", "csv"):
         assert (tmp_path / "out" / f"{OUT_NAME}.{ext}").exists()
+
+
+def test_run_names_the_update_after_its_period(tmp_path):
+    _write_components(tmp_path / "emb", ["2025Q4"])
+    run(tmp_path / "emb", tmp_path / "out", period="update")
+    for ext in ("png", "pdf", "csv"):
+        assert (tmp_path / "out" / f"{OUT_NAME}_update.{ext}").exists()

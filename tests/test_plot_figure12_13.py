@@ -80,17 +80,17 @@ def test_figure12_leaves_out_missing_models_with_a_warning(
 def test_figure12_writes_outputs(tmp_path, estimated):
     _write_results(tmp_path / "bench", estimated)
     if estimated:
-        plot_figure12.run("2022Q4", tmp_path / "bench", tmp_path / "fig")
+        plot_figure12.run(tmp_path / "bench", tmp_path / "fig")
     else:
         with pytest.warns(UserWarning, match="left out"):
-            plot_figure12.run("2022Q4", tmp_path / "bench", tmp_path / "fig")
+            plot_figure12.run(tmp_path / "bench", tmp_path / "fig")
     for ext in ("png", "pdf", "csv"):
         assert (tmp_path / "fig" / f"{plot_figure12.OUT_NAME}.{ext}").exists()
 
 
 def test_figure13_plots_the_high_dimensions(tmp_path):
     _write_results(tmp_path / "bench")
-    table = plot_figure13.run("2022Q4", tmp_path / "bench", tmp_path / "fig")
+    table = plot_figure13.run(tmp_path / "bench", tmp_path / "fig")
     assert table["n_dimensions"].tolist() == [4, 8, 16, 32, 64, 128]
     assert table["paper_approx"].notna().all()
     for ext in ("png", "pdf", "csv"):
@@ -138,3 +138,24 @@ def test_figures_are_not_clipped_outside_the_papers_axis(tmp_path, module):
 def test_missing_results_raise_a_clear_error(tmp_path):
     with pytest.raises(FileNotFoundError, match="managed_portfolio.py"):
         plot_figure12.load_results("2022Q4", tmp_path)
+
+
+def _legend_texts(fig):
+    return [t.get_text() for t in fig.axes[0].get_legend().get_texts()]
+
+
+def test_update_legends_keep_the_papers_quarter(tmp_path):
+    # The paper's values are those of its 2022Q4 cross section, whatever the
+    # quarter of the figure; in the update, our lines are "This update".
+    _write_results(tmp_path / "bench", estimated=OUTSIDE)
+    path = output_path("results", "2022Q4", tmp_path / "bench")
+    results = pd.read_parquet(path)
+    fig12 = plot_figure12.plot(plot_figure12.figure_table(results), "2025Q4", 1005)
+    assert "Paper, 2022Q4" in _legend_texts(fig12)
+    fig13 = plot_figure13.plot(
+        plot_figure13.figure_table(results), "2025Q4", 1005, "update"
+    )
+    texts = _legend_texts(fig13)
+    assert "Paper, 2022Q4" in texts
+    assert "This update" in texts
+    assert "This replication" not in texts

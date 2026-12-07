@@ -115,10 +115,14 @@ def test_left_out_is_read_from_a_run_and_from_a_summary(tmp_path):
     assert rvb.load_left_out(run) == {("rs_l", "embeddings", 10): "x"}
     summary = tmp_path / "summary.json"
     summary.write_text(
-        json.dumps({"left_out": {"paper": [entry | {"reason": "y"}], "sample": []}})
+        json.dumps(
+            {"left_out": {"replication": [entry | {"reason": "y"}], "update": []}}
+        )
     )
-    assert rvb.load_left_out(summary, "paper") == {("rs_l", "embeddings", 10): "y"}
-    assert rvb.load_left_out(summary, "sample") == {}
+    assert rvb.load_left_out(summary, "replication") == {
+        ("rs_l", "embeddings", 10): "y"
+    }
+    assert rvb.load_left_out(summary, "update") == {}
 
 
 def test_metadata_of_an_older_benchmark_says_to_rerun(tmp_path):

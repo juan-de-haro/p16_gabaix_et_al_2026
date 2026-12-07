@@ -16,10 +16,28 @@
 \end{itemize}
 
 \subsection{Sample}
-\placeholder{The three windows, as macros from settings: the full history
-(first--last quarter), the paper's window used for the time-averaged figures,
-and the cross section used for the single-quarter figures. Number of quarters,
-funds and firms after preprocessing.}
+The pipeline builds every quarter once, and the report reads them in two
+periods that do not overlap:
+\begin{itemize}
+  \item \textbf{Replication, \ReplicationPeriod{}.} The paper's period. As in
+    the paper, the outputs that average over quarters use all of it, and the
+    outputs of a single cross section use \PaperQuarter{}.
+  \item \textbf{Update, \UpdatePeriod{}.} The quarters after the paper. The
+    outputs that average over quarters use all of them, and the outputs of a
+    single cross section use the last one, \UpdateQuarter{}.
+\end{itemize}
+Table~\ref{tab:sample-periods} lists, for each output, the quarters it uses in
+each period.
+
+\placeholder{Number of quarters, funds and firms after preprocessing, in each
+period, as macros.}
+
+\PendingTable{tab:sample-periods}{The Quarters Behind Each Output, in the
+Replication and the Update}{\placeholder{takeaway: every output is computed
+on the same kind of sample in both periods, so the update is a like-for-like
+test.}}{One row per figure or table: whether it averages over quarters or uses
+one cross section, and the quarters it uses in the replication and in the
+update, with the number of funds and firms.}
 
 \subsection{Pipeline}
 The pipeline runs in four layers, each reading only from the one before:
