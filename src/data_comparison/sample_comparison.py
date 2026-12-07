@@ -246,7 +246,7 @@ RULES = [
     _rule(
         "Sample filters",
         "Sample period",
-        "2005Q1-2022Q4; 2022Q4 for the single-cross-section results (Sec. 5.1, 7)",
+        "2002Q1-2022Q4; 2022Q4 for the single-cross-section results (Sec. 5.1, 7)",
         (
             PERIOD_STATUS,
             f"{SAMPLE}, the sample quarters inside the paper's window "

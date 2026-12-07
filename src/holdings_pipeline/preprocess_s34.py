@@ -16,7 +16,7 @@ window, PAPER_SAMPLE_QUARTERS (2005Q1-2022Q4). preprocess.py builds every sample
 quarter for S12; the extension stops at the paper's window so that its averages
 are over the same quarters as the paper's and as Figure 5 (the `paper` window of
 run_relative_valuation.py), and so that the S34 pull stays within the quarters
-of the committed S34 history (2005Q1-2025Q4). Two inputs differ from S12:
+of the committed S34 history (2002Q1-2025Q4). Two inputs differ from S12:
 
 - log_h, the log dollar holding, is added to the holdings: the S12 cleaning
   writes it, the S34 cleaning does not, and the RS embeddings need it.

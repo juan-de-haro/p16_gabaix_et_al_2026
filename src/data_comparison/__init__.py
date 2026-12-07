@@ -10,12 +10,12 @@ asks how far these two sources stand in for the paper's data.
 Quarters: every part uses the compared quarters, QUARTERS in
 holdings_pipeline/preprocess_s34.py: the sample quarters (START_DATE to END_DATE
 in settings.py) inside the paper's window, PAPER_SAMPLE_QUARTERS, so
-2005Q1-2022Q4 with the committed sample of 2005Q1-2025Q4: the update after the
+2002Q1-2022Q4 with the committed sample of 2002Q1-2025Q4: the update after the
 paper's sample period is left out. The averages are then over the paper's
 quarters, as in the `paper` window of the team's relative valuation benchmark
 (Figure 5). Two exceptions:
 - The coverage figure spans the full history of the tables committed to design/,
-  2002Q1-2025Q4 for S12 and 2005Q1-2025Q4 for S34; a shaded band marks the
+  2002Q1-2025Q4 for S12 and 2002Q1-2025Q4 for S34; a shaded band marks the
   update.
 - The overlap audit covers only the compared quarters inside the S12TYPE5
   mapping window (2021Q1-2023Q4), so 2021Q1-2022Q4.
