@@ -161,7 +161,7 @@ else:
 # edit these two lines and commit the change.
 # S12 builds each covered quarter; downstream pilot tasks can select a quarter.
 FIXED_SETTINGS = {
-    "START_DATE": datetime(2002, 1, 1),
+    "START_DATE": datetime(2005, 1, 1),
     "END_DATE": datetime(2025, 12, 31),
 }
 

@@ -36,6 +36,26 @@ name = "Smaller OpenAI embeddings: truncation, the API and PCA (Figure 7)"
 description = "Why Figure 7 reduces the 3,072-dimensional OpenAI embeddings to 4 and 10 dimensions; why asking the API for K dimensions, the paper's method, is the same as truncating, which is what Figure 7 does; and why PCA, a diagnostic, scores higher."
 path = "_output/notebooks/03_openai_embedding_dimensions.ipynb"
 
+[notebooks.04_validate_crsp]
+name = "Data validation: CRSP"
+description = "The checks of the CRSP monthly file and the firm-month table against identities, filter counts, CRSP's own index and coverage through time. Placeholder: the checks are listed, the exhibits are still to be built."
+path = "_output/notebooks/04_validate_crsp.ipynb"
+
+[notebooks.05_validate_jkp]
+name = "Data validation: JKP"
+description = "The checks of the JKP firm characteristics: one row per firm-quarter, market equity against our CRSP market cap, the universe filter counts and coverage. Placeholder: the checks are listed, the exhibits are still to be built."
+path = "_output/notebooks/05_validate_jkp.ipynb"
+
+[notebooks.06_validate_s12]
+name = "Data validation: S12"
+description = "The checks of the S12 fund holdings: the 15 checks of every quarter, filter counts, the sample against WRDS and the paper, and coverage 2002Q1-2025Q4. Placeholder: the checks are listed, the exhibits are still to be built."
+path = "_output/notebooks/06_validate_s12.ipynb"
+
+[notebooks.07_validate_s34]
+name = "Data validation: S34"
+description = "The checks of the S34 13F holdings: filter counts, ownership, overlap with S12 and coverage through time. Placeholder: the checks are listed, the exhibits (PRs #9 and #39) are still to be added."
+path = "_output/notebooks/07_validate_s34.ipynb"
+
 [dataframes]
 
 [dataframes.return_comovement_results]
