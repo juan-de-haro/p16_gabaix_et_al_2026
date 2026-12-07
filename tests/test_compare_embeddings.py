@@ -1,3 +1,5 @@
+"""Test embedding dimensions, common firm samples and placebos using synthetic firms."""
+
 import numpy as np
 import pandas as pd
 import pytest
