@@ -1,0 +1,28 @@
+{
+  "checked_date_chicago": "2026-12-06",
+  "source_definitions": {
+    "s12": "tfn.s12 raw holdings rows by report date before deduplication",
+    "jkp": "contrib_global_factor.global_factor, excntry = USA and source_crsp = 1, evaluated at the quarter-end month",
+    "crsp_names": "crsp.stocknames_v2 non-null CUSIP intervals overlapping the interval from five calendar days before quarter end through quarter end"
+  },
+  "last_jkp_month": "2025-12-31",
+  "last_crsp_name_interval_end": "2025-12-31",
+  "quarters": {
+    "2026Q1": {
+      "raw_s12_rows": 4344601,
+      "quarter_end_jkp_rows": 0,
+      "eligible_crsp_name_intervals": 0
+    },
+    "2026Q2": {
+      "raw_s12_rows": 0,
+      "quarter_end_jkp_rows": 0,
+      "eligible_crsp_name_intervals": 0
+    },
+    "2026Q3": {
+      "raw_s12_rows": 0,
+      "quarter_end_jkp_rows": 0,
+      "eligible_crsp_name_intervals": 0
+    }
+  },
+  "2026Q4_status": "Quarter had not ended by the check date."
+}
