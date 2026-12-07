@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from chart_html import write_chart_html
 from holdings_pipeline import pull_crsp
 from holdings_pipeline import s12_extract as s12_source
 from holdings_pipeline.s12_history import OUTPUT_FILES, QUARTERS, YEARS, summarize
@@ -909,10 +910,15 @@ def task_return_comovement():
 
 
 def figure_targets(name):
-    """The files a figure script writes: <name>.{png,pdf,csv} in its folder."""
+    """The files of a figure: <name>.{png,pdf,csv,html} in its folder.
+
+    The script writes the first three; task_figures then writes <name>.html,
+    the PNG in a page, which is the chart chartbook.toml declares (ChartBook
+    shows a chart as HTML).
+    """
     return [
         Path(OUTPUT_DIR) / "figures" / name / f"{name}.{ext}"
-        for ext in ("png", "pdf", "csv")
+        for ext in ("png", "pdf", "csv", "html")
     ]
 
 
@@ -956,6 +962,7 @@ def legacy_valuation_snapshot():
     scripts = [
         Path("src/benchmarks/relative_valuation/convert_legacy_report.py"),
         Path("src/benchmarks/relative_valuation/report_macros.py"),
+        Path("src/chart_html.py"),
     ]
     digest = hashlib.sha256()
     for path in inputs + scripts:
@@ -977,9 +984,7 @@ def task_legacy_valuation_snapshot():
         "figure05_relative_valuation",
         "figure06_relative_valuation_emb_plus_chars",
     )
-    targets = [
-        dest / f"{name}.{ext}" for name in names for ext in ("csv", "pdf", "png")
-    ]
+    targets = [dest / target.name for name in names for target in figure_targets(name)]
     targets += [
         dest / name
         for name in (
@@ -1013,7 +1018,8 @@ def task_figures():
     Each subtask is named after its folder in _output/figures/: the
     replication's after the figure (figures:figure03_rs_variance_explained),
     the update's with "_update" added (figures:figure03_rs_variance_explained_update),
-    and runs the figure's script with --period (PERIODS in settings.py).
+    and runs the figure's script with --period (PERIODS in settings.py). After
+    the script, it writes <name>.html, the PNG in a page (src/chart_html.py).
     """
     from benchmarks.managed_portfolio import output_path as mp_output_path
     from benchmarks.relative_valuation.run_relative_valuation import (
@@ -1124,7 +1130,8 @@ def task_figures():
                 and module in (plot_figure5, plot_figure6)
             ):
                 _, dest, _ = snapshot
-                files = [f"{name}.{ext}" for ext in ("png", "pdf", "csv")]
+                targets = figure_targets(name)
+                files = [target.name for target in targets]
                 installer = (
                     "src/benchmarks/relative_valuation/install_legacy_snapshot.py"
                 )
@@ -1143,7 +1150,7 @@ def task_figures():
                         ]
                     ],
                     "file_dep": [*(dest / file for file in files), installer],
-                    "targets": figure_targets(name),
+                    "targets": targets,
                     "uptodate": [
                         partial(
                             legacy_outputs_match,
@@ -1158,8 +1165,11 @@ def task_figures():
             yield {
                 "name": name,
                 "doc": f"{module.__doc__.splitlines()[0]} ({period})",
-                "actions": [[sys.executable, script(module), "--period", period]],
-                "file_dep": file_dep + [script(module), STYLE],
+                "actions": [
+                    [sys.executable, script(module), "--period", period],
+                    (write_chart_html, [figure_targets(name)[0]]),
+                ],
+                "file_dep": file_dep + [script(module), STYLE, "src/chart_html.py"],
                 "targets": figure_targets(name),
                 "clean": True,
             }
@@ -1775,7 +1785,7 @@ def task_run_notebooks():
     for notebook in notebook_tasks.keys():
         pyfile_path = Path(notebook_tasks[notebook]["path"])
         notebook_path = pyfile_path.with_suffix("")  # strips .py, leaves .ipynb
-        notebook_name = notebook_path.stem  # e.g. "01_example_notebook_interactive"
+        notebook_name = notebook_path.stem  # e.g. "06_validate_s12"
         state = notebook_tasks[notebook]["state"]
         yield {
             "name": notebook,
@@ -2256,21 +2266,27 @@ def task_compile_latex_docs():
     }
 
 
-sphinx_targets = [
-    "./docs/index.html",
-]
+sphinx_targets = ["./docs/index.html", "./docs/index.json", "./docs/searchindex.js"]
 
 
 def task_build_chartbook_site():
-    """Compile Sphinx Docs"""
-    notebook_scripts = [
-        Path(notebook_tasks[notebook]["path"]) for notebook in notebook_tasks.keys()
-    ]
+    """Render the public catalog again when an approved input changes."""
+    import tomllib
+
+    manifest = Path("chartbook.toml")
+    with manifest.open("rb") as stream:
+        public = tomllib.load(stream)
+    # Only concrete public paths are registered. The research inventory and
+    # licensed inputs must not be direct inputs to the documentation renderer.
     file_dep = [
-        "./README.md",
-        "./chartbook.toml",
-        FROZEN_VALUATION_HTML,
-        *notebook_scripts,
+        manifest,
+        Path("README.md"),
+        *sorted(p for p in Path("docs_src").rglob("*") if p.is_file()),
+        *(
+            Path(entry["path"])
+            for kind in ("dataframes", "charts", "notebooks")
+            for entry in public.get(kind, {}).values()
+        ),
     ]
 
     return {
@@ -2279,7 +2295,23 @@ def task_build_chartbook_site():
         ],  # Use docs as build destination
         "targets": sphinx_targets,
         "file_dep": file_dep,
+        # Every task that writes an output declared in chartbook.toml: the site
+        # checks that they exist, so running this task alone builds them first
+        # (the up-to-date ones are skipped).
         "task_dep": [
+            "s12",
+            "jkp",
+            "firm_monthly",
+            "preprocess",
+            "rs_embeddings",
+            "rs_l_embeddings",
+            "placebo_embeddings",
+            "text_embeddings",
+            "relative_valuation",
+            "return_comovement",
+            "managed_portfolio",
+            "figures",
+            "tables",
             "run_notebooks",
         ],
         "clean": True,

@@ -30,6 +30,9 @@ result means for trusting the results.
 | **S12** (mutual fund holdings) | Every embedding | `exists` — 15 pytest checks on saved data (`tests/test_validation_s12.py`), including independent WRDS row counts and reconciliation of ownership flags with the known exceptions. The build records its own quarterly checks in `validation.json`. | Comparison with the paper’s sample, filter-count and coverage exhibits | [06. S12](<project:/cb/notebooks/juan-de-haro--p16_gabaix_et_al_2026/06_validate_s12.ipynb>) |
 | **S34** (13F holdings) | The data-comparison extension | Minimum share kept by each filter (`tests/test_validation_s34.py`); counts after each step, coverage through time and the overlap with S12 (`tests/test_validation_sample_counts.py`, `test_validation_coverage_history.py`, `test_validation_overlap.py`) | Ownership <= 100% | [07. S34](<project:/cb/notebooks/juan-de-haro--p16_gabaix_et_al_2026/07_validate_s34.ipynb>) |
 
+The tables of the S12 checks, run on every quarter, are on
+[Validation of the S12 sample](data_validation/s12.md).
+
 ## Where each check lives
 
 | | Where |
@@ -39,3 +42,9 @@ result means for trusting the results.
 | Second-source data (never committed or published) | `_data/benchmarks/<dataset>/` |
 | Notebooks (tables, figures, captions) | `src/notebooks/04_validate_crsp.ipynb.py` ... `07_validate_s34.ipynb.py` |
 | Report section | `reports/sections/data_validation.tex` |
+
+```{toctree}
+:hidden:
+
+data_validation/s12
+```

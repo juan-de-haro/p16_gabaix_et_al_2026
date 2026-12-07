@@ -373,8 +373,6 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
 - `src/notebooks/`: the ChartBook notebooks, as jupytext sources
   (`NN_name.ipynb.py`), built into `_output/notebooks/`; how to write one is in
   [src/notebooks/README.md](src/notebooks/README.md).
-- `src/notebooks/01_example_notebook_interactive.ipynb.py`: the template's
-  example ChartBook notebook, kept as a starting point. It uses synthetic data.
 - `design/`: design notes and handoff documents.
 - `data_manual/`: hand-curated inputs that cannot be recreated; tracked in Git.
 - `reports/`: the project report, `report.tex`, with one file per section in
@@ -396,14 +394,42 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
   `pull_`; functions that read data already cached in `_data/` start with
   `load_` (e.g. `load_raw_table` in `src/holdings_pipeline/pull_s12.py`).
 
+## Building with ChartBook
+
+The public site uses the repository's root `chartbook.toml`. It lists
+quarterly validation counts, benchmark summaries, plotted aggregate values,
+charts, and research notebooks 02–08. ChartBook 0.6.0 embeds a sample of
+each registered dataframe in its HTML and indexes. A WRDS licence label alone
+does not hide those values.
+
+```bash
+uv run chartbook run --check        # validate the public manifest
+uv run chartbook run                # run the project's default doit tasks
+uv run doit build_chartbook_site    # build the website locally
+```
+
+The named scripts `uv run chartbook run paper`, `uv run chartbook run docs`
+and `uv run chartbook run test` run `doit compile_latex_docs`,
+`doit build_chartbook_site` and `doit run_pytest`. The pipeline still writes
+licensed research tables to the normal local data directory. Their paths and
+schemas are recorded in the [catalog inventory](design/public_chartbook_catalog.md).
+Researchers who need the full ChartBook catalog can use
+[`config/chartbook-internal.toml`](config/chartbook-internal.toml) as
+`chartbook.toml` **in a separate local checkout** with authorized access to
+the data. Keep that checkout, its snapshots and any rendered site private.
+
 ## Documentation site (ChartBook)
 
-The site is published at
+The published site is at
 <https://juan-de-haro.github.io/p16_gabaix_et_al_2026-site/>.
 
-`uv run doit build_chartbook_site` (or `uv run chartbook docs build -f`)
-builds the site into `docs/`. That folder is generated and ignored by Git, so
-never edit it: every build replaces it.
+From a checkout with the required inputs, run `uv run doit build_chartbook_site`
+to regenerate the notebook outputs and build the public site into `docs/`.
+Open `docs/index.html` to review it. The build takes no publishing action.
+To check the local build without publishing, run `uv run python src/public_site_check.py`.
+Use the build task after updating notebook sources or plotting helpers so that old
+executed notebooks do not carry forward. To exercise the public catalog with
+fictional private data, run `uv run pytest -q tests/test_public_chartbook.py`.
 
 ### Publishing the site
 
@@ -418,7 +444,8 @@ uv run doit build_chartbook_site
 uv run python src/publish_site.py
 ```
 
-`src/publish_site.py` replaces the site repository's contents with `docs/`,
+The publisher first checks the catalog, page and download paths, and notebook sources.
+If those checks pass, `src/publish_site.py` replaces the site repository's contents with `docs/`,
 commits, and pushes; Pages updates a minute or two later. Do not turn on
 GitHub Pages in this repository, and do not edit the site repository by hand.
 
@@ -429,26 +456,15 @@ The content comes from these sources:
 | To change | Edit |
 |---|---|
 | Title, description, contributors | `[project]` in `chartbook.toml` |
-| Home page | `README.md` (shown in full) |
+| Home page | `docs_src/home.md` |
 | Project notes (goals, data, methodology) | Markdown pages in `docs_src/site/`. A new page must also be listed in a `toctree` (`index_toc.md` or `project_overview.md`). |
 | Dataframes, charts, notebooks | An entry in `chartbook.toml`, plus a page in `docs_src/dataframes/` or `docs_src/charts/` |
 
-To add a dataframe or chart, declare it in `chartbook.toml` and write its page:
-
-```toml
-[dataframes.holdings_s12]
-name = "S12 holdings, 2022Q4"
-description = "Clean S12 fund holdings for the final quarter of the sample"
-path = "_data/clean/s12/2022Q4/holdings_s12.parquet"
-docs_path = "./docs_src/dataframes/holdings_s12.md"
-
-[charts.my_chart]
-name = "My chart"
-description = "One-line summary"
-dataframe = "holdings_s12"           # key of the dataframe it plots
-path = "./_output/my_chart.html"     # charts must be HTML (e.g. Plotly)
-docs_path = "./docs_src/charts/my_chart.md"
-```
+Add only reviewed model-, quarter- or period-level outputs to the public
+manifest. For a dataframe, check the row grain and every column before
+registration. For a chart or notebook, also check its embedded interactive
+payload and downloadable sources. Document restricted tables on the static
+data pages without registering their physical paths in the public manifest.
 
 To add a notebook, follow [src/notebooks/README.md](src/notebooks/README.md).
 Declared files are written by the pipeline (`doit`), not by ChartBook.

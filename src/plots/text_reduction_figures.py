@@ -52,11 +52,16 @@ def name_group(name):
     return "Other"
 
 
+MIN_GROUP_FIRMS = 10
+
+
 def three_views(cohere, names):
-    """The Cohere vectors in 2 dimensions by truncation, PCA and UMAP,
-    coloured by a keyword in the firm's name."""
+    """Mean 2-D position for each broad name group and reduction.
+
+    Plotly serializes every point and hover field in the downloadable notebook.
+    Construct each trace from group means, omitting groups below ten firms.
+    """
     groups = np.array([name_group(n) for n in names])
-    names = np.asarray(names)
     views = {
         "Truncation: first 2 coordinates": cohere[:, :2],
         "PCA: first 2 components": reduce_text(cohere, "pca", 2),
@@ -66,19 +71,18 @@ def three_views(cohere, names):
         rows=1, cols=3, subplot_titles=list(views), horizontal_spacing=0.05
     )
     for col, xy in enumerate(views.values(), start=1):
-        # "Other" first, so the named groups are drawn on top.
         for group in ["Other", *NAME_GROUPS]:
             mask = groups == group
+            if mask.sum() < MIN_GROUP_FIRMS:
+                continue
+            x, y = xy[mask].mean(axis=0)
             fig.add_trace(
-                go.Scattergl(
-                    x=xy[mask, 0],
-                    y=xy[mask, 1],
+                go.Scatter(
+                    x=[x],
+                    y=[y],
                     mode="markers",
-                    marker=dict(
-                        size=4 if group == "Other" else 5, color=GROUP_COLORS[group]
-                    ),
-                    text=names[mask],
-                    hovertemplate="%{text}<extra>" + group + "</extra>",
+                    marker=dict(size=10, color=GROUP_COLORS[group]),
+                    hovertemplate=group + " mean<extra></extra>",
                     name=group,
                     legendgroup=group,
                     showlegend=col == 1,
@@ -90,8 +94,7 @@ def three_views(cohere, names):
     fig.update_yaxes(showticklabels=False)
     fig.update_layout(
         template=TEMPLATE,
-        title="The Cohere vectors in 2 dimensions, three ways "
-        "(colour: keyword in the name)",
+        title="Mean position by firm-name group and reduction",
         height=480,
         legend=dict(orientation="h", y=-0.08),
     )
@@ -160,45 +163,21 @@ def rv_by_reduction(
     return fig
 
 
-def api_vs_truncation(api, truncated, names):
-    """Every coordinate of every firm: the API's K-dimensional vector against
-    the truncated one, one colour per K, with the 45-degree line.
-
-    api, truncated: {K: firms x K}; names: the firms, in the same order.
-    """
-    names = np.asarray(names)
+def api_vs_truncation(api, truncated):
+    """Mean absolute coordinate difference across all firms, one bar per K."""
     fig = go.Figure()
-    for k in api:
-        firm = np.repeat(names, k)
-        dim = np.tile(np.arange(k), len(names))
-        fig.add_trace(
-            go.Scattergl(
-                x=truncated[k].ravel(),
-                y=api[k].ravel(),
-                mode="markers",
-                marker=dict(size=3, color=K_COLORS[k], opacity=0.4),
-                customdata=np.column_stack([firm, dim]),
-                hovertemplate="%{customdata[0]}<br>dimension %{customdata[1]}<br>"
-                "truncation %{x:.4f}<br>API %{y:.4f}<extra></extra>",
-                name=f"K = {k}",
-            )
-        )
+    dimensions = [k for k in api if len(api[k]) >= MIN_GROUP_FIRMS]
     fig.add_trace(
-        go.Scatter(
-            x=[-1, 1],
-            y=[-1, 1],
-            mode="lines",
-            line=dict(color=INK, dash="dot", width=1),
-            name="45° line",
-            hoverinfo="skip",
+        go.Bar(
+            x=[f"K = {k}" for k in dimensions],
+            y=[float(np.abs(api[k] - truncated[k]).mean()) for k in dimensions],
+            marker_color=[K_COLORS[k] for k in dimensions],
+            hovertemplate="%{x}<br>Mean absolute difference: %{y:.4g}<extra></extra>",
         )
     )
     fig.update_layout(
         template=TEMPLATE,
-        title="Each coordinate of each firm: the API at K dimensions vs truncation",
-        xaxis=dict(title="truncation of the saved 3,072 dimensions", range=[-1, 1]),
-        yaxis=dict(title="API at K dimensions", range=[-1, 1], scaleanchor="x"),
-        height=600,
-        width=650,
+        title="Difference between the API and truncated coordinates",
+        yaxis=dict(title="Mean absolute difference", rangemode="tozero"),
     )
     return fig

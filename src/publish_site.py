@@ -22,6 +22,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from public_site_check import validate_public_site
+
 SITE_REPO = "https://github.com/juan-de-haro/p16_gabaix_et_al_2026-site.git"
 SITE_URL = "https://juan-de-haro.github.io/p16_gabaix_et_al_2026-site/"
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -66,6 +68,11 @@ def main():
             "docs/index.html not found. Build the site first:\n"
             "    uv run doit build_chartbook_site"
         )
+
+    try:
+        validate_public_site(DOCS_DIR, BASE_DIR)
+    except (ValueError, OSError, KeyError) as exc:
+        sys.exit(f"Public site check failed before any push: {exc}")
 
     with tempfile.TemporaryDirectory() as tmp:
         site = Path(tmp) / "site"
