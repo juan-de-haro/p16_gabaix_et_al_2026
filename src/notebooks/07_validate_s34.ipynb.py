@@ -28,7 +28,7 @@
 # tables and the filter log are in `_data/clean/s34/`; the history,
 # 2002Q1-2025Q4, is in `design/s34_history/`. The exhibits below are the
 # extension's (PR #39). The filter counts and the overlap read its outputs
-# (`uv run doit data_comparison`, also part of the default run); the coverage
+# (`uv run doit data_comparison`, not part of the default run); the coverage
 # figure reads the committed history tables, so it needs no WRDS data. Without
 # the extension's outputs, the sections that read them say so and are skipped.
 #

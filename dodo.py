@@ -1757,6 +1757,10 @@ def task_sample_period_macros():
 
 def task_compile_latex_docs():
     """Compile the project report, reports/report.tex, to a PDF."""
+    import hashlib
+
+    from doit.tools import config_changed
+
     from data_comparison import (
         coverage_history,
         overlap_audit,
@@ -1775,10 +1779,16 @@ def task_compile_latex_docs():
         "./reports/bibliography.bib",
     ]
     # The extension's tables, figures and captions that sections/data_comparison.tex
-    # reads: the .tex and .pdf outputs of its tasks, so doit builds them first and
-    # recompiles the report when they change.
-    extension = [
-        module.OUT_DIR / name
+    # reads: the .tex and .pdf outputs of its tasks. They are not file_deps: the
+    # extension needs S34, which the default run leaves out, so doit would run it
+    # to build the report. With config_changed, the report is compiled again when
+    # the extension is run or its outputs are deleted, and never triggers it.
+    extension = {
+        name: (
+            hashlib.sha256((module.OUT_DIR / name).read_bytes()).hexdigest()
+            if (module.OUT_DIR / name).exists()
+            else "missing"
+        )
         for module in (
             sample_comparison,
             coverage_history,
@@ -1787,7 +1797,7 @@ def task_compile_latex_docs():
         )
         for name in module.OUTPUT_FILES
         if name.endswith((".tex", ".pdf"))
-    ]
+    }
     yield {
         "name": "report",
         "actions": [
@@ -1801,7 +1811,6 @@ def task_compile_latex_docs():
             RV_REPORT_MACROS,
             RV_FIGURE7_MACROS,
             SAMPLE_PERIOD_MACROS,
-            *extension,
             *[
                 OUTPUT_DIR / kind / n / f"{n}.{ext}"
                 for period in PERIODS
@@ -1812,6 +1821,7 @@ def task_compile_latex_docs():
                 for n in (output_name(name, period) for name in names)
             ],
         ],
+        "uptodate": [config_changed(extension)],
         "targets": ["./reports/report.pdf"],
         "clean": True,
     }
