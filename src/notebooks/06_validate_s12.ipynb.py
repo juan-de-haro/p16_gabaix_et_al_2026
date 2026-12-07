@@ -73,8 +73,9 @@ checks
 # flagged firm and a previously listed firm that drops below the threshold
 # need investigation.
 #
-# The historical exhibit will show the build's check-by-quarter results from
-# this CSV separately from the pytest pilot reported below.
+# The full-sample pytest results are in
+# `design/s12_history/pytest_validation/quarterly_results.csv`. Each row
+# gives a quarter's coverage and the outcome of each of the 15 tests.
 
 # %% [markdown]
 # ## 2. Filter counts
@@ -109,13 +110,21 @@ checks
 # %% [markdown]
 # ## Findings
 #
-# The 2022Q4 pilot passed all 15 pytest checks on the saved files. The
-# 1,933,575 selected raw positions matched the independent WRDS count.
+# All 1,440 pytest cases passed on the saved files for 2002Q1–2025Q4.
+# Across 17 quarters, the 25 flagged company–quarter pairs matched the
+# existing list. No quarter gained or lost a flagged firm. The other
+# 79 quarters had no ownership flags. The company-level comparison is in
+# `design/s12_history/pytest_validation/ownership_reconciliation.csv`.
+# These firms remain flagged for economic review.
+#
+# The 2022Q4 pilot had 1,933,575 selected raw positions, exactly the
+# independent WRDS count for the quarter.
 # After cleaning there were 1,735,866 fund–firm positions. Five firms
 # exceeded the ownership threshold, all already listed. Matching the list
 # does not establish that their reported ownership is economically correct.
 #
 # In a scratch copy, adding one duplicate fund–firm row failed the key,
 # portfolio-weight and dollar-value checks. The original files were unchanged.
-# The pilot results apply to 2022Q4. Historical coverage exhibits, per-step
-# minimum retention rates and the comparison with the paper remain open.
+# The duplicate-row experiment applies to 2022Q4. The historical coverage
+# figure, per-step minimum retention rates and comparison with the paper
+# remain open.
