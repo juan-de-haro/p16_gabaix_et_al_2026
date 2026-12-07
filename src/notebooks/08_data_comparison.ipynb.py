@@ -31,12 +31,14 @@
 # This notebook reads the outputs that `uv run doit data_comparison` writes to
 # `OUTPUT_DIR/data_comparison/`, and computes nothing new: every number below
 # comes from those files, or from the history tables committed to `design/`.
-# The extension compares the quarters of our sample inside the paper's window,
-# 2005Q1–2022Q4, and leaves out the update after it. It is not part of the default `uv run doit`, since it pulls and
-# cleans S34 for each of those quarters; without its outputs, the sections that
-# read them are skipped.
+# The sample counts and the relative valuation comparison use the four quarters
+# of 2022, the year of the paper's cross section; the overlap audit covers
+# 2021Q1–2023Q4, and the coverage history the full history. Without the
+# extension's outputs, the sections that read them are skipped.
 
 # %%
+"""Show the outputs of the S12/S34 data-comparison extension."""
+
 import warnings
 
 import pandas as pd
@@ -231,8 +233,8 @@ else:
 # the S12 scores equal those of the team's relative valuation benchmark, as they
 # do when every S12 firm is also in S34.
 #
-# The first table averages over the compared quarters, the paper's window, and
-# the second shows each quarter. The notes under them say what the two standard
+# The first table averages over the four quarters of 2022, and the second shows
+# each quarter. The notes under them say what the two standard
 # errors mean.
 
 # %%

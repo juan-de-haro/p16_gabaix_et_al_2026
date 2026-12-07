@@ -6,8 +6,8 @@
 % Every table, the coverage caption and every number in them are written by the
 % extension's code (`uv run doit data_comparison`); this text states no number of
 % its own, and the share of quarters in which S12 leads comes from
-% source_comparison_findings.tex. The comparison covers the paper's window
-% (2005Q1-2022Q4); the statements marked TODO depend on the results and must be
+% source_comparison_findings.tex. The comparison covers the four quarters of
+% 2022; the statements marked TODO depend on the results and must be
 % checked after the rerun on the real data. A missing output shows a visible
 % DRAFT box, which must not survive into the submitted report.
 
@@ -39,12 +39,10 @@ could overlap if they were stacked (Section~\ref{sec:dc-overlap}), and whether
 fund-level holdings give better embeddings than 13F holdings, as the paper's
 footnote 10 reports (Section~\ref{sec:dc-valuation}).
 
-Every comparison uses the quarters of our sample (set in \texttt{settings.py})
-that lie inside the paper's window, 2005Q1--2022Q4, so that its averages are over the paper's quarters, as in the team's relative
-valuation benchmark; the update after the paper's sample period is left out. Only the
-coverage figure spans the full history, from history tables committed to the
-repository, and the overlap audit is further limited to the quarters for which
-the fund-to-manager mapping was pulled. The command \texttt{uv run doit
+The sample counts and the relative valuation comparison use the four quarters of
+2022, the year of the paper's cross section. The coverage figure spans the full
+history, from history tables committed to the repository, and the overlap audit
+covers the quarters for which the fund-to-manager mapping was pulled. The command \texttt{uv run doit
 data\_comparison} rebuilds every table and figure in this section.
 
 \subsection{The samples}
@@ -101,10 +99,8 @@ strategic collection feed, which adds mutual funds from outside North
 America.\footnote{WRDS, ``Ownership Data on WRDS'', June 2020, slides 12--13;
 WRDS, ``Thomson/Refinitiv Data Feed Change from Legacy SP to Strategic
 Collection in S12 Mutual Fund Holdings'', January 2023.} The shaded band
-marks the update after the paper's sample period, which the comparisons leave
-out. The compared quarters span both changes, so averages over them mix data of
-different quality. S12 also has unusually few funds in 2010Q3, a quarter inside
-the comparison. The two match rates in the figure
+marks the update after the paper's sample period. The compared quarters, those of
+2022, lie after both changes. S12 also has unusually few funds in 2010Q3. The two match rates in the figure
 have different denominators. For
 S12, they are the positions whose CUSIP the SQL pull has already found in the
 CRSP names table; for S34, all reported positions. A position whose CUSIP is not
@@ -174,13 +170,9 @@ dimensions capture only coarse common factors, which S34 estimates as well as
 S12, while more dimensions pick up the distinct styles of individual funds, which
 a 13F filing adds up across a manager's funds. Besides granularity, however, the
 two sources differ in coverage and in how Thomson Reuters builds them, so the gap
-measures the effect of the source as a whole. Each average of S12 $-$ S34 has
-two standard errors. The paired bootstrap ones are conditional on the fitted
-embeddings and ridge models, and treat the quarters as independent, so they
-understate the uncertainty. The Newey--West ones come from how much S12 $-$ S34
-moves from quarter to quarter, so they also reflect estimating the embeddings,
-fitting the ridge models and drawing the split, and they allow for the
-correlation of adjacent quarters.
+measures the effect of the source as a whole. The standard errors are
+conditional on the fitted embeddings and ridge models, and the average treats the
+quarters as independent, so they understate the uncertainty.
 
 \begin{table}[htbp]
   \centering\small
@@ -221,11 +213,9 @@ manager; and that the comparison covers every quarter, model and number of
 dimensions, with S12 scores that reconcile with the team's benchmark.
 
 The extension stops being reliable in four places. Its comparisons cover only
-the paper's window, not the update after 2022, and their averages pool quarters
-on both sides of the two Thomson Reuters changes. The
+the four quarters of 2022, not the paper's whole sample period. The
 overlap audit covers only the quarters of the mapping, and the mapping links only
-part of the S12 funds. The paired bootstrap standard errors are too small, for
-the reasons above, which the Newey--West ones address. And because the sources differ in more than
+part of the S12 funds. The standard errors are too small, for the reasons above. And because the sources differ in more than
 granularity, the comparison cannot attribute the S12 advantage to granularity
 alone. The natural next step would remove that last limit: add up the holdings of
 the S12 funds by their 13F manager, with the same mapping, and run the same

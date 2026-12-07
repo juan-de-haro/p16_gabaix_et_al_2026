@@ -74,10 +74,10 @@ def test_the_caption_places_the_update():
     assert p.update_sentence(update=()) == ""
 
 
-def test_the_update_follows_the_paper_window():
-    from settings import PAPER_SAMPLE_QUARTERS
+def test_the_update_is_the_update_period():
+    from settings import in_period
 
-    assert all(q > PAPER_SAMPLE_QUARTERS[1] for q in p.UPDATE)
+    assert p.UPDATE and all(in_period(q, "update") for q in p.UPDATE)
     assert not set(p.UPDATE) & set(p.COMPARED)
 
 

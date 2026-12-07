@@ -86,7 +86,7 @@ from benchmarks.relative_valuation.run_relative_valuation import (
 from data_comparison.s34_embeddings import output_paths as s34_embedding_paths
 from embeddings.make_rs_embeddings import file_sha256
 from holdings_pipeline.preprocess_s34 import QUARTERS
-from settings import PAPER_SAMPLE_QUARTERS, config
+from settings import REPLICATION_QUARTERS, config
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUT_DIR = Path(config("OUTPUT_DIR")) / "data_comparison"
@@ -465,7 +465,7 @@ def span_latex(quarters):
     follows it where the report inputs it."""
     first, last = min(quarters), max(quarters)
     text = first if first == last else f"the {len(quarters)} quarters {first}--{last}"
-    if (first, last) == tuple(PAPER_SAMPLE_QUARTERS):
+    if (first, last) == tuple(REPLICATION_QUARTERS):
         text += ", the paper's sample period"
     return text + "%\n"
 
