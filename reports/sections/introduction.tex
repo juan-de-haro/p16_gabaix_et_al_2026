@@ -1,0 +1,29 @@
+% Introduction: the paper, our assignment and a summary of what we found.
+\section{Introduction}
+\label{sec:introduction}
+
+\citet{gabaix2026embeddings} represent each firm by an \emph{asset embedding},
+a low-dimensional vector learned from the portfolio holdings of the investors
+who own it, and each investor by an \emph{investor embedding}. They compare
+several estimators (recommender systems, Word2Vec, transformer models, and
+embeddings of firms' text) on three benchmarks that need a single cross
+section of data: relative valuation, return comovement, and a managed
+portfolio prediction task.
+
+Our assignment was to replicate the paper's Figures 3--7 and 9--13 and its
+Table~2, to update them with data through \placeholder{last quarter}, and to
+deliver the extension agreed at the consultation (Section~\ref{sec:extension}).
+The paper uses FactSet holdings; we use Thomson Reuters S12 mutual fund
+holdings from WRDS.
+
+\placeholder{One paragraph with the main findings, every number a macro: how
+many of the replicated figures match within tolerance, whether the ranking of
+models holds in the update, and the extension's result.}
+
+The rest of the report describes the data and the pipeline
+(Section~\ref{sec:data}), how we judge a replication
+(Section~\ref{sec:replication-approach}), each benchmark in the paper's order
+(Sections~\ref{sec:embeddings}--\ref{sec:managed-portfolio}), the checks on
+the data (Section~\ref{sec:data-validation}), the extension
+(Section~\ref{sec:extension}), and what went well and what was hard
+(Section~\ref{sec:lessons}).

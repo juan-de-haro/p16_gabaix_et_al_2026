@@ -27,10 +27,12 @@ code (KNOWN_BREAKS):
   Thomson/Refinitiv builds S12 from its strategic collection feed, which covers
   mutual funds outside North America, instead of the legacy SP feed (WRDS 2023).
 
-A shaded band marks our sample (SAMPLE), START_DATE to END_DATE in settings.py.
+A shaded band marks the update: the sample quarters after the paper's sample
+period (PAPER_SAMPLE_QUARTERS), which the S12/S34 comparison leaves out.
 
 S12 also has unusually few funds in 2010Q3 (1,974, against about 5,300 to 5,500
-in the quarters around it), outside our sample. Until 2010Q2, most fund reports
+in the quarters around it), inside the paper's window and so inside the
+comparison. Until 2010Q2, most fund reports
 reached S12 only in later file vintages; from 2011Q1, almost all arrive in the
 quarter's own vintage. The later vintages add few 2010Q3 reports, consistent
 with the data quality issues that WRDS (2020) reports in the legacy SP feed
@@ -74,7 +76,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pandas as pd
 from matplotlib.figure import Figure
 
-from settings import config
+from holdings_pipeline.preprocess_s34 import QUARTERS
+from holdings_pipeline.pull_s34 import sample_quarters
+from settings import PAPER_SAMPLE_QUARTERS, config
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = Path(config("OUTPUT_DIR")) / "data_comparison"
@@ -111,9 +115,13 @@ KNOWN_BREAKS = {
 FIRM_LIMIT = 0.10  # largest change in the number of firms, as a share
 MATCH_LIMIT = 3.0  # largest change in the match rate, in percentage points
 MEASURES = ("investors", "firms", "match")
-# Our sample, START_DATE to END_DATE in settings.py: the caption says where it lies.
-SAMPLE = tuple(
-    str(q) for q in pd.period_range(config("START_DATE"), config("END_DATE"), freq="Q")
+# The quarters of the S12/S34 comparison (preprocess_s34.py).
+COMPARED = QUARTERS
+# The update, shaded: the sample quarters after the paper's sample period.
+UPDATE = tuple(
+    q
+    for q in sample_quarters()
+    if pd.Period(q, freq="Q") > pd.Period(PAPER_SAMPLE_QUARTERS[1], freq="Q")
 )
 
 
@@ -188,13 +196,22 @@ def _value(measure, x):
 LABELS = {"investors": "Investors", "firms": "Firms", "match": "Matched (%)"}
 
 
-def sample_sentence(sample=SAMPLE):
-    """Where our sample lies relative to the documented changes."""
-    years = sorted({q[:4] for q in sample})
+def update_sentence(update=UPDATE):
+    """Where the update (the shaded band) lies relative to the documented changes
+    and to the comparison; empty when the sample has no update."""
+    if not update:
+        return ""
+    years = sorted({q[:4] for q in update})
     span = years[0] if len(years) == 1 else f"{years[0]}-{years[-1]}"
-    if min(sample) <= max(q for _, q in KNOWN_BREAKS):
-        return f"Our sample ({span}, shaded) is not entirely after these changes."
-    return f"Our sample ({span}, shaded) lies after both changes."
+    if min(update) > max(q for _, q in KNOWN_BREAKS):
+        where = "lies after both changes"
+    else:
+        where = "is not entirely after these changes"
+    left_out = (
+        "" if set(update) & set(COMPARED) else " and is left out of the comparison"
+    )
+    band = f"The update after the paper's sample period ({span}, shaded)"
+    return f"{band} {where}{left_out}."
 
 
 def caption():
@@ -206,7 +223,7 @@ def caption():
         f"number of firms changes by less than {FIRM_LIMIT:.0%} and the match rate "
         f"by less than {MATCH_LIMIT:.0f} percentage points a quarter. The two match "
         "rates have different denominators, so only their changes over time are "
-        "comparable. " + sample_sentence()
+        "comparable. " + update_sentence()
     )
 
 
@@ -266,18 +283,18 @@ def figure(histories):
                 label=SOURCES[source][label_key],
             )
 
-    sample_label = f"Our sample ({SAMPLE[0]}-{SAMPLE[-1]})"
     for ax, measure in zip(axes, MEASURES):
         ax.set_title(titles[measure], fontsize=11)
         ax.grid(False)
-        ax.axvspan(
-            pd.Period(SAMPLE[0], freq="Q").start_time,
-            pd.Period(SAMPLE[-1], freq="Q").end_time,
-            color="0.55",
-            alpha=0.18,
-            linewidth=0,
-            label=sample_label if ax is axes[0] else None,
-        )
+        if UPDATE:
+            ax.axvspan(
+                pd.Period(UPDATE[0], freq="Q").start_time,
+                pd.Period(UPDATE[-1], freq="Q").end_time,
+                color="0.55",
+                alpha=0.18,
+                linewidth=0,
+                label=f"Update ({UPDATE[0]}-{UPDATE[-1]})" if ax is axes[0] else None,
+            )
 
         for quarter in sorted({q for _, q in KNOWN_BREAKS}):
             ax.axvline(

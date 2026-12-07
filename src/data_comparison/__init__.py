@@ -7,12 +7,18 @@ fund, and S34, the holdings of every 13F institution (banks, insurers, pension
 funds and hedge funds as well as fund managers), filer by filer. The extension
 asks how far these two sources stand in for the paper's data.
 
-Quarters: every part uses the sample period in settings.py (START_DATE to
-END_DATE, 2022Q1-2022Q4 as committed), with two exceptions.
-- The coverage figure spans the full history, 2002Q1-2025Q4 for S12 and
-  2005Q1-2025Q4 for S34, from the history tables committed to design/.
-- The overlap audit covers only the sample quarters inside the S12TYPE5 mapping
-  window, 2021Q1-2023Q4.
+Quarters: every part uses the compared quarters, QUARTERS in
+holdings_pipeline/preprocess_s34.py: the sample quarters (START_DATE to END_DATE
+in settings.py) inside the paper's window, PAPER_SAMPLE_QUARTERS, so
+2005Q1-2022Q4 with the committed sample of 2005Q1-2025Q4: the update after the
+paper's sample period is left out. The averages are then over the paper's
+quarters, as in the `paper` window of the team's relative valuation benchmark
+(Figure 5). Two exceptions:
+- The coverage figure spans the full history of the tables committed to design/,
+  2002Q1-2025Q4 for S12 and 2005Q1-2025Q4 for S34; a shaded band marks the
+  update.
+- The overlap audit covers only the compared quarters inside the S12TYPE5
+  mapping window (2021Q1-2023Q4), so 2021Q1-2022Q4.
 
 Part 1, the samples: how do our S12 and S34 samples differ from the paper's?
     sample_comparison.py   Table A (sample_rules): every data rule the paper
@@ -40,7 +46,9 @@ than 13F holdings, as footnote 10 of the paper reports?
     source_comparison.py   the relative valuation benchmark (Section 4.1) with
                            S12-only and S34-only embeddings, on the same firms,
                            target, split and placebo, averaged over the
-                           quarters and quarter by quarter. Besides
+                           compared quarters, with a Newey-West SE over the
+                           quarters, and quarter by quarter in the Markdown
+                           table. Besides
                            granularity, the sources differ in coverage, so the
                            result is the effect of the source as a whole.
 
@@ -51,8 +59,9 @@ to DATA_DIR/embeddings_s34/, and every table and figure to
 OUTPUT_DIR/data_comparison/.
 
 Run and check: `uv run doit data_comparison` builds the extension and the team's
-relative valuation that its checks read. The validation tests skip without the
-WRDS outputs, as in CI.
+relative valuation that its checks read. The extension is not in the default
+`doit` run, since it pulls and cleans S34 for every compared quarter. The
+validation tests skip without the WRDS outputs, as in CI.
 - tests/test_validation_sample_counts.py: in Table B, the counts never rise
   within a section, and the cleaning and preprocessing layers agree.
 - tests/test_validation_coverage_history.py: every quarter is there, no quarter

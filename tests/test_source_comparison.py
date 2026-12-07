@@ -135,3 +135,63 @@ def test_the_latex_summary_has_one_column_group_per_k(results):
     rs = results[results["model"].isin(sc.RS_VARIANTS)]
     assert latex.count(r"\multicolumn{3}{c}") == rs["n_dimensions"].nunique()
     assert "Placebo" in latex and "Chars" in latex
+
+
+def test_newey_west():
+    assert [sc.newey_west_lags(n) for n in (21, 24, 27, 72)] == [2, 2, 2, 3]
+    assert np.isnan(sc.newey_west_se(np.ones(sc.MIN_NW_QUARTERS - 1)))
+    rng = np.random.default_rng(1)
+    shocks, y = rng.normal(size=72), np.zeros(72)
+    for t in range(1, 72):  # positively autocorrelated, as adjacent quarters are
+        y[t] = 0.7 * y[t - 1] + shocks[t]
+    assert sc.newey_west_se(y) > y.std(ddof=1) / np.sqrt(len(y))
+
+
+@pytest.fixture(scope="module")
+def panel(results):
+    """The one-quarter results copied to 2009Q1-2012Q4, with S12 behind in 2012Q4."""
+    quarters = [str(q) for q in pd.period_range("2009Q1", "2012Q4", freq="Q")]
+    frames = []
+    for i, q in enumerate(quarters):
+        frame = results.assign(quarter=q)
+        rs = frame["model"].isin(RS_VARIANTS)
+        shift = -10.0 if q == "2012Q4" else 0.01 * i
+        frame.loc[rs, "difference"] = frame.loc[rs, "difference"] + shift
+        frames.append(frame)
+    return pd.concat(frames, ignore_index=True)
+
+
+def test_the_summary_averages_the_quarters(panel):
+    summary = sc.summarize(panel)
+    rs = summary[summary["model"].isin(RS_VARIANTS)]
+    first = panel[panel["model"].eq(RS_VARIANTS[0]) & panel["n_dimensions"].eq(1)]
+    row = rs[rs["model"].eq(RS_VARIANTS[0]) & rs["n_dimensions"].eq(1)].iloc[0]
+    assert row["n_quarters"] == 16
+    assert (row["first_quarter"], row["last_quarter"]) == ("2009Q1", "2012Q4")
+    assert np.isclose(row["difference"], first["difference"].mean())
+    assert np.isclose(row["s12_ahead"], 15 / 16)
+    assert row["difference_se_nw"] > 0
+    baselines = summary[~summary["model"].isin(RS_VARIANTS)]
+    assert baselines[["difference_se_nw", "s12_ahead"]].isna().all().all()
+
+
+def test_outputs_over_several_quarters(panel, tmp_path):
+    summary = sc.summarize(panel)
+    sc.write_outputs(panel, summary, tmp_path)
+    assert sorted(f.name for f in tmp_path.iterdir()) == sorted(sc.OUTPUT_FILES)
+    markdown = (tmp_path / "source_comparison.md").read_text()
+    assert "the 16 quarters 2009Q1 to 2012Q4" in markdown and " [" in markdown
+    latex = (tmp_path / "source_comparison.tex").read_text()
+    assert "[" in latex  # the Newey-West SE under S12 - S34
+    assert "Newey-West" in (tmp_path / "source_comparison_note.tex").read_text()
+
+
+def test_numbers_have_no_minus_sign_on_zero():
+    assert sc._fmt(-0.0004) == "0.000" and sc._fmt(-0.0006) == "-0.001"
+
+
+def test_the_note_explains_the_s12_ahead_column_only_when_asked():
+    quarters = [f"2010Q{i}" for i in range(1, 5)]
+    assert "S12 ahead" in sc.note(quarters) and "S12 ahead" not in sc.note(
+        quarters, ahead=False
+    )

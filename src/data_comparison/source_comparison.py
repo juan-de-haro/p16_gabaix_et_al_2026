@@ -17,10 +17,20 @@ sources and their difference, with paired bootstrap standard errors. These
 resample the test firms with the fitted embeddings and ridge models held fixed,
 so they are conditional on the fitted models and on the held-out firms: they
 leave out the uncertainty of estimating the embeddings, fitting the ridge
-models and drawing the split. The summary averages the quarters, as eq. (15)
-does, and its standard error treats the quarters as independent. The tables
-name the quarters they average, and S12 - S34 is also shown quarter by quarter,
-so one can see whether a single quarter drives the average. The placebo,
+models and drawing the split.
+
+The quarters are those of preprocess_s34.py: the sample quarters inside the
+paper's window, PAPER_SAMPLE_QUARTERS. The summary averages them, as eq. (15)
+does, so its window is the `paper` window of the team's benchmark (Figure 5).
+Each average of S12 - S34 has two standard errors. difference_se
+combines the quarters' paired bootstrap SEs as if the quarters were
+independent. difference_se_nw is the Newey-West SE of the mean of the quarterly
+differences, from how much they move from quarter to quarter: it also reflects
+what the bootstrap holds fixed (the embeddings, the ridge models and the split,
+which are drawn again each quarter) and allows for the correlation of adjacent
+quarters. s12_ahead is the share of quarters in which S12 scores higher. The
+Markdown output also shows S12 - S34 quarter by quarter, so one can see whether
+a few quarters drive an average. The placebo,
 Beta and the four characteristics are scored once: they use no embeddings, so
 they are the same for both sources.
 
@@ -36,11 +46,10 @@ Inputs, for each quarter:
          DATA_DIR/embeddings_s34/<model>/{asset,metadata}/<YYYYQn>.*
 Outputs, in OUTPUT_DIR/data_comparison/:
     source_comparison.parquet          one row per quarter, model and K
-    source_comparison_summary.parquet  the average over the quarters
+    source_comparison_summary.parquet  the average over the quarters, by model and K
     source_comparison.md               the summary table, then S12 - S34 by quarter
     source_comparison.tex              the summary table, one column group per K
     source_comparison_note.tex         its note, which names the quarters
-    source_comparison_by_quarter.tex   S12 - S34 by quarter
     source_comparison.png, .pdf        S12 and S34 bars by RS variant, at every K
 
 Usage (from the project root):
@@ -57,6 +66,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import pandas as pd
+import statsmodels.api as sm
 from matplotlib.figure import Figure
 from threadpoolctl import threadpool_limits
 
@@ -83,11 +93,11 @@ OUTPUT_FILES = (
     f"{NAME}.md",
     f"{NAME}.tex",
     f"{NAME}_note.tex",
-    f"{NAME}_by_quarter.tex",
     f"{NAME}.png",
     f"{NAME}.pdf",
 )
 N_BOOT = 1000
+MIN_NW_QUARTERS = 8  # with fewer quarters, no Newey-West SE
 FIRM_COLUMNS = KEY + ["me", "be"] + CHARS
 BASELINES = {"placebo_": "placebo", "beta": "beta", "characteristics_4": "chars"}
 
@@ -232,47 +242,111 @@ def compare_sources(
     return pd.DataFrame(rows)
 
 
+def newey_west_lags(n_quarters):
+    """Newey and West's (1994) rule for the number of lags: floor(4 (T/100)^(2/9))."""
+    return int(np.floor(4 * (n_quarters / 100) ** (2 / 9)))
+
+
+def newey_west_se(values):
+    """Newey-West SE of the mean of a quarterly series, given in time order.
+
+    NaN with fewer than MIN_NW_QUARTERS values, or with a missing value.
+    """
+    y = np.asarray(values, dtype=float)
+    if len(y) < MIN_NW_QUARTERS or np.isnan(y).any():
+        return np.nan
+    lags = newey_west_lags(len(y))
+    fit = sm.OLS(y, np.ones(len(y))).fit(cov_type="HAC", cov_kwds={"maxlags": lags})
+    return float(fit.bse[0])
+
+
+def _average(rows):
+    """One summary row: the average of one model and K over the quarters."""
+    rows = rows.sort_values("quarter")
+    rs = rows["model"].iloc[0] in RS_VARIANTS
+    se = rows["difference_se"]
+    return {
+        "first_quarter": rows["quarter"].iloc[0],
+        "last_quarter": rows["quarter"].iloc[-1],
+        "model": rows["model"].iloc[0],
+        "n_dimensions": rows["n_dimensions"].iloc[0],
+        "s12_rv": rows["s12_rv"].mean(),
+        "s34_rv": rows["s34_rv"].mean(),
+        "difference": rows["difference"].mean(),
+        "difference_se": (
+            np.sqrt((se**2).sum()) / len(se) if rs and se.notna().all() else np.nan
+        ),
+        "difference_se_nw": newey_west_se(rows["difference"]) if rs else np.nan,
+        "s12_ahead": rows["difference"].gt(0).mean() if rs else np.nan,
+        "n_firms": rows["n_firms"].mean(),
+        "n_quarters": len(rows),
+    }
+
+
 def summarize(results):
-    """Average over the quarters; the difference's SE assumes independent quarters."""
-    group = results.groupby(["model", "n_dimensions"], sort=False)
-    summary = group[["s12_rv", "s34_rv", "difference", "n_firms"]].mean()
-    summary["difference_se"] = group["difference_se"].apply(
-        lambda s: np.sqrt((s**2).sum()) / len(s) if s.notna().all() else np.nan
-    )
-    summary["n_quarters"] = group.size()
-    return summary.reset_index()
+    """The average over the quarters, one row per model and K (see the module
+    docstring)."""
+    if "difference_se" not in results:
+        results = results.assign(difference_se=np.nan)
+    groups = results.groupby(["model", "n_dimensions"], sort=False)
+    return pd.DataFrame([_average(group) for _, group in groups])
 
 
-def _difference(difference, se):
-    """S12 - S34 with its SE, blank for the baselines, which have no SE."""
-    return "" if np.isnan(se) else f"{difference:.3f} ({se:.3f})"
+def _fmt(x):
+    """Three decimals, without a minus sign on a value that rounds to zero."""
+    text = f"{x:.3f}"
+    return "0.000" if text == "-0.000" else text
+
+
+def _difference(difference, se, se_nw=np.nan):
+    """S12 - S34 (SE) [Newey-West SE], blank for the baselines, which have no SE."""
+    if np.isnan(se):
+        return ""
+    nw = "" if np.isnan(se_nw) else f" [{_fmt(se_nw)}]"
+    return f"{_fmt(difference)} ({_fmt(se)}){nw}"
+
+
+def _ahead(share):
+    return "" if np.isnan(share) else f"{share:.0%}"
 
 
 def _cells(row):
     return [
         LABELS.get(row.model, row.model),
         str(int(row.n_dimensions)),
-        f"{row.s12_rv:.3f}",
-        f"{row.s34_rv:.3f}",
-        _difference(row.difference, row.difference_se),
+        _fmt(row.s12_rv),
+        _fmt(row.s34_rv),
+        _difference(row.difference, row.difference_se, row.difference_se_nw),
+        _ahead(row.s12_ahead),
     ]
 
 
-HEADER = ["Model", "K", "S12", "S34", "S12 - S34 (SE)"]
+HEADER = ["Model", "K", "S12", "S34", "S12 - S34 (SE) [NW SE]", "S12 ahead"]
+AHEAD = " S12 ahead: the share of quarters in which S12 scores higher."
 BY_QUARTER_NOTE = (
     "S12 - S34 in each quarter, with its paired bootstrap SE over the test firms, "
     "conditional on the fitted embeddings and ridge models."
 )
 
 
-def note(quarters):
-    """The note of the summary table, naming the quarters that it averages."""
+def note(quarters, ahead=True):
+    """The note of the summary table, naming the quarters that it averages; with
+    ahead, it also explains the S12 ahead column."""
     first, last = min(quarters), max(quarters)
-    span = first if first == last else f"the {len(quarters)} quarters {first} to {last}"
+    n = len(quarters)
+    span = first if first == last else f"the {n} quarters {first} to {last}"
+    nw = (
+        "; in brackets, the Newey-West SE of the mean of the quarterly differences "
+        f"({newey_west_lags(n)} lags), which also reflects estimating the embeddings, "
+        "fitting the ridge models and drawing the split in each quarter"
+        if n >= MIN_NW_QUARTERS
+        else ""
+    )
     return (
-        f"Average over {span}. SE: paired bootstrap over the test firms, "
-        "conditional on the fitted embeddings and ridge models; the average over "
-        "quarters treats them as independent. Besides granularity (funds versus 13F "
+        f"Average over {span}. SE in parentheses: paired bootstrap over the test "
+        "firms, conditional on the fitted embeddings and ridge models; the average "
+        f"over quarters treats them as independent{nw}.{AHEAD if ahead else ''} "
+        "Besides granularity (funds versus 13F "
         "filers), the sources differ in coverage and in how Thomson Reuters builds "
         "them, so S12 - S34 is the effect of the source as a whole."
     )
@@ -294,54 +368,36 @@ def _markdown_table(header, rows):
     return lines + ["| " + " | ".join(row) + " |" for row in rows]
 
 
-def to_markdown(summary, results):
-    """The summary table, then S12 - S34 by quarter, one block per K."""
-    quarters = sorted(results["quarter"].unique())
-    lines = ["### Average over the quarters", ""]
-    lines += _markdown_table(HEADER, [_cells(r) for r in summary.itertuples()])
-    lines += ["", f"*{note(quarters)}*", "", "### S12 - S34 by quarter", ""]
-    table = by_quarter(results)
+def _blocks(table):
+    """The rows of a by-K table, with a bold K = ... row before each block."""
     rows = []
     for k, block in table.groupby(level="n_dimensions", sort=True):
         rows.append([f"**K = {k}**"] + [""] * len(RS_VARIANTS))
-        rows += [[q, *cells] for (_, q), cells in zip(block.index, block.to_numpy())]
-    header = ["Quarter", *(LABELS[m] for m in RS_VARIANTS)]
-    lines += _markdown_table(header, rows)
+        rows += [
+            [label, *cells] for (_, label), cells in zip(block.index, block.to_numpy())
+        ]
+    return rows
+
+
+def to_markdown(summary, results):
+    """The summary table, then S12 - S34 by quarter, one block per K."""
+    quarters = sorted(results["quarter"].unique())
+    variants = [LABELS[m] for m in RS_VARIANTS]
+    lines = ["### Average over the quarters", ""]
+    lines += _markdown_table(HEADER, [_cells(r) for r in summary.itertuples()])
+    lines += ["", f"*{note(quarters)}*", "", "### S12 - S34 by quarter", ""]
+    lines += _markdown_table(["Quarter", *variants], _blocks(by_quarter(results)))
     lines += ["", f"*{BY_QUARTER_NOTE}*"]
-    return "\n".join(lines) + "\n"
-
-
-def by_quarter_latex(results):
-    """S12 - S34 by quarter as a LaTeX tabular (booktabs), one block per K."""
-    table = by_quarter(results)
-    n_columns = 1 + len(RS_VARIANTS)
-    lines = [
-        r"\begin{tabular}{l" + "r" * len(RS_VARIANTS) + "}",
-        r"\toprule",
-        "Quarter & " + " & ".join(LABELS[m] for m in RS_VARIANTS) + r" \\",
-        r"\midrule",
-    ]
-    for i, (k, block) in enumerate(table.groupby(level="n_dimensions", sort=True)):
-        if i:
-            lines.append(r"\addlinespace")
-        lines.append(rf"\multicolumn{{{n_columns}}}{{l}}{{\textit{{$K = {k}$}}}} \\")
-        for (_, q), cells in zip(block.index, block.to_numpy()):
-            lines.append(" & ".join([q, *cells]) + r" \\")
-    footnote = rf"\footnotesize {BY_QUARTER_NOTE}"
-    lines += [
-        r"\bottomrule",
-        rf"\multicolumn{{{n_columns}}}{{p{{10cm}}}}{{{footnote}}} \\",
-        r"\end{tabular}",
-    ]
     return "\n".join(lines) + "\n"
 
 
 def to_latex(summary):
     """The summary as a LaTeX tabular (booktabs), one column group per K.
 
-    The SE of S12 - S34 is on the line below it, and Beta and Chars, which do
-    not depend on K, come last. The note is a file of its own (NAME_note.tex),
-    so that the report can set it under the table at the full width.
+    Under S12 - S34 come its paired bootstrap SE, in parentheses, and its
+    Newey-West SE, in brackets. Beta and Chars, which do not depend on K, come
+    last. The note is a file of its own (NAME_note.tex), so that the report can
+    set it under the table at the full width.
     """
     ks = sorted(
         summary.loc[summary["model"].isin(RS_VARIANTS), "n_dimensions"].unique()
@@ -357,30 +413,36 @@ def to_latex(summary):
         r"\midrule",
     ]
     for model in [*RS_VARIANTS, "placebo"]:
-        values, ses = [LABELS.get(model, model)], [""]
+        values, ses, nws = [LABELS.get(model, model)], [""], [""]
         for k in ks:
             if (model, k) not in cells.index:
                 values += ["", "", ""]
                 ses += ["", "", ""]
+                nws += ["", "", ""]
                 continue
             r = cells.loc[(model, k)]
             has_se = not np.isnan(r["difference_se"])
+            has_nw = not np.isnan(r["difference_se_nw"])
             values += [
-                f"{r['s12_rv']:.3f}",
-                f"{r['s34_rv']:.3f}",
-                f"{r['difference']:.3f}" if has_se else "",
+                _fmt(r["s12_rv"]),
+                _fmt(r["s34_rv"]),
+                _fmt(r["difference"]) if has_se else "",
             ]
-            ses += ["", "", f"({r['difference_se']:.3f})" if has_se else ""]
+            ses += ["", "", f"({_fmt(r['difference_se'])})" if has_se else ""]
+            nws += ["", "", f"[{_fmt(r['difference_se_nw'])}]" if has_nw else ""]
         lines.append(" & ".join(values) + r" \\")
-        if any(ses[1:]):
-            lines.append(" & ".join(ses) + r" \\[2pt]")
+        extra = [row for row in (ses, nws) if any(row[1:])]
+        for i, row in enumerate(extra):
+            lines.append(
+                " & ".join(row) + (r" \\[2pt]" if i == len(extra) - 1 else r" \\")
+            )
     baselines = summary[summary["model"].isin(["beta", "chars"])]
     if not baselines.empty:
         lines.append(r"\midrule")
         for r in baselines.itertuples():
             label = f"{LABELS.get(r.model, r.model)} ({int(r.n_dimensions)})"
             rest = [""] * (3 * len(ks) - 2)
-            values = [label, f"{r.s12_rv:.3f}", f"{r.s34_rv:.3f}", *rest]
+            values = [label, _fmt(r.s12_rv), _fmt(r.s34_rv), *rest]
             lines.append(" & ".join(values) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}"]
     return "\n".join(lines) + "\n"
@@ -409,7 +471,7 @@ def figure(summary):
 
 
 def write_outputs(results, summary, out_dir=OUT_DIR):
-    """Write the results, the summary table and the figure."""
+    """Write the results, the summary tables and the figure."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     results.to_parquet(out_dir / f"{NAME}.parquet", index=False)
@@ -419,7 +481,6 @@ def write_outputs(results, summary, out_dir=OUT_DIR):
         f"{NAME}.md": to_markdown(summary, results),
         f"{NAME}.tex": to_latex(summary),
         f"{NAME}_note.tex": note(quarters) + "\n",
-        f"{NAME}_by_quarter.tex": by_quarter_latex(results),
     }
     for name, text in outputs.items():
         (out_dir / name).write_text(text, encoding="utf-8")

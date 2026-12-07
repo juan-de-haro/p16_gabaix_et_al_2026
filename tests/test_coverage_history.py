@@ -60,10 +60,29 @@ def test_outputs(tmp_path):
     assert r"10\%" in caption
 
 
-def test_the_caption_follows_the_sample():
-    after = p.sample_sentence(sample=("2022Q1", "2022Q2"))
-    assert after == "Our sample (2022, shaded) lies after both changes."
-    mixed = p.sample_sentence(sample=("2017Q3", "2022Q2"))
-    assert (
-        mixed == "Our sample (2017-2022, shaded) is not entirely after these changes."
+def test_the_caption_places_the_update():
+    after = p.update_sentence(update=("2023Q1", "2023Q2"))
+    assert after == (
+        "The update after the paper's sample period (2023, shaded) lies after both "
+        "changes and is left out of the comparison."
     )
+    mixed = p.update_sentence(update=("2017Q3", "2022Q2"))
+    assert mixed == (
+        "The update after the paper's sample period (2017-2022, shaded) is not "
+        "entirely after these changes."
+    )
+    assert p.update_sentence(update=()) == ""
+
+
+def test_the_update_follows_the_paper_window():
+    from settings import PAPER_SAMPLE_QUARTERS
+
+    assert all(q > PAPER_SAMPLE_QUARTERS[1] for q in p.UPDATE)
+    assert not set(p.UPDATE) & set(p.COMPARED)
+
+
+def test_the_figure_draws_each_source_once():
+    histories = {s: p.load_history(s) for s in p.SOURCES}
+    legend = p.figure(histories).axes[0].get_legend()
+    labels = [text.get_text() for text in legend.get_texts()]
+    assert len(labels) == len(set(labels)) == len(p.SOURCES) + bool(p.UPDATE)

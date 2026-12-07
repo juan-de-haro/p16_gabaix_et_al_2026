@@ -42,15 +42,9 @@ DOIT_CONFIG = {
         "firm_monthly",
         "return_comovement",
         "managed_portfolio",
-        # The data-comparison extension (src/data_comparison/). It pulls and
-        # cleans the S34 data it needs through its file dependencies.
-        "s12type5",
-        "overlap_audit",
-        "preprocess_s34",
-        "sample_comparison",
-        "rs_embeddings_s34",
-        "source_comparison",
-        "coverage_history",
+        # The data-comparison extension (src/data_comparison/) is left out: it
+        # pulls and cleans S34 for every compared quarter. Run it by name,
+        # `uv run doit data_comparison`.
         "figures",
         "text_embeddings",
         "text_embeddings_k",
@@ -529,7 +523,13 @@ def task_coverage_history():
     """Extension: S12 and S34 coverage over the full history."""
     from doit.tools import config_changed
 
-    from data_comparison.coverage_history import OUT_DIR, OUTPUT_FILES, SAMPLE, SOURCES
+    from data_comparison.coverage_history import (
+        COMPARED,
+        OUT_DIR,
+        OUTPUT_FILES,
+        SOURCES,
+        UPDATE,
+    )
 
     script = "src/data_comparison/coverage_history.py"
     return {
@@ -537,7 +537,9 @@ def task_coverage_history():
         "file_dep": [script, *(spec["path"] for spec in SOURCES.values())],
         "targets": [OUT_DIR / name for name in OUTPUT_FILES],
         # The caption names the sample, so a new sample in settings.py reruns it.
-        "uptodate": [config_changed({"sample": list(SAMPLE)})],
+        "uptodate": [
+            config_changed({"compared": list(COMPARED), "update": list(UPDATE)})
+        ],
         "clean": True,
         "verbosity": 2,
     }
@@ -1683,7 +1685,35 @@ def task_run_notebooks():
 
 
 def task_compile_latex_docs():
-    """Compile the LaTeX documents to PDFs"""
+    """Compile the LaTeX documents to PDFs: the project report and the examples."""
+    from settings import PAPER_FIGURES, PAPER_TABLES
+
+    # The project report. Its sections are in reports/sections/; it includes
+    # every figure and table of the paper, so they are listed here and doit
+    # builds them first. A pull request that writes a macro file for the report
+    # adds it to this list as well.
+    headers = [
+        "./reports/my_article_header.sty",
+        "./reports/my_common_header.sty",
+        "./reports/bibliography.bib",
+    ]
+    yield {
+        "name": "report",
+        "actions": [
+            "latexmk -xelatex -halt-on-error -cd ./reports/report.tex",
+            "latexmk -xelatex -c -cd ./reports/report.tex",
+        ],
+        "file_dep": [
+            "./reports/report.tex",
+            *headers,
+            *sorted(Path("reports/sections").glob("*.tex")),
+            *[OUTPUT_DIR / "figures" / n / f"{n}.pdf" for n in PAPER_FIGURES],
+            *[OUTPUT_DIR / "tables" / n / f"{n}.tex" for n in PAPER_TABLES],
+        ],
+        "targets": ["./reports/report.pdf"],
+        "clean": True,
+    }
+
     file_dep = [
         "./reports/report_example.tex",
         "./reports/my_article_header.sty",
@@ -1705,7 +1735,8 @@ def task_compile_latex_docs():
         "./reports/slides_simple_example.pdf",
     ]
 
-    return {
+    yield {
+        "name": "examples",
         # For each .tex file: compile, then clean auxiliary files.
         # report_example / slides_example are my custom LaTeX templates;
         # the *_simple_* ones are small adjustments to Overleaf templates.

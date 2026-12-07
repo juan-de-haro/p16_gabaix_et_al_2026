@@ -110,3 +110,13 @@ def test_saved_tables_meet_the_layer_3_guarantees(quarter):
     tables = {table: pd.read_parquet(path) for table, path in saved.items()}
     check_alignment(tables)
     check_holdings(tables["holdings"])  # the paper's 20x20 minimum degree
+
+
+def test_the_compared_quarters_are_the_sample_quarters_in_the_paper_window():
+    from holdings_pipeline.pull_s34 import sample_quarters
+
+    assert p.QUARTERS, "no sample quarter is inside the paper's window"
+    assert set(p.QUARTERS) <= set(sample_quarters())
+    assert all(p.in_paper_window(q) for q in p.QUARTERS)
+    outside = [q for q in sample_quarters() if q not in p.QUARTERS]
+    assert not any(p.in_paper_window(q) for q in outside)

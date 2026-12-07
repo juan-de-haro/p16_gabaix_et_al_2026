@@ -43,13 +43,17 @@ import numpy as np
 import pandas as pd
 
 from holdings_pipeline.preprocess_s34 import QUARTERS
-from settings import PAPER_CROSS_SECTION_QUARTER, config
+from settings import PAPER_CROSS_SECTION_QUARTER, PAPER_SAMPLE_QUARTERS, config
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUT_DIR = Path(config("OUTPUT_DIR")) / "data_comparison"
 QUARTER = str(pd.Period(PAPER_CROSS_SECTION_QUARTER, freq="Q"))
 # Our sample, START_DATE to END_DATE in settings.py, for the rules that name it.
 SAMPLE = QUARTERS[0] if len(QUARTERS) == 1 else f"{QUARTERS[0]}-{QUARTERS[-1]}"
+# The compared quarters follow the paper's window when the sample covers it.
+PERIOD_STATUS = (
+    "Applied" if (QUARTERS[0], QUARTERS[-1]) == PAPER_SAMPLE_QUARTERS else "Adapted"
+)
 # The rules go into two LaTeX tables, so that each one fits on a page.
 RULE_TABLES = {
     "sample_rules_data": ("Data sources", "Reports and securities"),
@@ -244,11 +248,11 @@ RULES = [
         "Sample period",
         "2005Q1-2022Q4; 2022Q4 for the single-cross-section results (Sec. 5.1, 7)",
         (
-            "Adapted",
-            f"{SAMPLE} (START_DATE to END_DATE in settings.py); {QUARTER} for the "
-            "single-cross-section results",
+            PERIOD_STATUS,
+            f"{SAMPLE}, the sample quarters inside the paper's window "
+            f"(PAPER_SAMPLE_QUARTERS); {QUARTER} for the single-cross-section results",
         ),
-        ("Adapted", f"{SAMPLE}, as for S12"),
+        (PERIOD_STATUS, f"{SAMPLE}, as for S12"),
     ),
     _rule(
         "Thomson Reuters data issues",
