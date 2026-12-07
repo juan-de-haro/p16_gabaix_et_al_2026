@@ -1,3 +1,5 @@
+"""Test the bars and files for Figures 5 and 6 using synthetic valuation results."""
+
 import json
 import warnings
 
