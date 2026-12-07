@@ -138,3 +138,24 @@ def test_figures_are_not_clipped_outside_the_papers_axis(tmp_path, module):
 def test_missing_results_raise_a_clear_error(tmp_path):
     with pytest.raises(FileNotFoundError, match="managed_portfolio.py"):
         plot_figure12.load_results("2022Q4", tmp_path)
+
+
+def _legend_texts(fig):
+    return [t.get_text() for t in fig.axes[0].get_legend().get_texts()]
+
+
+def test_update_legends_keep_the_papers_quarter(tmp_path):
+    # The paper's values are those of its 2022Q4 cross section, whatever the
+    # quarter of the figure; in the update, our lines are "This update".
+    _write_results(tmp_path / "bench", estimated=OUTSIDE)
+    path = output_path("results", "2022Q4", tmp_path / "bench")
+    results = pd.read_parquet(path)
+    fig12 = plot_figure12.plot(plot_figure12.figure_table(results), "2025Q4", 1005)
+    assert "Paper, 2022Q4" in _legend_texts(fig12)
+    fig13 = plot_figure13.plot(
+        plot_figure13.figure_table(results), "2025Q4", 1005, "update"
+    )
+    texts = _legend_texts(fig13)
+    assert "Paper, 2022Q4" in texts
+    assert "This update" in texts
+    assert "This replication" not in texts
