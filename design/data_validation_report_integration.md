@@ -75,8 +75,12 @@ identifies the following intended inputs from #39/#65:
 The report references `tab:dc-counts`, `fig:dc-coverage` and `tab:dc-breaks`,
 which are defined in the merged extension section. The committed history
 tables generated the coverage figure and break table locally. The local pilot
-does not contain the S34 inputs or `sample_counts.tex`; the real-data sample
-count and S34 filter-log checks skipped in this checkout.
+does not contain `sample_counts.tex` or the matching S34 preprocessing filter
+log. A separate local clean S34 filter log contains only 2022Q4: all eight tests
+in `tests/test_validation_s34.py` passed against that one-quarter log. This is
+not an all-quarter result; the known-exception test does not check quarters
+absent from the log. The displayed sample counts still require compatible S12
+and S34 clean and preprocessing logs for 2022Q4.
 
 An isolated XeLaTeX preview with the coverage outputs present and the other
 extension outputs absent completed successfully while invoking the section's
