@@ -79,8 +79,25 @@ does not contain `sample_counts.tex` or the matching S34 preprocessing filter
 log. A separate local clean S34 filter log contains only 2022Q4: all eight tests
 in `tests/test_validation_s34.py` passed against that one-quarter log. This is
 not an all-quarter result; the known-exception test does not check quarters
-absent from the log. The displayed sample counts still require compatible S12
-and S34 clean and preprocessing logs for 2022Q4.
+absent from the log.
+
+A subsequent isolated 2022Q4 diagnostic rebuilt the S34 preprocessing log
+from the local 2022Q4 clean S34 inputs and the JKP inputs in
+`_data/rv_rebuild_20261203`. Using the S12 clean and preprocessing logs from
+that same pilot, all four 2022Q4 `test_validation_sample_counts.py` checks
+passed, including clean-to-preprocessing reconciliation for both sources.
+The local pilot's S12 clean count differs from the separate original `_data`
+S12 clean log, so these files must not be mixed. The generated diagnostic table
+is in `/private/tmp/p16_s34_q4_output/data_comparison/`; it is not committed
+and has not been reconciled with Yanne's final run. It verifies neither the
+other 2022 quarters nor the full-history S34 logs. Keep the report's S34
+placeholder until the final artifact and scope are confirmed.
+
+The Q4 clean S12, clean S34, preprocessed S12, and rebuilt preprocessed S34
+filter-log SHA-256 hashes were respectively `ffb8ca1df02ac8ae09a2dc3a6144e6a3883fa091b34c72216fa141ebd90f2042`,
+`a498ecf9b3cbc348530a5a88dda30d979b783a8afabe4234bed7a243513e58ab`,
+`2ffccfbcb3051a7692ad6f5bd8f2bbbf64b542a8ab86acd3e4a41d61208a8594`, and
+`bbd564c30f106dd21f387fdbd89426fef925bcea32859f025d717a0a15ba75af`.
 
 An isolated XeLaTeX preview with the coverage outputs present and the other
 extension outputs absent completed successfully while invoking the section's
