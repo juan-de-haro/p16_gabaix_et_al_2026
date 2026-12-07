@@ -50,6 +50,7 @@ Outputs, in OUTPUT_DIR/data_comparison/:
     source_comparison.md               the summary table, then S12 - S34 by quarter
     source_comparison.tex              the summary table, one column group per K
     source_comparison_note.tex         its note, which names the quarters
+    source_comparison_span.tex         the quarters averaged, for the captions
     source_comparison_findings.tex     a sentence for the report: in what share
                                        of quarters S12 scores higher, by K
     source_comparison.png, .pdf        S12 and S34 bars by RS variant, at every K
@@ -84,7 +85,7 @@ from benchmarks.relative_valuation.run_relative_valuation import (
 from data_comparison.s34_embeddings import output_paths as s34_embedding_paths
 from embeddings.make_rs_embeddings import file_sha256
 from holdings_pipeline.preprocess_s34 import QUARTERS
-from settings import config
+from settings import PAPER_SAMPLE_QUARTERS, config
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUT_DIR = Path(config("OUTPUT_DIR")) / "data_comparison"
@@ -95,6 +96,7 @@ OUTPUT_FILES = (
     f"{NAME}.md",
     f"{NAME}.tex",
     f"{NAME}_note.tex",
+    f"{NAME}_span.tex",
     f"{NAME}_findings.tex",
     f"{NAME}.png",
     f"{NAME}.pdf",
@@ -451,6 +453,22 @@ def to_latex(summary):
     return "\n".join(lines) + "\n"
 
 
+def latex_note(quarters):
+    """The note of the LaTeX summary table, which has no S12 ahead column."""
+    return note(quarters, ahead=False).replace("S12 - S34", r"S12 $-$ S34") + "\n"
+
+
+def span_latex(quarters):
+    """The quarters averaged, for the report's captions, e.g. "the 72 quarters
+    2005Q1--2022Q4, the paper's sample period". It ends with % so that no space
+    follows it where the report inputs it."""
+    first, last = min(quarters), max(quarters)
+    text = first if first == last else f"the {len(quarters)} quarters {first}--{last}"
+    if (first, last) == tuple(PAPER_SAMPLE_QUARTERS):
+        text += ", the paper's sample period"
+    return text + "%\n"
+
+
 def findings(summary):
     """A sentence for the report, from the data: in what share of the quarter and
     RS variant pairs S12 scores higher than S34, by K, over the compared quarters."""
@@ -501,7 +519,8 @@ def write_outputs(results, summary, out_dir=OUT_DIR):
     outputs = {
         f"{NAME}.md": to_markdown(summary, results),
         f"{NAME}.tex": to_latex(summary),
-        f"{NAME}_note.tex": note(quarters) + "\n",
+        f"{NAME}_note.tex": latex_note(quarters),
+        f"{NAME}_span.tex": span_latex(quarters),
         f"{NAME}_findings.tex": findings(summary) + "\n",
     }
     for name, text in outputs.items():

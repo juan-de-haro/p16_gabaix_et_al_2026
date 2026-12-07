@@ -183,7 +183,11 @@ def test_outputs_over_several_quarters(panel, tmp_path):
     assert "the 16 quarters 2009Q1 to 2012Q4" in markdown and " [" in markdown
     latex = (tmp_path / "source_comparison.tex").read_text()
     assert "[" in latex  # the Newey-West SE under S12 - S34
-    assert "Newey-West" in (tmp_path / "source_comparison_note.tex").read_text()
+    latex_note = (tmp_path / "source_comparison_note.tex").read_text()
+    assert "Newey-West" in latex_note and "S12 $-$ S34" in latex_note
+    assert "S12 ahead" not in latex_note  # the LaTeX table has no such column
+    span = (tmp_path / "source_comparison_span.tex").read_text()
+    assert span == "the 16 quarters 2009Q1--2012Q4%\n"
     findings = (tmp_path / "source_comparison_findings.tex").read_text()
     assert findings.startswith("Over the 16 compared quarters, S12 scores higher")
     assert r"94\% of the quarter--variant pairs at $K = 1$" in findings  # 15 of 16
