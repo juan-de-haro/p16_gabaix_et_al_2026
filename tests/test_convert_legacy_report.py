@@ -2,6 +2,10 @@
 
 import hashlib
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -75,6 +79,7 @@ def legacy(tmp_path):
         folder.mkdir(parents=True)
         rows.to_csv(folder / f"{name}.csv", index=False)
         (folder / f"{name}.pdf").write_bytes(b"example")
+        (folder / f"{name}.png").write_bytes(b"example png")
     return source
 
 
@@ -128,3 +133,48 @@ def test_conversion_rejects_mismatched_figure(legacy, tmp_path):
     with pytest.raises(ValueError, match="Figure score disagrees"):
         convert(legacy, destination)
     assert not destination.exists()
+
+
+def test_doit_historical_mode_and_collision_protection(legacy, tmp_path):
+    """The actual graph uses the snapshot and refuses a conflicting PDF."""
+    root = Path(__file__).resolve().parents[1]
+    env = os.environ.copy()
+    env.update(
+        {
+            "P16_LEGACY_FIGURES_DIR": str(legacy),
+            "OUTPUT_DIR": str(tmp_path / "output"),
+            "DATA_DIR": str(tmp_path / "data"),
+            "MPLCONFIGDIR": str(tmp_path / "mpl"),
+            "PYTHONPATH": os.pathsep.join(
+                (str(root / "src"), env.get("PYTHONPATH", ""))
+            ),
+        }
+    )
+    args = [
+        sys.executable,
+        "-m",
+        "doit",
+        "--db-file",
+        str(tmp_path / "doit.sqlite"),
+        "figures:figure05_relative_valuation",
+        "figures:figure06_relative_valuation_emb_plus_chars",
+        "relative_valuation_macros",
+    ]
+    subprocess.run(args, cwd=root, env=env, check=True, capture_output=True, text=True)
+    output = tmp_path / "output"
+    assert (
+        output / "figures/figure05_relative_valuation/relative_valuation_macros.tex"
+    ).is_file()
+    collision_output = tmp_path / "other_output"
+    figure = (
+        collision_output
+        / "figures/figure05_relative_valuation/figure05_relative_valuation.pdf"
+    )
+    figure.parent.mkdir(parents=True)
+    figure.write_bytes(b"other result")
+    env["OUTPUT_DIR"] = str(collision_output)
+    args[args.index(str(tmp_path / "doit.sqlite"))] = str(tmp_path / "fresh.sqlite")
+    result = subprocess.run(args, cwd=root, env=env, capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "Refusing to replace a different output" in result.stderr + result.stdout
+    assert figure.read_bytes() == b"other result"
