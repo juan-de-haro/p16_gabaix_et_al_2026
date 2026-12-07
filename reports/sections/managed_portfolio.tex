@@ -1,28 +1,95 @@
-% Managed portfolio benchmark: Figures 12 and 13.
+% Managed portfolio benchmark: Figures 12 and 13, in the replication
+% (\PaperQuarter) and again in the update (\UpdateQuarter).
 \section{Managed Portfolio}
 \label{sec:managed-portfolio}
 
 \subsection{Method}
-\placeholder{The MP score (eq.~19 of the paper): hide the second-largest
-position of each held-out fund and score how well each model predicts it;
-number of test funds as a macro; dimensions.}
+This benchmark asks whether a model can tell which firm a fund holds from the
+rest of its portfolio. The funds are split at random into a training sample
+(90\%) and a test sample (10\%). The RS embeddings are estimated again on the
+training funds only, so the test funds play no part in them.
+
+For each test fund, we hide its second-largest position. From the positions
+that remain, we estimate the fund's investor embedding with a ridge regression
+of its log dollar holdings on the asset embeddings of the firms it holds; the
+penalty is chosen by cross-validation on training funds. The model then gives
+each firm not among those remaining positions a probability of being the
+hidden one, higher for firms whose embeddings are closer to the fund's. The
+score is
+\begin{equation}
+  \mathrm{MP} = 1 -
+  \frac{\sum_i \ln p_i}{\sum_i \ln (1/C_i)},
+  \label{eq:managed-portfolio-score}
+\end{equation}
+where \(p_i\) is the probability the model gives to the hidden firm of fund
+\(i\), and \(C_i\) is the number of firms it chooses from. A uniform guess
+scores 0 and a perfect prediction scores 1. Standard errors come from
+resampling the test funds.
+
+The models and baselines are those of the return comovement benchmark.
+Figure~\ref{fig:figure12_managed_portfolio} shows each model with 6 (base)
+and 10 (large) dimensions, and
+Figure~\ref{fig:figure13_managed_portfolio_high_dim} follows RS-L-Min from 4
+to 128 dimensions. As in the paper, the benchmark uses a single quarter:
+\PaperQuarter{} in the replication and \UpdateQuarter{} in the update.
 
 \subsection{Replication}
 \OutputFigure{figure12_managed_portfolio}{Managed Portfolio, Base and Large
 Models}{Managed portfolio score of each model at the base and large dimensions
-in \placeholder{quarter macro}; whiskers are $\pm 1.96$ bootstrap standard
-errors across test funds and dark marks the paper's values.
-\placeholder{takeaway}}
+in \PaperQuarter{}; whiskers are $\pm 1.96$ bootstrap standard
+errors across test funds and dark marks the paper's values. The
+characteristics score as in the paper (\MPChars{}, against
+\FindMPCharsPaper{}), but the RS embeddings score up to \FindMPGapHigh{}
+higher than in the paper. The best, \MPBestLabel{} with \MPBestDims{}
+dimensions (\MPBest{}), is significantly above the characteristics
+($z = \MPBestZ$ in the paired test).}
 
 \OutputFigure{figure13_managed_portfolio_high_dim}{Managed Portfolio at High
-Dimensions}{Managed portfolio score of RS-L-Min from 4 to 128 dimensions;
-dashed lines are the paper's RS-L-Min and PS-BERT. \placeholder{takeaway}}
+Dimensions}{Managed portfolio score of RS-L-Min from 4 to 128 dimensions in
+\PaperQuarter{}; dashed lines are the paper's RS-L-Min and PS-BERT. RS-L-Min
+rises from \MPHighFour{} with 4 dimensions to about its peak with 8, and then
+levels off (\MPHighPeak{} at most, \MPHighTop{} with 128); at no dimension is
+it significantly above the characteristics.}
 
-\placeholder{Comparison with the paper and models not replicated.}
+One of the paper's conclusions for this benchmark fails
+(Table~\ref{tab:replication_summary}). In the paper the characteristics beat
+every RS embedding; in ours the best RS embedding beats them. The gap is in the
+embeddings, not the characteristics, whose score matches the paper's. One
+possible reason is the data: S12 covers only mutual funds, whose portfolios
+may resemble each other more than those of FactSet's broader set of
+investors, which would make a fund's holdings easier to predict from the
+others'. We have not tested this. The paper's best models are not replicated: Word2Vec
+is not estimated, and PS-BERT, the transformer trained on masked assets, which
+scores \MPPsBertLow{} to \MPPsBertHigh{} in
+Figure~\ref{fig:figure13_managed_portfolio_high_dim}, far above any RS
+embedding, appears only through the paper's values.
 
 \subsection{Update}
-\placeholder{Figures 12 and 13 in the latest quarter; does the result hold?}
+Figures~\ref{fig:figure12_managed_portfolio_update}
+and~\ref{fig:figure13_managed_portfolio_high_dim_update} are the cross section
+of \UpdateQuarter, the last quarter of the update period. The paper's marks
+are its values for \PaperQuarter, kept as a reference: the update is compared
+with our replication.
 
-\PendingFigure{fig:figure12-update}{Managed Portfolio in
-\placeholder{last quarter}}{\placeholder{takeaway}}{Figure 12 in the latest
-quarter.}
+Every score rises in \UpdateQuarter{}, by \FindMPRiseLow{} to
+\FindMPRiseHigh{}, the characteristics' included (\MPUpdateChars{}), and the
+ranking of the models stays close to the replication's (rank correlation
+\MPUpdateRank{}). The difference from the paper grows: the best RS embedding,
+\MPUpdateBestLabel{} with \MPUpdateBestDims{} dimensions (\MPUpdateBest{}),
+is further above the characteristics ($z = \MPUpdateBestZ$), and RS-L-Min is
+now significantly above them too, with \MPUpdateHighAbove{} dimensions. Both
+conclusions of the paper therefore fail in the update
+(Table~\ref{tab:update_summary}).
+
+\UpdateFigure{figure12_managed_portfolio}{Managed Portfolio, Base and Large
+Models, Update}{Managed portfolio score of each model at the base and large
+dimensions in \UpdateQuarter; whiskers are $\pm 1.96$ bootstrap standard
+errors across test funds and dark marks the paper's values, for
+\PaperQuarter. Every score is higher than in \PaperQuarter{}, and the best RS
+embedding is further above the characteristics.}
+
+\UpdateFigure{figure13_managed_portfolio_high_dim}{Managed Portfolio at High
+Dimensions, Update}{Managed portfolio score of RS-L-Min from 4 to 128
+dimensions in \UpdateQuarter; dashed lines are the paper's RS-L-Min and
+PS-BERT, for \PaperQuarter. RS-L-Min is significantly above the
+characteristics with \MPUpdateHighAbove{} dimensions.}

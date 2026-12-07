@@ -78,6 +78,11 @@ LINE_COLORS = {
     "figure13": {"rs_l_min": TAB_BLUE, "ps_bert": TAB_ORANGE},
 }
 
+# The shaded area of each period of the report (a key of PERIODS in
+# settings.py), in figures of our own that span both periods.
+PERIOD_COLORS = {"replication": TAB_BLUE, "update": TAB_ORANGE}
+PERIOD_ALPHA = 0.12
+
 # ---------------------------------------------------------------- sizes
 
 DPI = 200
@@ -86,6 +91,7 @@ FIGSIZE = {
     "wide_bars": (9.2, 4.4),
     "lines": (7.5, 4.4),
     "panels": (9.5, 7.2),
+    "stacked_lines": (7.5, 5.6),
 }
 # Figure margins (fractions of the figure), by kind.
 MARGINS = {
@@ -93,6 +99,7 @@ MARGINS = {
     "wide_bars": dict(left=0.075, right=0.985, top=0.85, bottom=0.1),
     "lines": dict(left=0.09, right=0.97, top=0.85, bottom=0.12),
     "panels": dict(left=0.08, right=0.98, top=0.825, bottom=0.08),
+    "stacked_lines": dict(left=0.1, right=0.97, top=0.86, bottom=0.08, hspace=0.3),
 }
 TITLE_SIZE = 11
 SUBTITLE_SIZE = 8.5
@@ -118,6 +125,16 @@ Z95 = 1.96
 def paper_label(period=None):
     """Legend label of the paper's values, such as "Paper, 2005-2022"."""
     return f"Paper, {period}" if period else "Paper"
+
+
+# Legend label of our lines, by period of the report (a key of PERIODS in
+# settings.py): the update is not a replication.
+OURS_LABELS = {"replication": "This replication", "update": "This update"}
+
+
+def ours_label(period="replication"):
+    """Legend label of our lines in the period (a key of PERIODS)."""
+    return OURS_LABELS[period]
 
 
 def missing_note(labels):
@@ -426,11 +443,13 @@ def series_handle(color, linestyle="-"):
     return plt.Line2D([], [], color=color, linewidth=LINE_WIDTH, linestyle=linestyle)
 
 
-def line_legend(ax, series, period=None, loc="lower right", **kwargs):
+def line_legend(
+    ax, series, period=None, loc="lower right", ours="This replication", **kwargs
+):
     """Legend of the series colours (name -> colour, in order), then the keys
-    of our lines and of the paper's."""
+    of our lines and of the paper's (period: the paper's, for its label)."""
     handles = [series_handle(c) for c in series.values()]
-    keys, key_labels = line_key_handles(period)
+    keys, key_labels = line_key_handles(period, ours)
     return legend(ax, handles + keys, [*series, *key_labels], loc=loc, **kwargs)
 
 

@@ -51,8 +51,13 @@ path = "_output/notebooks/06_validate_s12.ipynb"
 
 [notebooks.07_validate_s34]
 name = "Data validation: S34"
-description = "The checks of the S34 13F holdings: filter counts, ownership, overlap with S12 and coverage through time. Placeholder: the checks are listed, the exhibits (PRs #9 and #39) are still to be added."
+description = "The checks of the S34 13F holdings: the counts after each cleaning and preprocessing step, coverage through time with the two Thomson Reuters changes, and the overlap with S12 in the fund-to-manager mapping."
 path = "_output/notebooks/07_validate_s34.ipynb"
+
+[notebooks.08_data_comparison]
+name = "The data-comparison extension: S12 and S34"
+description = "Sample construction, coverage, overlap diagnostics, and relative valuation comparisons using S12 and S34 holdings."
+path = "_output/notebooks/08_data_comparison.ipynb"
 
 [dataframes]
 

@@ -154,7 +154,7 @@ def figure_table(curves):
     return table
 
 
-def plot(curves, quarters):
+def plot(curves, quarters, period="replication"):
     fig, ax = style.new_figure("lines")
     for model in curves:
         k = np.array(PAPER[model])[:, 0]
@@ -185,7 +185,11 @@ def plot(curves, quarters):
     # Legend in the vertical order of the line ends, top first.
     order = [list(curves)[j] for j in np.argsort(-ends)]
     style.line_legend(
-        ax, {LABELS[m]: COLORS[m] for m in order}, PAPER_PERIOD, loc="lower right"
+        ax,
+        {LABELS[m]: COLORS[m] for m in order},
+        PAPER_PERIOD,
+        loc="lower right",
+        ours=style.ours_label(period),
     )
     span = quarters[0] if len(quarters) == 1 else f"{quarters[0]}-{quarters[-1]}"
     style.titles(
@@ -210,7 +214,11 @@ def run(embeddings_dir=EMBEDDINGS_DIR, output_dir=None, period="replication"):
     quarters = sorted(components["label"].unique())
     curves = average_curves(components)
     style.save_figure(
-        plot(curves, quarters), figure_table(curves), output_dir, name, index=True
+        plot(curves, quarters, period),
+        figure_table(curves),
+        output_dir,
+        name,
+        index=True,
     )
     return curves, quarters
 

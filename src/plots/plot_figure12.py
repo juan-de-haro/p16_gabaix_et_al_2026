@@ -173,7 +173,8 @@ def plot(table, quarter, n_cases):
         ax,
         ("base", "large"),
         (f"Base ({BASE_K} dimensions)", f"Large ({LARGE_K})"),
-        quarter,
+        # The paper's marks are its values in its cross section, in every period.
+        PAPER_CROSS_SECTION_QUARTER,
     )
     style.titles(
         fig,

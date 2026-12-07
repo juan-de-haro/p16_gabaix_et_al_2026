@@ -1,3 +1,5 @@
+"""Test CRSP year ranges, name tables and cache integrity without connecting to WRDS."""
+
 import json
 from datetime import date
 

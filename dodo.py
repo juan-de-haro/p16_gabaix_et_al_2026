@@ -43,15 +43,21 @@ DOIT_CONFIG = {
         "relative_valuation",
         "return_comovement",
         "managed_portfolio",
+        # The data-comparison extension (src/data_comparison/) is left out: it
+        # needs S34, which the default run leaves out. Run it by name,
+        # `uv run doit data_comparison`.
         "figures",
         "text_embeddings",
         "text_embeddings_k",
         "tables",
         "sample_period_macros",
+        "findings_macros",
+        "sample_coverage",
+        "replication_summary",
+        "section_macros",
+        "sample_periods_table",
         # The provisional S12/S34 pilot (holdings_provisional,
         # firm_characteristics) is left out. Run it by name.
-        "summary_stats",
-        "example_plot",
         "run_notebooks",
         "compile_latex_docs",
         "build_chartbook_site",
@@ -380,7 +386,7 @@ def task_s34_clean():
 
 
 def task_s34_history():
-    """Summarize the clean S34 data of every sample quarter (as task_s12 does)."""
+    """Summarize the clean S34 data of every sample quarter."""
     from holdings_pipeline.clean_s34 import quarter_file
     from holdings_pipeline.pull_s34 import quarter_rdate, sample_quarters
     from holdings_pipeline.s34_history import OUT_DIR, OUTPUT_FILE
@@ -397,6 +403,198 @@ def task_s34_history():
         "targets": [OUT_DIR / OUTPUT_FILE],
         "clean": True,
         "verbosity": 2,
+    }
+
+
+def task_s12type5():
+    """Download the S12 fund-to-manager mapping around the paper's quarter."""
+    from doit.tools import config_changed
+
+    from holdings_pipeline.pull_s12type5 import (
+        raw_file,
+        snapshot_quarters,
+        snapshot_window,
+    )
+
+    return {
+        "actions": [[sys.executable, "src/holdings_pipeline/pull_s12type5.py"]],
+        "file_dep": ["src/holdings_pipeline/pull_s12type5.py"],
+        "targets": [raw_file(q) for q in snapshot_quarters()],
+        "uptodate": [config_changed({"window": snapshot_window()})],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_overlap_audit():
+    """Extension: coverage and potential overlap of S12 and S34, quarter by quarter."""
+    from data_comparison.overlap_audit import (
+        OUT_DIR,
+        OUTPUT_FILES,
+        QUARTERS,
+        input_files,
+    )
+
+    script = "src/data_comparison/overlap_audit.py"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            "src/holdings_pipeline/pull_s12type5.py",
+            *(path for q in QUARTERS for path in input_files(q).values()),
+        ],
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_preprocess_s34():
+    """Apply the common sample filters to the clean S34 tables, one quarter each."""
+    from holdings_pipeline.preprocess import TABLES
+    from holdings_pipeline.preprocess_s34 import OUT_DIR, QUARTERS, input_files
+
+    script = "src/holdings_pipeline/preprocess_s34.py"
+    for q in QUARTERS:
+        yield {
+            "name": q,
+            "actions": [[sys.executable, script, "--quarter", q]],
+            "file_dep": [
+                script,
+                "src/holdings_pipeline/preprocess.py",
+                *input_files(q).values(),
+            ],
+            "targets": [OUT_DIR / table / f"{q}.parquet" for table in TABLES],
+            "clean": True,
+            "verbosity": 2,
+        }
+
+
+def task_sample_comparison():
+    """Extension: our S12 and S34 sample rules and counts next to the paper's."""
+    from data_comparison.sample_comparison import (
+        OUT_DIR,
+        OUTPUT_FILES,
+        QUARTERS,
+        log_files,
+    )
+
+    script = "src/data_comparison/sample_comparison.py"
+    logs = [
+        path
+        for q in QUARTERS
+        for layers in log_files(q).values()
+        for path in layers.values()
+    ]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [script, *logs],
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_rs_embeddings_s34():
+    """Extension: the RS embeddings of the S34-only sample, one quarter and variant."""
+    from data_comparison.s34_embeddings import IN_DIR, MODELS, output_paths
+    from holdings_pipeline.preprocess_s34 import QUARTERS
+
+    script = "src/data_comparison/s34_embeddings.py"
+    for q in QUARTERS:
+        for model in MODELS:
+            yield {
+                "name": f"{model}:{q}",
+                "actions": [[sys.executable, script, "--quarter", q, "--model", model]],
+                "file_dep": [
+                    script,
+                    "src/embeddings/make_rs_embeddings.py",
+                    IN_DIR / f"{q}.parquet",
+                ],
+                "targets": list(output_paths(q, model).values()),
+                "clean": True,
+            }
+
+
+def task_source_comparison():
+    """Extension: relative valuation with S12-only and S34-only embeddings."""
+    from benchmarks.relative_valuation.run_relative_valuation import input_paths
+    from data_comparison.source_comparison import (
+        OUT_DIR,
+        OUTPUT_FILES,
+        QUARTERS,
+        s34_input_paths,
+    )
+
+    script = "src/data_comparison/source_comparison.py"
+    code = [
+        script,
+        "src/data_comparison/s34_embeddings.py",
+        "src/benchmarks/relative_valuation/run_relative_valuation.py",
+        "src/benchmarks/relative_valuation/compare_embeddings.py",
+        "src/benchmarks/relative_valuation/relative_valuation.py",
+        "src/embeddings/make_rs_embeddings.py",
+    ]
+    inputs = []
+    for q in QUARTERS:
+        s12 = input_paths(q)
+        s34 = s34_input_paths(q)
+        inputs += [s12["firm_quarterly"], s12["holdings"]]
+        inputs += [*s12["embeddings"].values(), *s12["embedding_metadata"].values()]
+        inputs += [s34["firm_quarterly"], s34["holdings"]]
+        for files in s34["embeddings"].values():
+            inputs += [files["asset"], files["metadata"]]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": code + inputs,
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_coverage_history():
+    """Extension: S12 and S34 coverage over the full history."""
+    from doit.tools import config_changed
+
+    from data_comparison.coverage_history import (
+        COMPARED,
+        OUT_DIR,
+        OUTPUT_FILES,
+        SOURCES,
+        UPDATE,
+    )
+
+    script = "src/data_comparison/coverage_history.py"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [script, *(spec["path"] for spec in SOURCES.values())],
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        # The caption names the sample, so a new sample in settings.py reruns it.
+        "uptodate": [
+            config_changed({"compared": list(COMPARED), "update": list(UPDATE)})
+        ],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_data_comparison():
+    """Extension only: its outputs, and the team benchmark its validation reads."""
+    from holdings_pipeline.preprocess_s34 import QUARTERS
+
+    return {
+        "actions": None,
+        "task_dep": [
+            *(f"relative_valuation:{q}" for q in QUARTERS),
+            "s12type5",
+            "overlap_audit",
+            "preprocess_s34",
+            "sample_comparison",
+            "rs_embeddings_s34",
+            "source_comparison",
+            "coverage_history",
+        ],
     }
 
 
@@ -1273,39 +1471,49 @@ def task_relative_valuation():
     }
 
 
-def task_summary_stats():
-    """Generate summary statistics tables"""
-    file_dep = ["./src/example_table.py"]
-    file_output = [
-        "example_table.tex",
-        "pandas_to_latex_simple_table1.tex",
+# The extension's outputs that notebook 08 reads (_data_comparison_notebook_state).
+DATA_COMPARISON_NOTEBOOK_OUTPUTS = (
+    "sample_rules.parquet",
+    "sample_counts.parquet",
+    "overlap_audit.parquet",
+    "source_comparison.parquet",
+    "source_comparison_summary.parquet",
+)
+
+
+def _data_comparison_notebook_deps():
+    """Inputs of the notebook on the data-comparison extension (08): its code and
+    the committed history tables. The extension's outputs are not file_deps (see
+    _data_comparison_notebook_state)."""
+    from data_comparison import coverage_history
+
+    return [spec["path"] for spec in coverage_history.SOURCES.values()] + [
+        "src/data_comparison/coverage_history.py",
+        "src/data_comparison/overlap_audit.py",
+        "src/data_comparison/source_comparison.py",
     ]
-    targets = [OUTPUT_DIR / file for file in file_output]
+
+
+def _data_comparison_notebook_state():
+    """The extension's outputs, for notebook 08's `uptodate`.
+
+    Not file_deps: they are targets of the extension's tasks, which pull and
+    clean S34 and are not in the default run, so doit would run them to build
+    the notebook. With config_changed, the notebook runs again when the
+    extension is run or its outputs are deleted, and never triggers it. Without
+    the outputs, the notebook skips the sections that read them.
+    """
+    import hashlib
+
+    from data_comparison.source_comparison import OUT_DIR
 
     return {
-        "actions": [
-            "python ./src/example_table.py",
-            "python ./src/pandas_to_latex_demo.py",
-        ],
-        "targets": targets,
-        "file_dep": file_dep,
-        "clean": True,
-    }
-
-
-def task_example_plot():
-    """Example plots"""
-    file_dep = [Path("./src/plots") / file for file in ["example_plot.py"]]
-    file_output = ["example_plot.png"]
-    targets = [OUTPUT_DIR / file for file in file_output]
-
-    return {
-        "actions": [
-            "python ./src/plots/example_plot.py",
-        ],
-        "targets": targets,
-        "file_dep": file_dep,
-        "clean": True,
+        name: (
+            hashlib.sha256((OUT_DIR / name).read_bytes()).hexdigest()
+            if (OUT_DIR / name).exists()
+            else "missing"
+        )
+        for name in DATA_COMPARISON_NOTEBOOK_OUTPUTS
     }
 
 
@@ -1379,12 +1587,17 @@ NOTEBOOK_DEPS = {
         "src/benchmarks/relative_valuation/cohere_reductions.py",
         "src/plots/text_reduction_figures.py",
     ],
+    "07_validate_s34.ipynb.py": _data_comparison_notebook_deps()
+    + ["src/data_comparison/sample_comparison.py"],
+    "08_data_comparison.ipynb.py": _data_comparison_notebook_deps(),
 }
 
 # Inputs that must not be file_deps (see _openai_check_state): the notebook
 # runs again when the value changes.
 NOTEBOOK_STATE = {
     "03_openai_embedding_dimensions.ipynb.py": _openai_check_state,
+    "07_validate_s34.ipynb.py": _data_comparison_notebook_state,
+    "08_data_comparison.ipynb.py": _data_comparison_notebook_state,
 }
 
 notebook_tasks = {
@@ -1557,8 +1770,178 @@ def task_sample_period_macros():
     }
 
 
+SAMPLE_COVERAGE_DIR = Path(OUTPUT_DIR) / "figures/sample_coverage"
+SAMPLE_COVERAGE_MACROS = SAMPLE_COVERAGE_DIR / "sample_coverage_macros.tex"
+
+
+def task_sample_coverage():
+    """Plot funds and firms per quarter after preprocessing (Sample section),
+    and write the macros of its caption."""
+    import pandas as pd
+
+    from settings import PERIODS
+
+    script = "src/plots/plot_sample_coverage.py"
+    logs = [
+        DATA_DIR / "preprocessed/filter_log" / f"{q}.parquet"
+        for spec in PERIODS.values()
+        for q in pd.period_range(*spec["quarters"], freq="Q").astype(str)
+    ]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [script, "src/plots/style.py", *logs],
+        "targets": [
+            *[
+                SAMPLE_COVERAGE_DIR / f"sample_coverage.{e}"
+                for e in ("png", "pdf", "csv")
+            ],
+            SAMPLE_COVERAGE_MACROS,
+        ],
+        "clean": True,
+    }
+
+
+FINDINGS_MACROS = Path(OUTPUT_DIR) / "findings_macros.tex"
+
+
+def task_findings_macros():
+    """Write the macros of the main findings of the introduction,
+    _output/findings_macros.tex, after checking each finding still holds."""
+    from settings import PERIODS, output_name
+
+    script = "src/report_findings.py"
+    names = [
+        "figure03_rs_variance_explained",
+        "figure04_variance_explained_chars_text",
+        "figure05_relative_valuation",
+        "figure06_relative_valuation_emb_plus_chars",
+        "figure09_return_comovement",
+        "figure10_return_comovement_emb_plus_chars",
+        "figure12_managed_portfolio",
+    ]
+    csvs = [
+        OUTPUT_DIR / "figures" / n / f"{n}.csv"
+        for period in PERIODS
+        for n in (output_name(name, period) for name in names)
+    ]
+    benchmarks = DATA_DIR / "benchmarks"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            *csvs,
+            benchmarks / "relative_valuation/summary/results.parquet",
+            *[
+                benchmarks
+                / "managed_portfolio/differences"
+                / f"{PERIODS[p]['cross_section']}.parquet"
+                for p in PERIODS
+            ],
+        ],
+        "targets": [FINDINGS_MACROS],
+        "clean": True,
+    }
+
+
+REPLICATION_SUMMARY_DIR = Path(OUTPUT_DIR) / "tables/replication_summary"
+REPLICATION_SUMMARY_TARGETS = [
+    REPLICATION_SUMMARY_DIR / "replication_summary.tex",
+    REPLICATION_SUMMARY_DIR / "replication_summary_macros.tex",
+    Path(OUTPUT_DIR) / "tables/update_summary/update_summary.tex",
+]
+
+
+def task_replication_summary():
+    """Write the summary tables of the Replication Approach section and their
+    macros, from the figures' CSVs and the benchmarks' paired tests."""
+    from settings import PAPER_FIGURES, PERIODS, output_name
+
+    script = "src/replication_summary.py"
+    csvs = [
+        OUTPUT_DIR / "figures" / n / f"{n}.csv"
+        for period in PERIODS
+        for n in (output_name(name, period) for name in PAPER_FIGURES)
+    ]
+    benchmarks = DATA_DIR / "benchmarks"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            *csvs,
+            benchmarks / "return_comovement/summary/differences.parquet",
+            *[
+                benchmarks
+                / "managed_portfolio/differences"
+                / f"{PERIODS[p]['cross_section']}.parquet"
+                for p in PERIODS
+            ],
+        ],
+        "targets": REPLICATION_SUMMARY_TARGETS,
+        "clean": True,
+    }
+
+
+SECTION_MACROS = Path(OUTPUT_DIR) / "section_macros.tex"
+
+
+def task_section_macros():
+    """Write the macros of the takeaways and comparisons of the benchmark
+    sections, after checking each claim the text makes."""
+    script = "src/section_macros.py"
+    replication_summary = task_replication_summary()
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            "src/replication_summary.py",
+            "src/embeddings/make_table2.py",
+            *replication_summary["file_dep"][1:],
+            OUTPUT_DIR
+            / "tables/table02_openai_nearest_firms/table02_openai_nearest_firms.csv",
+        ],
+        "targets": [SECTION_MACROS],
+        "clean": True,
+    }
+
+
+SAMPLE_PERIODS_TABLE = Path(OUTPUT_DIR) / "tables/sample_periods/sample_periods.tex"
+
+
+def task_sample_periods_table():
+    """Write the table of the quarters behind each output (Sample section)."""
+    from settings import PAPER_FIGURES, PERIODS, output_name
+
+    script = "src/sample_periods_table.py"
+    csvs = [
+        OUTPUT_DIR / "figures" / n / f"{n}.csv"
+        for period in PERIODS
+        for n in (output_name(name, period) for name in PAPER_FIGURES)
+    ]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            "src/plots/plot_sample_coverage.py",
+            *csvs,
+            *task_sample_coverage()["file_dep"][2:],
+        ],
+        "targets": [SAMPLE_PERIODS_TABLE],
+        "clean": True,
+    }
+
+
 def task_compile_latex_docs():
-    """Compile the LaTeX documents to PDFs: the project report and the examples."""
+    """Compile the project report, reports/report.tex, to a PDF."""
+    import hashlib
+
+    from doit.tools import config_changed
+
+    from data_comparison import (
+        coverage_history,
+        overlap_audit,
+        sample_comparison,
+        source_comparison,
+    )
     from settings import PAPER_FIGURES, PAPER_TABLES, PERIODS, output_name
 
     # The project report. Its sections are in reports/sections/; it includes
@@ -1570,6 +1953,26 @@ def task_compile_latex_docs():
         "./reports/my_common_header.sty",
         "./reports/bibliography.bib",
     ]
+    # The extension's tables, figures and captions that sections/data_comparison.tex
+    # reads: the .tex and .pdf outputs of its tasks. They are not file_deps: the
+    # extension needs S34, which the default run leaves out, so doit would run it
+    # to build the report. With config_changed, the report is compiled again when
+    # the extension is run or its outputs are deleted, and never triggers it.
+    extension = {
+        name: (
+            hashlib.sha256((module.OUT_DIR / name).read_bytes()).hexdigest()
+            if (module.OUT_DIR / name).exists()
+            else "missing"
+        )
+        for module in (
+            sample_comparison,
+            coverage_history,
+            overlap_audit,
+            source_comparison,
+        )
+        for name in module.OUTPUT_FILES
+        if name.endswith((".tex", ".pdf"))
+    }
     yield {
         "name": "report",
         "actions": [
@@ -1583,6 +1986,12 @@ def task_compile_latex_docs():
             RV_REPORT_MACROS,
             RV_FIGURE7_MACROS,
             SAMPLE_PERIOD_MACROS,
+            FINDINGS_MACROS,
+            SAMPLE_COVERAGE_MACROS,
+            SAMPLE_COVERAGE_DIR / "sample_coverage.pdf",
+            *REPLICATION_SUMMARY_TARGETS,
+            SECTION_MACROS,
+            SAMPLE_PERIODS_TABLE,
             *[
                 OUTPUT_DIR / kind / n / f"{n}.{ext}"
                 for period in PERIODS
@@ -1593,48 +2002,8 @@ def task_compile_latex_docs():
                 for n in (output_name(name, period) for name in names)
             ],
         ],
+        "uptodate": [config_changed(extension)],
         "targets": ["./reports/report.pdf"],
-        "clean": True,
-    }
-
-    file_dep = [
-        "./reports/report_example.tex",
-        "./reports/my_article_header.sty",
-        "./reports/slides_example.tex",
-        "./reports/my_beamer_header.sty",
-        "./reports/my_common_header.sty",
-        "./reports/report_simple_example.tex",
-        "./reports/slides_simple_example.tex",
-        # Generated inputs. The reports typeset a placeholder for a missing one
-        # instead of failing, so list them here to have doit build them first.
-        OUTPUT_DIR / "example_plot.png",
-        OUTPUT_DIR / "example_table.tex",
-        OUTPUT_DIR / "pandas_to_latex_simple_table1.tex",
-    ]
-    targets = [
-        "./reports/report_example.pdf",
-        "./reports/slides_example.pdf",
-        "./reports/report_simple_example.pdf",
-        "./reports/slides_simple_example.pdf",
-    ]
-
-    yield {
-        "name": "examples",
-        # For each .tex file: compile, then clean auxiliary files.
-        # report_example / slides_example are my custom LaTeX templates;
-        # the *_simple_* ones are small adjustments to Overleaf templates.
-        "actions": [
-            f"latexmk -xelatex -halt-on-error {flag}-cd {tex}"
-            for tex in [
-                "./reports/report_example.tex",
-                "./reports/slides_example.tex",
-                "./reports/report_simple_example.tex",
-                "./reports/slides_simple_example.tex",
-            ]
-            for flag in ["", "-c "]
-        ],
-        "targets": targets,
-        "file_dep": file_dep,
         "clean": True,
     }
 
