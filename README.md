@@ -72,11 +72,27 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
-Publishing is a separate step. Use the [public catalog and safety checks
-from PR #40](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/pull/40).
-Inspect the rendered pages, notebooks and `docs/index.json` for licensed
-row-level data and local file paths before using the
-[publishing script](src/publish_site.py).
+### Public ChartBook and publishing
+
+The root `chartbook.toml` registers reviewed aggregate outputs, charts and
+notebooks for the public site. ChartBook displays sample dataframe rows in
+its pages and indexes, so licensed row-level research data must not be
+registered there. The full research inventory is documented in
+[`config/chartbook-internal.toml`](config/chartbook-internal.toml) and the
+[catalog inventory](design/public_chartbook_catalog.md); use the internal
+catalog only in a separate authorized private checkout.
+
+```bash
+uv run chartbook run --check
+uv run python src/public_site_check.py
+uv run pytest -q tests/test_public_chartbook.py
+```
+
+The site check examines the catalog, pages, downloads, notebook sources and
+search index. Inspect the rendered site and notebook outputs before publishing.
+Publishing is a separate step: `uv run python src/publish_site.py` checks the
+site again, then updates the separate public Pages repository. It does not run
+as part of the local build.
 
 ## Replicate
 

@@ -1,0 +1,62 @@
+// The overview diagram of the site's front page and Overview page.
+// Every box has the same height: the cell under each title is HEIGHT points
+// tall (160 here), enough for five lines. Regenerate the PNG after editing:
+//   dot -Tpng -Gdpi=200 docs_src/site/img/pipeline_overview.dot -o docs_src/site/img/pipeline_overview.png
+digraph pipeline {
+  graph [rankdir=LR, bgcolor="white", nodesep=0.3, ranksep=0.35, pad=0.25];
+  node  [shape=plain, fontname="Helvetica", fontsize=16];
+  edge  [color="#8a8f98", penwidth=2.5, arrowsize=1];
+
+  inputs [label=<
+    <table border="0" cellborder="0" cellspacing="0" cellpadding="7" bgcolor="#e8f1fb" style="rounded">
+      <tr><td bgcolor="#4a7fb5"><font color="white"><b>1. Input data</b></font></td></tr>
+      <tr><td height="160" valign="top"><table border="0" cellborder="0" cellspacing="0" cellpadding="4">
+        <tr><td align="left" balign="left"><b>S12</b> fund holdings</td></tr>
+        <tr><td align="left" balign="left"><b>S34</b> 13F holdings <font color="#6b7280" point-size="13">(comparison only)</font></td></tr>
+        <tr><td align="left" balign="left"><b>CRSP</b> prices, returns</td></tr>
+        <tr><td align="left" balign="left"><b>JKP</b> characteristics</td></tr>
+        <tr><td align="left" balign="left"><b>OpenAI, Cohere</b> APIs</td></tr>
+      </table></td></tr>
+    </table>>];
+
+  prep [label=<
+    <table border="0" cellborder="0" cellspacing="0" cellpadding="7" bgcolor="#eaf6ee" style="rounded">
+      <tr><td bgcolor="#4f9a64"><font color="white"><b>2. Preprocessing</b></font></td></tr>
+      <tr><td height="160" valign="top"><table border="0" cellborder="0" cellspacing="0" cellpadding="4">
+        <tr><td align="left" balign="left"><b>Clean</b> each source</td></tr>
+        <tr><td align="left" balign="left"><b>Common sample</b><br/>of firms and funds</td></tr>
+      </table></td></tr>
+    </table>>];
+
+  models [label=<
+    <table border="0" cellborder="0" cellspacing="0" cellpadding="7" bgcolor="#fdf1e3" style="rounded">
+      <tr><td bgcolor="#c9822b"><font color="white"><b>3. Models</b></font></td></tr>
+      <tr><td height="160" valign="top"><table border="0" cellborder="0" cellspacing="0" cellpadding="4">
+        <tr><td align="left" balign="left"><b>RS</b> recommender (PCA)</td></tr>
+        <tr><td align="left" balign="left"><b>RS-L</b> least squares</td></tr>
+        <tr><td align="left" balign="left"><b>Text</b> of firm names</td></tr>
+        <tr><td align="left" balign="left"><b>Placebo</b> random</td></tr>
+      </table></td></tr>
+    </table>>];
+
+  embeddings [label=<
+    <table border="0" cellborder="0" cellspacing="0" cellpadding="7" bgcolor="#f3ecf9" style="rounded">
+      <tr><td bgcolor="#8a62b3"><font color="white"><b>4. Embeddings</b></font></td></tr>
+      <tr><td height="160" valign="top"><table border="0" cellborder="0" cellspacing="0" cellpadding="4">
+        <tr><td align="left" balign="left"><b>Asset</b>: a vector<br/>per firm</td></tr>
+        <tr><td align="left" balign="left"><b>Investor</b>: a vector<br/>per fund</td></tr>
+      </table></td></tr>
+    </table>>];
+
+  benchmarks [label=<
+    <table border="0" cellborder="0" cellspacing="0" cellpadding="7" bgcolor="#fbe9ec" style="rounded">
+      <tr><td bgcolor="#b84a5e"><font color="white"><b>5. Benchmarks</b></font></td></tr>
+      <tr><td height="160" valign="top"><table border="0" cellborder="0" cellspacing="0" cellpadding="4">
+        <tr><td align="left" balign="left"><b>Relative valuation</b></td></tr>
+        <tr><td align="left" balign="left"><b>Return comovement</b></td></tr>
+        <tr><td align="left" balign="left"><b>Managed portfolio</b></td></tr>
+      </table></td></tr>
+    </table>>];
+
+  inputs -> prep -> models -> embeddings -> benchmarks;
+}

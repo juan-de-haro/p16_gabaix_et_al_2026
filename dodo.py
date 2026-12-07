@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from chart_html import write_chart_html
 from holdings_pipeline import pull_crsp
 from holdings_pipeline import s12_extract as s12_source
 from holdings_pipeline.s12_history import OUTPUT_FILES, QUARTERS, YEARS, summarize
@@ -909,11 +910,106 @@ def task_return_comovement():
 
 
 def figure_targets(name):
-    """The files a figure script writes: <name>.{png,pdf,csv} in its folder."""
+    """The files of a figure: <name>.{png,pdf,csv,html} in its folder.
+
+    The script writes the first three; task_figures then writes <name>.html,
+    the PNG in a page, which is the chart chartbook.toml declares (ChartBook
+    shows a chart as HTML).
+    """
     return [
         Path(OUTPUT_DIR) / "figures" / name / f"{name}.{ext}"
-        for ext in ("png", "pdf", "csv")
+        for ext in ("png", "pdf", "csv", "html")
     ]
+
+
+def legacy_outputs_match(snapshot, destination, names):
+    """Rerun the installer when an installed artifact changes or disappears."""
+    import hashlib
+
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).digest()
+
+    return all(
+        (snapshot / name).is_file()
+        and (destination / name).is_file()
+        and digest(snapshot / name) == digest(destination / name)
+        for name in names
+    )
+
+
+def legacy_valuation_snapshot():
+    """Return a content-addressed opt-in snapshot, or None in normal mode."""
+    import hashlib
+
+    raw = environ.get("P16_LEGACY_FIGURES_DIR")
+    if not raw:
+        return None
+    source = Path(raw).expanduser().resolve()
+    output = Path(OUTPUT_DIR).resolve()
+    if output == source or source in output.parents:
+        raise ValueError("OUTPUT_DIR must be outside P16_LEGACY_FIGURES_DIR")
+    summary = source / "_data/benchmarks/relative_valuation/summary"
+    names = (
+        "figure05_relative_valuation",
+        "figure06_relative_valuation_emb_plus_chars",
+    )
+    inputs = [summary / "results.parquet", summary / "metadata.json"]
+    inputs += [
+        source / "_output/figures" / name / f"{name}.{ext}"
+        for name in names
+        for ext in ("csv", "pdf", "png")
+    ]
+    scripts = [
+        Path("src/benchmarks/relative_valuation/convert_legacy_report.py"),
+        Path("src/benchmarks/relative_valuation/report_macros.py"),
+        Path("src/chart_html.py"),
+    ]
+    digest = hashlib.sha256()
+    for path in inputs + scripts:
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return (
+        source,
+        output / "historical_valuation_snapshots" / digest.hexdigest(),
+        inputs + scripts,
+    )
+
+
+def task_legacy_valuation_snapshot():
+    """Convert the explicitly selected historical snapshot, without changing it."""
+    snapshot = legacy_valuation_snapshot()
+    if snapshot is None:
+        return
+    source, dest, inputs = snapshot
+    names = (
+        "figure05_relative_valuation",
+        "figure06_relative_valuation_emb_plus_chars",
+    )
+    targets = [dest / target.name for name in names for target in figure_targets(name)]
+    targets += [
+        dest / name
+        for name in (
+            "results.parquet",
+            "metadata.json",
+            "relative_valuation_macros.tex",
+            "conversion_receipt.json",
+        )
+    ]
+    yield {
+        "name": "convert",
+        "actions": [
+            [
+                sys.executable,
+                "src/benchmarks/relative_valuation/convert_legacy_report.py",
+                "--source",
+                str(source),
+                "--destination",
+                str(dest),
+            ]
+        ],
+        "file_dep": inputs,
+        "targets": targets,
+        "clean": [],
+    }
 
 
 def task_figures():
@@ -922,7 +1018,8 @@ def task_figures():
     Each subtask is named after its folder in _output/figures/: the
     replication's after the figure (figures:figure03_rs_variance_explained),
     the update's with "_update" added (figures:figure03_rs_variance_explained_update),
-    and runs the figure's script with --period (PERIODS in settings.py).
+    and runs the figure's script with --period (PERIODS in settings.py). After
+    the script, it writes <name>.html, the PNG in a page (src/chart_html.py).
     """
     from benchmarks.managed_portfolio import output_path as mp_output_path
     from benchmarks.relative_valuation.run_relative_valuation import (
@@ -969,6 +1066,7 @@ def task_figures():
     def script(module):
         return f"src/plots/{module.__name__.split('.')[-1]}.py"
 
+    snapshot = legacy_valuation_snapshot()
     for period, spec in PERIODS.items():
         # The single cross section of the period: Figures 4, 7, 12 and 13.
         q = spec["cross_section"]
@@ -1026,11 +1124,52 @@ def task_figures():
         }
         for module, file_dep in inputs.items():
             name = output_name(module.OUT_NAME, period)
+            if (
+                snapshot is not None
+                and period == "replication"
+                and module in (plot_figure5, plot_figure6)
+            ):
+                _, dest, _ = snapshot
+                targets = figure_targets(name)
+                files = [target.name for target in targets]
+                installer = (
+                    "src/benchmarks/relative_valuation/install_legacy_snapshot.py"
+                )
+                yield {
+                    "name": name,
+                    "doc": f"Install verified historical snapshot for {name}",
+                    "actions": [
+                        [
+                            sys.executable,
+                            installer,
+                            "--snapshot",
+                            str(dest),
+                            "--destination",
+                            str(Path(OUTPUT_DIR) / "figures" / name),
+                            *files,
+                        ]
+                    ],
+                    "file_dep": [*(dest / file for file in files), installer],
+                    "targets": targets,
+                    "uptodate": [
+                        partial(
+                            legacy_outputs_match,
+                            dest,
+                            Path(OUTPUT_DIR) / "figures" / name,
+                            files,
+                        )
+                    ],
+                    "clean": [],
+                }
+                continue
             yield {
                 "name": name,
                 "doc": f"{module.__doc__.splitlines()[0]} ({period})",
-                "actions": [[sys.executable, script(module), "--period", period]],
-                "file_dep": file_dep + [script(module), STYLE],
+                "actions": [
+                    [sys.executable, script(module), "--period", period],
+                    (write_chart_html, [figure_targets(name)[0]]),
+                ],
+                "file_dep": file_dep + [script(module), STYLE, "src/chart_html.py"],
                 "targets": figure_targets(name),
                 "clean": True,
             }
@@ -1610,6 +1749,12 @@ NOTEBOOK_DEPS = {
         "src/benchmarks/relative_valuation/cohere_reductions.py",
         "src/plots/text_reduction_figures.py",
     ],
+    "06_validate_s12.ipynb.py": [
+        "src/settings.py",
+        "design/s12_history/pytest_validation/quarterly_results.csv",
+        "design/s12_history/five_day/quarterly_comparison.csv",
+        "design/s12_history/quarterly_coverage.csv",
+    ],
     "07_validate_s34.ipynb.py": _data_comparison_notebook_deps()
     + ["src/data_comparison/sample_comparison.py"],
     "08_data_comparison.ipynb.py": _data_comparison_notebook_deps(),
@@ -1646,7 +1791,7 @@ def task_run_notebooks():
     for notebook in notebook_tasks.keys():
         pyfile_path = Path(notebook_tasks[notebook]["path"])
         notebook_path = pyfile_path.with_suffix("")  # strips .py, leaves .ipynb
-        notebook_name = notebook_path.stem  # e.g. "01_example_notebook_interactive"
+        notebook_name = notebook_path.stem  # e.g. "06_validate_s12"
         state = notebook_tasks[notebook]["state"]
         yield {
             "name": notebook,
@@ -1679,6 +1824,30 @@ def task_run_notebooks():
 
 def task_relative_valuation_macros():
     """Generate checked numerical macros for the relative valuation report."""
+    snapshot = legacy_valuation_snapshot()
+    if snapshot is not None:
+        _, dest, _ = snapshot
+        installer = "src/benchmarks/relative_valuation/install_legacy_snapshot.py"
+        name = "relative_valuation_macros.tex"
+        return {
+            "actions": [
+                [
+                    sys.executable,
+                    installer,
+                    "--snapshot",
+                    str(dest),
+                    "--destination",
+                    str(RV_REPORT_MACROS.parent),
+                    name,
+                ]
+            ],
+            "file_dep": [dest / name, installer],
+            "targets": [RV_REPORT_MACROS],
+            "uptodate": [
+                partial(legacy_outputs_match, dest, RV_REPORT_MACROS.parent, [name])
+            ],
+            "clean": [],
+        }
     figure5 = (
         OUTPUT_DIR
         / "figures/figure05_relative_valuation/figure05_relative_valuation.csv"
@@ -1745,6 +1914,47 @@ def task_figure7_report_macros():
 
 
 SAMPLE_PERIOD_MACROS = Path(OUTPUT_DIR) / "sample_period_macros.tex"
+S12_VALIDATION_MACROS = Path(OUTPUT_DIR) / "s12_validation_macros.tex"
+
+
+def task_brookfield_validation_report():
+    """Write the S12 sensitivity paragraph from the archived quarterly aggregates."""
+    script = "src/holdings_pipeline/brookfield_report.py"
+    source = Path("design/s12_history/brookfield")
+    target = Path(OUTPUT_DIR) / "brookfield_result.tex"
+    return {
+        "actions": [
+            [sys.executable, script, "--source", str(source), "--output", str(target)]
+        ],
+        "file_dep": [
+            script,
+            source / "quarterly_scores.csv",
+            source / "provenance.json",
+        ],
+        "targets": [target],
+        "clean": True,
+    }
+
+
+def task_s12_validation_report_macros():
+    """Summarize the committed S12 validation archive for the report."""
+    script = "src/holdings_pipeline/s12_validation_report.py"
+    source = "design/s12_history/pytest_validation/quarterly_results.csv"
+    return {
+        "actions": [
+            [
+                sys.executable,
+                script,
+                "--input",
+                source,
+                "--output",
+                str(S12_VALIDATION_MACROS),
+            ]
+        ],
+        "file_dep": [script, source],
+        "targets": [S12_VALIDATION_MACROS],
+        "clean": True,
+    }
 
 
 def sample_period_macros():
@@ -1793,13 +2003,38 @@ def task_sample_period_macros():
     }
 
 
+def tex_output_path(output):
+    """Use TeX-compatible slashes for Windows drives, rejecting shell syntax."""
+    import re
+
+    output = str(output).replace("\\", "/")
+    if not re.fullmatch(r"(?:[A-Za-z]:)?[\w ./-]+", output):
+        raise ValueError("OUTPUT_DIR contains unsupported shell or TeX characters")
+    return output
+
+
+def compile_report(output_dir):
+    """Compile against the configured output directory, not a stale default."""
+    import subprocess
+
+    output = tex_output_path(Path(output_dir).resolve())
+    pretex = rf"\def\PathToOutput{{\detokenize{{{output}}}}}"
+    subprocess.run(
+        ["latexmk", "-xelatex", "-halt-on-error", "-usepretex=" + pretex, "report.tex"],
+        cwd="reports",
+        check=True,
+    )
+    subprocess.run(
+        ["latexmk", "-xelatex", "-c", "report.tex"], cwd="reports", check=True
+    )
+
+
 SAMPLE_COVERAGE_DIR = Path(OUTPUT_DIR) / "figures/sample_coverage"
 SAMPLE_COVERAGE_MACROS = SAMPLE_COVERAGE_DIR / "sample_coverage_macros.tex"
 
 
 def task_sample_coverage():
-    """Plot funds and firms per quarter after preprocessing (Sample section),
-    and write the macros of its caption."""
+    """Plot post-filter fund, firm and position counts and write the caption macros."""
     import pandas as pd
 
     from settings import PERIODS
@@ -1998,10 +2233,7 @@ def task_compile_latex_docs():
     }
     yield {
         "name": "report",
-        "actions": [
-            "latexmk -xelatex -halt-on-error -cd ./reports/report.tex",
-            "latexmk -xelatex -c -cd ./reports/report.tex",
-        ],
+        "actions": [(compile_report, (OUTPUT_DIR,))],
         "file_dep": [
             "./reports/report.tex",
             FROZEN_VALUATION_PDF,
@@ -2011,6 +2243,8 @@ def task_compile_latex_docs():
             RV_REPORT_MACROS,
             RV_FIGURE7_MACROS,
             SAMPLE_PERIOD_MACROS,
+            S12_VALIDATION_MACROS,
+            OUTPUT_DIR / "brookfield_result.tex",
             FINDINGS_MACROS,
             SAMPLE_COVERAGE_MACROS,
             SAMPLE_COVERAGE_DIR / "sample_coverage.pdf",
@@ -2027,27 +2261,37 @@ def task_compile_latex_docs():
                 for n in (output_name(name, period) for name in names)
             ],
         ],
-        "uptodate": [config_changed(extension)],
+        "uptodate": [
+            config_changed(
+                {"extension": extension, "output_dir": str(OUTPUT_DIR.resolve())}
+            )
+        ],
         "targets": ["./reports/report.pdf"],
         "clean": True,
     }
 
 
-sphinx_targets = [
-    "./docs/index.html",
-]
+sphinx_targets = ["./docs/index.html", "./docs/index.json", "./docs/searchindex.js"]
 
 
 def task_build_chartbook_site():
-    """Compile Sphinx Docs"""
-    notebook_scripts = [
-        Path(notebook_tasks[notebook]["path"]) for notebook in notebook_tasks.keys()
-    ]
+    """Render the public catalog again when an approved input changes."""
+    import tomllib
+
+    manifest = Path("chartbook.toml")
+    with manifest.open("rb") as stream:
+        public = tomllib.load(stream)
+    # Only concrete public paths are registered. The research inventory and
+    # licensed inputs must not be direct inputs to the documentation renderer.
     file_dep = [
-        "./README.md",
-        "./chartbook.toml",
-        FROZEN_VALUATION_HTML,
-        *notebook_scripts,
+        manifest,
+        Path("README.md"),
+        *sorted(p for p in Path("docs_src").rglob("*") if p.is_file()),
+        *(
+            Path(entry["path"])
+            for kind in ("dataframes", "charts", "notebooks")
+            for entry in public.get(kind, {}).values()
+        ),
     ]
 
     return {
@@ -2056,7 +2300,23 @@ def task_build_chartbook_site():
         ],  # Use docs as build destination
         "targets": sphinx_targets,
         "file_dep": file_dep,
+        # Every task that writes an output declared in chartbook.toml: the site
+        # checks that they exist, so running this task alone builds them first
+        # (the up-to-date ones are skipped).
         "task_dep": [
+            "s12",
+            "jkp",
+            "firm_monthly",
+            "preprocess",
+            "rs_embeddings",
+            "rs_l_embeddings",
+            "placebo_embeddings",
+            "text_embeddings",
+            "relative_valuation",
+            "return_comovement",
+            "managed_portfolio",
+            "figures",
+            "tables",
             "run_notebooks",
         ],
         "clean": True,

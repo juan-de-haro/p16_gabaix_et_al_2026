@@ -32,15 +32,17 @@ periods that do not overlap:
     single cross section use the last one, \UpdateQuarter{}.
 \end{itemize}
 Table~\ref{tab:sample_periods} lists, for each output, the quarters it uses in
-each period, and Figure~\ref{fig:sample_coverage} the funds and firms of every
-quarter.
+each period. Figure~\ref{fig:sample_coverage} compares our S12 sample with
+the coverage measures in the paper's Figure~2. Each holding is one fund's
+position in one firm after all model-sample filters.
 
-\OutputFigure{sample_coverage}{Funds and Firms per Quarter After
-Preprocessing}{The number of firms is stable; the number of funds is not. It
-falls to \CoverageFundsMin{} in \CoverageFundsMinQuarter{}, nearly doubles in
-\CoverageFundsJumpQuarter{}, and in the early years dips in the first and
-third quarters. The update therefore rests on more funds per quarter than most
-of the replication.}
+\OutputFigure{sample_coverage}{Funds, Firms, and Fund--Firm Positions After
+Preprocessing}{The lines show quarterly counts. Diamonds average the four
+quarterly counts in each calendar year, as in the paper's Figure~2. The
+number of funds falls to \CoverageFundsMin{} in \CoverageFundsMinQuarter{}
+and nearly doubles in \CoverageFundsJumpQuarter{}. The open circles mark
+our two cross sections, with \CoverageReplicationCrossHoldings{} positions
+in \PaperQuarter{} and \CoverageUpdateCrossHoldings{} in \UpdateQuarter{}.}
 
 After preprocessing, the replication has \CoverageReplicationQuarters{}
 quarters with on average \CoverageReplicationMeanFunds{} funds and
