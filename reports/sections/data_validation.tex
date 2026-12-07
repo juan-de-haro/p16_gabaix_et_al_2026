@@ -70,8 +70,18 @@ windows, and the overlap audit is limited by the available fund--manager
 mapping. The coverage figure should distinguish the replication period
 (\ReplicationPeriod{}) from the update (\UpdatePeriod{}).
 
-\placeholder{Confirm the final S34 test outcomes and filter counts against the
-generated exhibits before delivery.}
+On the final run, the S34 filter-log checks pass
+(\texttt{tests/test\_validation\_s34.py}). In every quarter from 2002Q1 to
+2025Q4, the five main cleaning steps are logged, no step increases the row
+count, and each step keeps at least the share of rows fixed before looking at
+the data: 0.90 for CUSIP matching, 0.50 for common stock, 0.99 for prices and
+0.95 for aggregation to PERMCO. The only quarters below a minimum are the
+documented ones, the CUSIP match in 2017Q4 and 2018Q1, where Thomson Reuters
+records some holdings under CUSIPs that the securities receive only later. The
+common-stock filter removes the most, and a growing share over time as ETF
+holdings rise; the price and aggregation steps remove almost nothing.
+Table~\ref{tab:dc-counts} shows the resulting counts in the paper's
+cross-section quarter, which agree with the filter log.
 
 \subsection{Implications for the analysis}
 The interpretation depends on the checks actually completed, while ownership
