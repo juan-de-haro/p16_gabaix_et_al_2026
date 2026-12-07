@@ -26,3 +26,12 @@ Each model has three tables:
 The `components` tables are what Figure 3 averages. The embeddings are derived
 from S12 data licensed through WRDS: research by subscribers only, do not
 redistribute.
+
+## RS-L (K = 4, 6 and 10)
+
+RS-L is not a PCA: it fits a low-rank model of the centered log holdings by
+alternating least squares, using held positions only. It is not nested in K,
+so each K is its own model, `rs_l_k4`, `rs_l_k6` and `rs_l_k10`, with an
+`asset` and an `investor` table (`emb_0` … `emb_{K-1}`) and no `components`.
+Built by `doit rs_l_embeddings` (`src/embeddings/make_rs_l_embeddings.py`);
+see "RS-L embeddings" in `design/04_models_and_benchmarks.md`.

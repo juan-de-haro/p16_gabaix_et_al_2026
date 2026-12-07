@@ -161,7 +161,7 @@ else:
 # edit these two lines and commit the change.
 # S12 builds each covered quarter; downstream pilot tasks can select a quarter.
 FIXED_SETTINGS = {
-    "START_DATE": datetime(2002, 1, 1),
+    "START_DATE": datetime(2005, 1, 1),
     "END_DATE": datetime(2025, 12, 31),
 }
 
@@ -183,27 +183,69 @@ def _reject_override(var_name, cli_vars):
         )
 
 
-# The paper's single cross section: the quarter of everything the paper reports
-# for one quarter only, not averaged over 2005Q1-2022Q4. These are the text-based
-# embeddings (Section 5.2, Appendix D.2: "as of 2022.Q4"), Figure 4, Figure 7 and
-# Table 2 ("a single cross section in 2022.Q4"), and the managed portfolio
-# benchmark, Figure 12 ("The sample period is 2022.Q4").
-# It is fixed apart from the sample period on purpose: when END_DATE moves past
-# 2022, these outputs still use 2022Q4, so they can be compared with the paper.
-# The sample (START_DATE to END_DATE) must include it. A plain constant, not a
-# config() variable, so neither .env nor the command line can change it.
-PAPER_CROSS_SECTION_QUARTER = "2022Q4"
+# The two periods of the report. The sample (START_DATE to END_DATE) is the
+# quarters the pipeline downloads and builds; the benchmarks and the outputs of
+# the paper are made once for each period:
+#  - The replication, REPLICATION_QUARTERS: the paper's quarterly sample period,
+#    2005Q1 to 2022Q4, the period of every result the paper averages over
+#    quarters ("The quarterly sample period is 2005.Q1 to 2022.Q4"). Compared
+#    with the paper.
+#  - The update, UPDATE_QUARTERS: the quarters after the paper, 2023Q1 to
+#    2025Q4. The same outputs, made in the same way. Compared with our
+#    replication.
+# Plain constants, not config() variables, so neither .env nor the command line
+# can change them. The sample must include both periods.
+REPLICATION_QUARTERS = ("2005Q1", "2022Q4")
+UPDATE_QUARTERS = ("2023Q1", "2025Q4")
 
-# The paper's quarterly sample period, 2005Q1 to 2022Q4: the period of every
-# result the paper averages over quarters, such as the return comovement
-# benchmark of Figures 9-11 ("The quarterly sample period is 2005.Q1 to
-# 2022.Q4"). Those figures average over the quarters of this period that are in
-# the sample, so they stay comparable with the paper when START_DATE and
-# END_DATE move. A plain constant, like PAPER_CROSS_SECTION_QUARTER.
-PAPER_SAMPLE_QUARTERS = ("2005Q1", "2022Q4")
+# The single cross section of each period: the quarter of everything the paper
+# reports for one quarter only, not averaged over quarters. These are the
+# text-based embeddings (Section 5.2, Appendix D.2: "as of 2022.Q4"), Figure 4,
+# Figure 7 and Table 2 ("a single cross section in 2022.Q4"), and the managed
+# portfolio benchmark, Figures 12 and 13 ("The sample period is 2022.Q4"). In
+# the replication it is the paper's quarter, 2022Q4; in the update, the last
+# quarter of the update. Plain constants, like the periods.
+PAPER_CROSS_SECTION_QUARTER = "2022Q4"
+UPDATE_CROSS_SECTION_QUARTER = "2025Q4"
+
+# The periods by name, the value of --period in the scripts of the outputs.
+# `quarters`: first and last quarter; `cross_section`: the single cross
+# section; `suffix`: added to the folder and file names of its outputs, so the
+# update of figure09_return_comovement is figure09_return_comovement_update.
+PERIODS = {
+    "replication": {
+        "quarters": REPLICATION_QUARTERS,
+        "cross_section": PAPER_CROSS_SECTION_QUARTER,
+        "suffix": "",
+    },
+    "update": {
+        "quarters": UPDATE_QUARTERS,
+        "cross_section": UPDATE_CROSS_SECTION_QUARTER,
+        "suffix": "_update",
+    },
+}
+
+
+def _quarter_key(quarter):
+    """(year, quarter) of a quarter such as "2022Q4", to compare quarters."""
+    year, q = str(quarter).upper().split("Q")
+    return int(year), int(q)
+
+
+def in_period(quarter, period):
+    """Whether the quarter (such as "2022Q4") is in the period (a key of PERIODS)."""
+    first, last = PERIODS[period]["quarters"]
+    return _quarter_key(first) <= _quarter_key(quarter) <= _quarter_key(last)
+
+
+def output_name(name, period):
+    """The name of an output of the paper in the period: name + its suffix."""
+    return name + PERIODS[period]["suffix"]
+
 
 # The figures and tables of the paper that we replicate. Each one has its own
-# folder, OUTPUT_DIR/figures/<name>/ or OUTPUT_DIR/tables/<name>/, created by
+# folder in each period, OUTPUT_DIR/figures/<name><suffix>/ or
+# OUTPUT_DIR/tables/<name><suffix>/ (suffix: PERIODS), created by
 # create_directories() (`doit config`). The script of each one writes its files
 # there, named <name>.png, <name>.csv, ...
 PAPER_FIGURES = (
@@ -326,10 +368,14 @@ def config(
 
 
 def output_folders():
-    """The folder of each figure and table of the paper, in OUTPUT_DIR."""
+    """The folder of each figure and table of the paper, in each period, in
+    OUTPUT_DIR."""
     output_dir = config("OUTPUT_DIR")
-    return [output_dir / "figures" / name for name in PAPER_FIGURES] + [
-        output_dir / "tables" / name for name in PAPER_TABLES
+    return [
+        output_dir / kind / output_name(name, period)
+        for period in PERIODS
+        for kind, names in (("figures", PAPER_FIGURES), ("tables", PAPER_TABLES))
+        for name in names
     ]
 
 
