@@ -39,9 +39,9 @@ identifies the following intended inputs from #39/#65:
   benchmark covers 2022Q1–2022Q4. The S12TYPE5 mapping window is
   2021Q1–2023Q4; the actual overlap audit is limited to sample quarters within
   that window. None of these is a full-history valuation or overlap comparison.
-- Intended references: `tab:dc-counts`, `fig:dc-coverage` and `tab:dc-breaks`
-  in #65. Reference the accepted exhibits rather than duplicating them; confirm
-  their labels, actual generated artifacts and report inclusion after merging.
+- The report references `tab:dc-counts`, `fig:dc-coverage` and `tab:dc-breaks`
+  from merged #65 rather than duplicating the exhibits. Confirm the actual
+  generated artifacts and their values in the final report build.
 - Yanne reports documented coverage changes in 2011Q1 and 2017Q4. S12 and S34
   match-rate denominators differ, so their levels are not directly comparable.
   Check the final generated table/caption before reporting quantitative changes.
