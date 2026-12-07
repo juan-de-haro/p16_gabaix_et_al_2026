@@ -22,16 +22,39 @@ whether this matches the paper.}}
 
 \OutputTable{table02_openai_nearest_firms}{Nearest Firms by OpenAI Text
 Embeddings}{The ten firms closest to Apple, Citigroup and Walmart by the cosine
-similarity of their OpenAI text embeddings, \placeholder{quarter macro}.
+similarity of their OpenAI text embeddings, \PaperQuarter.
 \placeholder{takeaway: how many of the paper's neighbours we recover, and why
 some differ.}}
 
 \placeholder{Comparison with the paper, citing Table~\ref{tab:replication-summary}.}
 
 \subsection{Update}
-\placeholder{Figures 3 and 4 averaged over the full history, and Table~2 in
-the latest quarter; does the result hold?}
+Figure~\ref{fig:figure03_rs_variance_explained_update} averages over the
+update period, \UpdatePeriod;
+Figure~\ref{fig:figure04_variance_explained_chars_text_update} and
+Table~\ref{tab:table02_openai_nearest_firms_update} are the cross section of
+\UpdateQuarter. The paper's lines are its values for its own period, kept as a
+reference: the update is compared with our replication.
+\placeholder{Does the result hold? Compare with
+Figures~\ref{fig:figure03_rs_variance_explained}
+and~\ref{fig:figure04_variance_explained_chars_text} and
+Table~\ref{tab:table02_openai_nearest_firms}.}
 
-\PendingFigure{fig:figure03-update}{Variance of Holdings Explained, Updated
-Through \placeholder{last quarter}}{\placeholder{takeaway}}{Figure 3 updated
-through the last quarter.}
+\UpdateFigure{figure03_rs_variance_explained}{Variance of Holdings Explained
+by the Recommender-System Embeddings, Update}{Share of the cross-sectional
+variance of holdings explained by each embedding, by dimension, averaged over
+\UpdatePeriod; dashed lines are the paper's, for \ReplicationPeriod.
+\placeholder{takeaway: whether the curves move from our replication.}}
+
+\UpdateFigure{figure04_variance_explained_chars_text}{Variation Explained by
+Holdings, Characteristics and Text, Update}{Variation in each data set
+explained by the first $K$ factors of holdings embeddings, JKP
+characteristics, text embeddings and a placebo, in \UpdateQuarter; dashed
+lines are the paper's, for \PaperQuarter. \placeholder{takeaway: whether the
+ranking of the representations holds.}}
+
+\UpdateTable{table02_openai_nearest_firms}{Nearest Firms by OpenAI Text
+Embeddings, Update}{The ten firms closest to Apple, Citigroup and Walmart by
+the cosine similarity of their OpenAI text embeddings, \UpdateQuarter.
+\placeholder{takeaway: how many neighbours are the same as in our
+replication.}}

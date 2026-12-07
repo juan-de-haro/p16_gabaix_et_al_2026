@@ -29,9 +29,28 @@ its 95\% bootstrap band; dashed lines are the paper's.
 \placeholder{Comparison with the paper and models not replicated.}
 
 \subsection{Update}
-\placeholder{Figures 9--11 over the full history; does the ranking of models
-hold?}
+Figures~\ref{fig:figure09_return_comovement_update}--\ref{fig:figure11_return_comovement_high_dim_update}
+average over the return quarters of the update period, \UpdatePeriod, whose
+embeddings of quarter $t-1$ are also in it: the first return quarter is the
+second of the period. The paper's marks are its values for its own period,
+kept as a reference: the update is compared with our replication.
+\placeholder{Does the ranking of models hold? Compare with
+Figures~\ref{fig:figure09_return_comovement}--\ref{fig:figure11_return_comovement_high_dim}.}
 
-\PendingFigure{fig:figure09-update}{Return Comovement, Updated Through
-\placeholder{last quarter}}{\placeholder{takeaway}}{Figure 9 updated through
-the last quarter.}
+\UpdateFigure{figure09_return_comovement}{Return Comovement, Base and Large
+Models, Update}{Return comovement score of each model at the base and large
+dimensions, averaged over the update period; whiskers are $\pm 1.96$
+bootstrap standard errors and dark marks the paper's values, for
+\ReplicationPeriod. \placeholder{takeaway}}
+
+\UpdateFigure{figure10_return_comovement_emb_plus_chars}{Return Comovement,
+Embeddings Plus Characteristics, Update}{Return comovement score of each large
+embedding alone and combined with the six characteristics, averaged over the
+update period; dark marks the paper's values, for \ReplicationPeriod.
+\placeholder{takeaway: whether embeddings still add information beyond
+characteristics.}}
+
+\UpdateFigure{figure11_return_comovement_high_dim}{Return Comovement at High
+Dimensions, Update}{Return comovement score of RS-L-Min from 4 to 128
+dimensions, averaged over the update period, with its 95\% bootstrap band;
+dashed lines are the paper's, for \ReplicationPeriod. \placeholder{takeaway}}

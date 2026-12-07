@@ -134,26 +134,31 @@ without further evidence. The paper-window comparison, the actual included
 sample, and any post-paper update must be identified separately.
 
 \subsection{Update}
-The planned update evaluates relative valuation after the paper's sample
-period. Figures~\ref{fig:figure05-update} and~\ref{fig:figure06-update} are
-intended to summarize quarterly results from 2023Q1--2025Q4;
-Figure~\ref{fig:figure07-update} is intended to show a 2025Q4 cross section,
-subject to availability of the text inputs. These periods and the estimation
-method must be verified against the completed runs. The update is compared
-with our replication, with its actual samples and timing stated separately.
-\placeholder{Describe the verified update method, sample coverage, model
-ranking and comparison with the replication.}
+The update evaluates relative valuation after the paper's sample period, with
+the same method. Figures~\ref{fig:figure05_relative_valuation_update}
+and~\ref{fig:figure06_relative_valuation_emb_plus_chars_update} average the
+quarterly scores over the update period, \UpdatePeriod;
+Figure~\ref{fig:figure07_relative_valuation_text_update} is the cross section
+of \UpdateQuarter. The paper's marks are its values for its own period, kept
+as a reference: the update is compared with our replication.
+\placeholder{Describe the sample coverage, model ranking and comparison with
+the replication.}
 
-\PendingFigure{fig:figure05-update}{Relative Valuation: Updated Base and Large
-Embeddings}{\placeholder{Verified update takeaway and actual sample.}}{Pending:
-Figure 5 update, planned quarterly average for 2023Q1--2025Q4.}
+\UpdateFigure{figure05_relative_valuation}{Relative Valuation: Base and Large
+Embeddings, Update}{Relative valuation score of each model at the base and
+large dimensions, averaged over the quarters of \UpdatePeriod; dark marks are
+the paper's values, for \ReplicationPeriod. \placeholder{Update takeaway.}}
 
-\PendingFigure{fig:figure06-update}{Relative Valuation: Updated Embeddings With
-and Without Characteristics}{\placeholder{Verified update takeaway and actual
-sample.}}{Pending: Figure 6 update, planned quarterly average for
-2023Q1--2025Q4.}
+\UpdateFigure{figure06_relative_valuation_emb_plus_chars}{Relative Valuation:
+Embeddings With and Without Characteristics, Update}{Relative valuation score
+of each ten-dimensional embedding alone and combined with four
+characteristics, averaged
+over the quarters of \UpdatePeriod; dark marks are the paper's values, for
+\ReplicationPeriod. \placeholder{Update takeaway.}}
 
-\PendingFigure{fig:figure07-update}{Relative Valuation: Updated Text-Based and
-Holdings-Based Embeddings}{\placeholder{Verified update takeaway, sample and
-text-input limitations.}}{Pending: Figure 7 update, planned 2025Q4 cross section;
-text input availability and timing remain to be confirmed.}
+\UpdateFigure{figure07_relative_valuation_text}{Relative Valuation: Text-Based
+and Holdings-Based Embeddings, Update}{Relative valuation score of the
+text-based embeddings and of the holdings-based embeddings in
+\UpdateQuarter; dark marks are the paper's values, for \PaperQuarter. Cohere
+uses the UMAP parameters chosen in the replication; Word2Vec is omitted.
+\placeholder{Update takeaway and text-input limitations.}}

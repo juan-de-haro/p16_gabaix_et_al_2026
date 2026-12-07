@@ -293,7 +293,7 @@ def variance_explained(
 # ---------------------------------------------------------------- figure
 
 
-def plot(results, quarter, counts):
+def plot(results, quarter, counts, period="replication"):
     fig, axes = style.new_figure("panels", 2, 2, sharex=True, sharey=True)
     last = results["dimension"].max()
     for ax, target in zip(axes.flat, TARGETS):
@@ -334,7 +334,7 @@ def plot(results, quarter, counts):
         ncol=len(METHODS),
         **options,
     )
-    keys, key_labels = style.line_key_handles(PAPER_PERIOD)
+    keys, key_labels = style.line_key_handles(PAPER_PERIOD, style.ours_label(period))
     fig.legend(keys, key_labels, bbox_to_anchor=(left, 0.897), ncol=2, **options)
     style.figure_titles(
         fig,
@@ -356,7 +356,10 @@ def run(output_dir=None, period="replication"):
         output_dir = OUTPUT_DIR / "figures" / name
     results, counts = variance_explained(quarter)
     style.save_figure(
-        plot(results, quarter, counts), with_paper(results), output_dir, name
+        plot(results, quarter, counts, period),
+        with_paper(results),
+        output_dir,
+        name,
     )
     return results
 
