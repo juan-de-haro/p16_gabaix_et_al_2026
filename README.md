@@ -287,7 +287,7 @@ ran the tasks:
 | Relative valuation, with the text embeddings of 2022Q4 (`relative_valuation`, `text_embeddings`, `text_embeddings_k`) | 17 min | 14 s |
 | Monthly firm data and return comovement (`firm_monthly`, `return_comovement`) | 7 min | 5 s |
 | Managed portfolio, 2022Q4 (`managed_portfolio`) | 3 min | — |
-| Figures, tables and examples (`figures`, `tables`, `summary_stats`, `example_plot`) | 15 s | — |
+| Figures and tables (`figures`, `tables`) | 15 s | — |
 | Notebooks, LaTeX and the ChartBook site (`run_notebooks`, `compile_latex_docs`, `build_chartbook_site`) | 1.5 min | — |
 | Tests (`run_pytest`) | 2.5 min | — |
 
@@ -328,22 +328,18 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
   valuation benchmark.
 - `src/plots/`: every figure of the paper, one `plot_figure<N>.py` script per
   figure (3 to 13), and `style.py`, the style they share (see
-  [Paper figures and their style](#paper-figures-and-their-style)); also
-  `example_plot.py`, the template's example plot.
+  [Paper figures and their style](#paper-figures-and-their-style)).
 - `src/notebooks/`: the ChartBook notebooks, as jupytext sources
   (`NN_name.ipynb.py`), built into `_output/notebooks/`; how to write one is in
   [src/notebooks/README.md](src/notebooks/README.md).
-- `src/` examples, kept as starting points: `notebooks/01_example_notebook_interactive.ipynb.py`
-  (a ChartBook notebook), and `plots/example_plot.py`, `example_table.py` and
-  `pandas_to_latex_demo.py`, which write the figure and tables that the example
-  reports include. They use synthetic data.
+- `src/notebooks/01_example_notebook_interactive.ipynb.py`: the template's
+  example ChartBook notebook, kept as a starting point. It uses synthetic data.
 - `design/`: design notes and handoff documents.
 - `data_manual/`: hand-curated inputs that cannot be recreated; tracked in Git.
 - `reports/`: the project report, `report.tex`, with one file per section in
-  `reports/sections/`; LaTeX headers, bibliography, and the template's example
-  reports and slides (`*_example.tex`). `uv run doit compile_latex_docs:report`
-  builds the report after every figure and table it includes;
-  `uv run doit compile_latex_docs` builds the examples as well.
+  `reports/sections/`, its LaTeX headers and bibliography.
+  `uv run doit compile_latex_docs` builds the report after every figure and
+  table it includes.
 - `assets/`: figures made by hand rather than by code (e.g. `star_network_n_nodes`,
   an [Ipe](https://ipe.otfried.org/) drawing and its PDF). Unlike `_output/`,
   they cannot be regenerated, so they are tracked in Git.
