@@ -1,33 +1,83 @@
-% Data validation: checks of the data against independent facts, each run as a
-% test with a tolerance fixed in advance, and at least one table and one
-% figure of our own showing what they found.
+% Data validation: report-level synthesis. The S12 tests and the S34/extension
+% exhibits are maintained separately; keep their outcomes and final references
+% as placeholders until the corresponding runs and integrations are verified.
+% Every reported number must come from a code-generated macro or table.
 \section{Data Validation}
 \label{sec:data-validation}
 
-Unit tests check the code against inputs we built; the checks in this section
-check the data against facts we know independently. Each runs as a test in the
-pipeline, with a tolerance fixed before we saw the result.
+We assess the holdings data using structural checks, reconciliations to
+independently obtained source counts where available, economic diagnostics,
+and coverage checks. These checks address different risks: a successful code
+test alone does not establish the accuracy of the underlying data, and a
+change in coverage does not by itself identify its cause.
 
-\placeholder{One paragraph per check, every count a macro:}
-\begin{itemize}
-  \item \placeholder{Reconciliation with a second source: e.g.\ S12 holdings
-    against CRSP shares outstanding, or our sample against the paper's counts.}
-  \item \placeholder{Identities: ownership of a firm by all funds at most one;
-    portfolio weights sum to one.}
-  \item \placeholder{Filters: observations removed by each filter, against
-    what we expected.}
-  \item \placeholder{Coverage through time: no unexplained breaks in funds,
-    firms or holdings per quarter.}
-\end{itemize}
+\subsection{CRSP and JKP}
+The CRSP firm-month construction checks that selected security-month and
+aggregated firm-month keys are unique and that nonmissing firm returns are
+finite and no lower than $-1$. These checks run during construction; they do
+not establish that the underlying CRSP observations are correct. The JKP
+validation tests inspect the saved filter log for one aggregation step per
+quarter and equality between its observation and firm counts. They require the
+log and skip when it is absent; the log check is not an independent audit of
+every JKP characteristic.
 
-\PendingTable{tab:filter-counts}{Observations Removed by Each Sample
-Filter}{\placeholder{takeaway: which filter removes most, and whether that
-matches expectations.}}{Funds, firms and holdings before and after each
-filter, in \PaperQuarter{} and \UpdateQuarter{}, and over the replication and
-the update periods.}
+Reconciliation of our CRSP universe with the CRSP index, comparisons of JKP
+market equity with our CRSP construction, and broader filter and coverage
+checks remain to be completed. Because JKP market equity also draws on CRSP,
+that comparison can detect construction or alignment differences, but is not
+an independent validation of CRSP itself.
+\placeholder{Confirm the data and quarter coverage of the checks actually
+run for the final build and report their outcomes.}
 
-\PendingFigure{fig:s12-coverage}{S12 Coverage Through Time}{\placeholder{takeaway:
-any breaks, in particular between the replication and the update, and what
-they mean for trusting the results.}}{Funds, firms and
-holdings per quarter, with the replication (\ReplicationPeriod{}) and the
-update (\UpdatePeriod{}) marked.}
+\subsection{S12 fund holdings}
+The S12 checks examine the consistency and uniqueness of fund--security and
+fund--firm records, portfolio weights, the aggregation of security holdings to
+firms, report-date eligibility, and the coverage of related tables. Source row
+counts are reconciled to independent WRDS counts where those counts are
+available. The ownership diagnostic compares reported fund holdings with CRSP
+shares outstanding. Observations above the threshold are flagged for review;
+a flag does not by itself identify which individual position is incorrect.
+The validation checks reconcile flagged ownership ratios to documented
+exceptions; a passing reconciliation does not remove the underlying warning.
+
+The team ran the S12 test suite on archived saved quarterly data and on the
+current project sample, using separately recorded WRDS extraction counts.
+The tests recompute the diagnostics and check
+that each ownership ratio above the prescribed tolerance is on the documented
+exception list. Passing this reconciliation means that the flags match the
+list, not that the flagged ownership is economically correct; the original
+values were retained. With no saved S12 data, these data-dependent tests skip.
+The archived validation covers \SOneTwoArchiveQuarters{} quarters from 2002Q1
+through 2025Q4 and records \SOneTwoArchivePasses{} passing checks and
+\SOneTwoArchiveFlags{} ownership flags. Within the current 2005Q1--2025Q4
+sample, the archived results contain \SOneTwoCurrentQuarters{} quarters,
+\SOneTwoCurrentPasses{} passing checks and \SOneTwoCurrentFlags{} flags. The
+team also reports rerunning the current sample after syncing the project.
+
+\input{\PathToOutput/brookfield_result.tex}
+
+\subsection{S34 manager holdings and source coverage}
+The data-comparison extension presents the S12 and S34 sample filters and
+coverage through time. The sources differ in their investor units, coverage and
+matching-rate denominators; a difference in matching-rate levels is therefore
+not by itself a like-for-like comparison. Table~\ref{tab:dc-counts} presents
+the filter counts for the paper's cross-section quarter;
+Figure~\ref{fig:dc-coverage} shows both coverage histories, and
+Table~\ref{tab:dc-breaks} summarizes documented changes.
+The coverage history and the source-comparison benchmark have different
+windows, and the overlap audit is limited by the available fund--manager
+mapping. The coverage figure should distinguish the replication period
+(\ReplicationPeriod{}) from the update (\UpdatePeriod{}).
+
+\placeholder{Confirm the final S34 test outcomes and filter counts against the
+generated exhibits before delivery.}
+
+\subsection{Implications for the analysis}
+The interpretation depends on the checks actually completed, while ownership
+flags, identifier coverage and reporting vintages remain limitations. In
+particular, S12 file dates are database vintages rather than verified public
+release dates; the retrospective dataset alone does not establish a
+point-in-time trading exercise.
+
+\placeholder{State the final validation takeaways and unresolved exceptions
+after the S12 and S34 outputs have been reviewed.}

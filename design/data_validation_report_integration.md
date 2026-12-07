@@ -1,0 +1,68 @@
+# Data validation report integration
+
+This is a coordination note for `reports/sections/data_validation.tex`. It
+does not add validation tests or replace the team's notebooks and exhibits.
+The figures below are teammate-reported evidence, not a claim that the draft's
+author independently reran the licensed inputs. Verify the final commits and
+code-generated outputs before incorporating numerical results into the report.
+
+## S12 evidence from Zonglin
+
+- [PR #71](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/pull/71)
+  reports 15 real-data checks in each of 96 quarters, 2002Q1–2025Q4: 1,440
+  passed in the archived run. The current 2005Q1–2025Q4 sample was separately
+  rerun after syncing main: 1,260 checks passed over 84 quarters, with 16 of
+  the 25 ownership flags. CI without the data skips these checks. Ownership above `1 + 1e-6`
+  was reconciled to the known exception list; passing that reconciliation does
+  not resolve the underlying economic warning. The original values were kept.
+- The full audit has 25 flagged firm-quarters; 16 fall in 2005Q1–2025Q4.
+  According to [Zonglin's review](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/pull/80#issuecomment-7474774837),
+  model filters remove 14 of those 16. Mylan falls to 6.24% when recalculated
+  on retained funds. Brookfield remains above 100%: 114.69% in clean S12 and
+  100.62% across funds used to train the saved 2022Q4 embeddings.
+- Zonglin reports that excluding Brookfield, retraining RS-Binary and rescoring
+  the 12 update quarters changes the mean from 19.56% to 19.71%. This is a
+  sensitivity check for this specific exception, not proof that all data
+  issues are immaterial. Verify the final sensitivity artifacts and provenance
+  before using these figures in the report.
+- #71 is merged. The update analysis in [#77](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/pull/77)
+  is merged into the pilot branch and awaits integration to main through #87.
+
+## S34 and extension evidence from Yanne
+
+[Yanne's review](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/pull/80#issuecomment-7474245116)
+identifies the following intended inputs from #39/#65:
+
+- The committed S12 and S34 coverage histories cover 2002Q1–2025Q4. #39 has
+  integrated the rebuilt S34 history into main.
+- The sample table's displayed cross-section is 2022Q4; the source-comparison
+  benchmark covers 2022Q1–2022Q4. The S12TYPE5 mapping window is
+  2021Q1–2023Q4; the actual overlap audit is limited to sample quarters within
+  that window. None of these is a full-history valuation or overlap comparison.
+- The report references `tab:dc-counts`, `fig:dc-coverage` and `tab:dc-breaks`
+  from merged #65 rather than duplicating the exhibits. Confirm the actual
+  generated artifacts and their values in the final report build.
+- Yanne reports documented coverage changes in 2011Q1 and 2017Q4. S12 and S34
+  match-rate denominators differ, so their levels are not directly comparable.
+  Check the final generated table/caption before reporting quantitative changes.
+
+## Integration and final checks
+
+- CRSP: `clean_firm_monthly.py` rejects duplicate selected security-months and
+  duplicate firm-months, and checks that nonmissing firm returns are finite and
+  at least -1. These are construction checks, not a separate source audit.
+- JKP: `tests/test_validation_jkp.py` checks the saved filter log's aggregation
+  step, unique quarters and observation/firm counts; it skips if that log is
+  missing. The current CRSP and JKP validation notebooks list the remaining
+  index/market-equity reconciliations and coverage checks as TODO. Confirm the
+  final runs and sample coverage before claiming any result.
+- Replace numerical placeholders with code-generated values from accepted
+  versions. Distinguish passed real-data checks, CI skips and ownership warnings.
+- Reconcile filter counts only where definitions and denominators match.
+  Include the extension section and explicit report dependencies for the
+  selected generated tables, figures and macros; avoid duplicate exhibits.
+- Verify the full report with real artifacts, its references, sample labels,
+  missing-input behavior and remaining placeholders. A preview compile alone
+  does not establish that the final artifacts or clean-clone build work.
+- #39 leaves the S34 extension out of the default run; the final report and
+  ChartBook interfaces still need verification when #65 is integrated.
