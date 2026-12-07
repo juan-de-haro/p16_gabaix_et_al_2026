@@ -165,6 +165,14 @@ def test_doit_historical_mode_and_collision_protection(legacy, tmp_path):
     assert (
         output / "figures/figure05_relative_valuation/relative_valuation_macros.tex"
     ).is_file()
+    installed = (
+        output / "figures/figure05_relative_valuation/figure05_relative_valuation.pdf"
+    )
+    installed.write_bytes(b"replaced after install")
+    result = subprocess.run(args, cwd=root, env=env, capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "Refusing to replace a different output" in result.stderr + result.stdout
+    assert installed.read_bytes() == b"replaced after install"
     collision_output = tmp_path / "other_output"
     figure = (
         collision_output

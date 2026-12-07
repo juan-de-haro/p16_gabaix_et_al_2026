@@ -883,6 +883,21 @@ def figure_targets(name):
     ]
 
 
+def legacy_outputs_match(snapshot, destination, names):
+    """Rerun the installer when an installed artifact changes or disappears."""
+    import hashlib
+
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).digest()
+
+    return all(
+        (snapshot / name).is_file()
+        and (destination / name).is_file()
+        and digest(snapshot / name) == digest(destination / name)
+        for name in names
+    )
+
+
 def legacy_valuation_snapshot():
     """Return a content-addressed opt-in snapshot, or None in normal mode."""
     import hashlib
@@ -1096,6 +1111,14 @@ def task_figures():
                     ],
                     "file_dep": [*(dest / file for file in files), installer],
                     "targets": figure_targets(name),
+                    "uptodate": [
+                        partial(
+                            legacy_outputs_match,
+                            dest,
+                            Path(OUTPUT_DIR) / "figures" / name,
+                            files,
+                        )
+                    ],
                     "clean": [],
                 }
                 continue
@@ -1771,6 +1794,9 @@ def task_relative_valuation_macros():
             ],
             "file_dep": [dest / name, installer],
             "targets": [RV_REPORT_MACROS],
+            "uptodate": [
+                partial(legacy_outputs_match, dest, RV_REPORT_MACROS.parent, [name])
+            ],
             "clean": [],
         }
     figure5 = (
@@ -1887,15 +1913,21 @@ def task_sample_period_macros():
     }
 
 
+def tex_output_path(output):
+    """Use TeX-compatible slashes for Windows drives, rejecting shell syntax."""
+    import re
+
+    output = str(output).replace("\\", "/")
+    if not re.fullmatch(r"(?:[A-Za-z]:)?[\w ./-]+", output):
+        raise ValueError("OUTPUT_DIR contains unsupported shell or TeX characters")
+    return output
+
+
 def compile_report(output_dir):
     """Compile against the configured output directory, not a stale default."""
-    import re
     import subprocess
 
-    output = str(Path(output_dir).resolve())
-    # latexmk passes pretex through a shell; reject shell and TeX metacharacters.
-    if not re.fullmatch(r"[\w ./-]+", output):
-        raise ValueError("OUTPUT_DIR contains unsupported shell or TeX characters")
+    output = tex_output_path(Path(output_dir).resolve())
     pretex = rf"\def\PathToOutput{{\detokenize{{{output}}}}}"
     subprocess.run(
         ["latexmk", "-xelatex", "-halt-on-error", "-usepretex=" + pretex, "report.tex"],
