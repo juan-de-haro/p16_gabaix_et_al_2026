@@ -1,0 +1,82 @@
+{
+  "quarters_checked": 12,
+  "models_checked": 4,
+  "private_prediction_files_checked": 48,
+  "matched_every_quarter": 1377,
+  "matched_first_and_last": 1493,
+  "matched_in_at_least_one_quarter": 1990,
+  "by_quarter": {
+    "2023Q1": {
+      "eligible": 2000,
+      "matched": 1957,
+      "train": 1565,
+      "test": 392
+    },
+    "2023Q2": {
+      "eligible": 1926,
+      "matched": 1847,
+      "train": 1477,
+      "test": 370
+    },
+    "2023Q3": {
+      "eligible": 1915,
+      "matched": 1803,
+      "train": 1442,
+      "test": 361
+    },
+    "2023Q4": {
+      "eligible": 1919,
+      "matched": 1762,
+      "train": 1409,
+      "test": 353
+    },
+    "2024Q1": {
+      "eligible": 1893,
+      "matched": 1688,
+      "train": 1350,
+      "test": 338
+    },
+    "2024Q2": {
+      "eligible": 1895,
+      "matched": 1638,
+      "train": 1310,
+      "test": 328
+    },
+    "2024Q3": {
+      "eligible": 1917,
+      "matched": 1615,
+      "train": 1292,
+      "test": 323
+    },
+    "2024Q4": {
+      "eligible": 1895,
+      "matched": 1586,
+      "train": 1268,
+      "test": 318
+    },
+    "2025Q1": {
+      "eligible": 1889,
+      "matched": 1574,
+      "train": 1259,
+      "test": 315
+    },
+    "2025Q2": {
+      "eligible": 1881,
+      "matched": 1555,
+      "train": 1244,
+      "test": 311
+    },
+    "2025Q3": {
+      "eligible": 1884,
+      "matched": 1526,
+      "train": 1220,
+      "test": 306
+    },
+    "2025Q4": {
+      "eligible": 1882,
+      "matched": 1515,
+      "train": 1212,
+      "test": 303
+    }
+  }
+}
