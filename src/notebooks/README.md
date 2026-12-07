@@ -25,6 +25,11 @@ The `.ipynb` in this folder only exists during the build and is ignored by
 Git. A notebook runs again when its source or one of its declared inputs
 changes (see step 2 below).
 
+The separate [2022 snapshot preview](../../design/site_audit_2022/README.md)
+executes the same notebook sources without reading the private Figure 7
+inputs. Notebooks 02 and 03 label this mode and skip the corresponding
+calculations and output checks. A regular research build retains those checks.
+
 ```bash
 uv run doit run_notebooks                                        # every notebook
 uv run doit run_notebooks:02_umap_cohere_embeddings.ipynb.py     # one notebook
@@ -78,11 +83,12 @@ Start from this header, then alternate markdown and code cells:
 # %%
 """Compare replicated estimates with the results in the paper."""
 
-import plotly.io as pio
+from IPython.display import HTML, display
 
 from settings import PAPER_CROSS_SECTION_QUARTER
 
-pio.renderers.default = "plotly_mimetype+notebook"
+# After constructing a Plotly figure named fig:
+# display(HTML(fig.to_html(full_html=False, include_plotlyjs=True)))
 ```
 
 A markdown cell starts with `# %% [markdown]`, and each of its lines with
@@ -114,11 +120,13 @@ Rules:
   on the whole repository, including files not yet added to Git. Run
   `uv run ruff format src/notebooks/` before committing. Long lines are
   allowed in notebooks (markdown tables cannot wrap); everything else applies.
-- **Plotly** for interactive figures, with
-  `pio.renderers.default = "plotly_mimetype+notebook"` once at the top.
-  Without it, the figures are missing from the HTML.
-- **Show results natively:** end a cell with the DataFrame or figure (`df`,
-  `fig`), not `print(df)`; use `.glimpse()` for a wide Polars DataFrame.
+- **Plotly** for interactive figures. Display the embedded HTML directly as
+  in the example above. It works offline without loading a static renderer.
+  Every trace, coordinate and hover field can be read in the downloaded
+  notebook. Aggregate licensed data before creating traces and omit firm
+  names and identifiers from hidden fields such as `customdata`.
+- **Tables** can render natively. End a cell with the aggregate DataFrame
+  or call `display(df)`; inspect its index as well as its columns.
 - **No defensive code:** assume the declared inputs exist; doit builds them
   first.
 - **Write nothing outside `_output/notebooks/`**, which doit fills. A table or

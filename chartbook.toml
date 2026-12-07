@@ -60,7 +60,7 @@ path = "_output/notebooks/07_validate_s34.ipynb"
 
 [dataframes.return_comovement_results]
 name = "Return comovement benchmark results"
-description = "RC score (eq. 17) of each model and dimension, pooled over the return quarters: Figures 9, 10 and 11."
+description = "Retrospective return comovement (eq. 17), pooled over return quarters for each model and dimension. S12 FDATE does not establish when the holdings became public."
 path = "_data/benchmarks/return_comovement/summary/results.parquet"
 sources = ["WRDS Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP characteristics"]
 providers = ["WRDS", "WRDS", "jkpfactors.com"]
@@ -77,6 +77,12 @@ One row per model, dimension and window of the return comovement benchmark
 quarter t - 1 explain the cross section of monthly returns in quarter t, with a
 ridge regression fitted on 80% of the firms and scored on the other 20%.
 
+This measures a retrospective association. S12 `FDATE` records a database
+vintage. It does not verify when a fund's holdings became publicly available.
+Lagging holdings by one quarter therefore does not establish that an investor
+could have formed these embeddings before the returns were observed. The
+scores do not measure real-time trading performance.
+
 - `rc`: the out-of-sample R2 of eq. (17), averaged over every month of the
   window; `rc_se` its bootstrap standard error across test firms,
   `rc_se_months` the SD of the monthly R2 over the square root of `n_months`.
@@ -85,8 +91,8 @@ ridge regression fitted on 80% of the firms and scored on the other 20%.
   `last_quarter`.
 - `spec`: `embeddings`, or `plus_chars` (a large model plus the six
   characteristics, Figure 10); `size`: `base` (6), `large` (10), `high_dim`
-  (RS-L-Min, Figure 11) or `plus_chars`. A model without saved embeddings
-  (RS-L and Word2Vec, until they are estimated) has no rows.
+  (RS-L-Min, Figure 11) or `plus_chars`. The summary includes model
+  specifications scored in every quarter of the selected window.
 - `rc_sse`: a diagnostic with sums of squares instead of variances.
 
 Every model is scored on the same firms and bootstrap draws. The paired
@@ -160,9 +166,8 @@ position of 1,067 held-out S12 funds from their other positions.
 - `mp`: the score, 1 - sum ln p / sum ln(1 / C), 0 for a uniform guess and 1
   for a perfect one; `mp_se` its bootstrap standard error across test funds.
 - `size`: `base` (6 dimensions), `large` (10) or `high_dim` (Figure 13);
-  `status`: `estimated` or `diagnostic`. A model that could not be estimated
-  (RS-L and Word2Vec, until their estimators are on this branch) has no
-  rows.
+  `status`: `estimated` or `diagnostic`. The table includes models scored
+  on the held-out funds and the popularity diagnostic.
 - `alpha`: ridge penalty of the investor fold-in, chosen by cross-validation.
 - `mp_ols`, `mp_delta_colmean`, `mp_tau_oracle`, `mp_eq19_printed`: diagnostics,
   not the paper's specification. `mp_eq19_printed` is eq. (19) as printed in
