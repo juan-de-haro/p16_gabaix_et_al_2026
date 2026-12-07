@@ -91,7 +91,7 @@ FIGSIZE = {
     "wide_bars": (9.2, 4.4),
     "lines": (7.5, 4.4),
     "panels": (9.5, 7.2),
-    "stacked_lines": (7.5, 5.6),
+    "stacked_lines": (7.5, 7.1),
 }
 # Figure margins (fractions of the figure), by kind.
 MARGINS = {
@@ -99,7 +99,7 @@ MARGINS = {
     "wide_bars": dict(left=0.075, right=0.985, top=0.85, bottom=0.1),
     "lines": dict(left=0.09, right=0.97, top=0.85, bottom=0.12),
     "panels": dict(left=0.08, right=0.98, top=0.825, bottom=0.08),
-    "stacked_lines": dict(left=0.1, right=0.97, top=0.86, bottom=0.08, hspace=0.3),
+    "stacked_lines": dict(left=0.13, right=0.97, top=0.89, bottom=0.08, hspace=0.45),
 }
 TITLE_SIZE = 11
 SUBTITLE_SIZE = 8.5

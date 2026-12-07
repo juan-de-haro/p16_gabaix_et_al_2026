@@ -1,16 +1,10 @@
-"""The sample through time: funds and firms per quarter after preprocessing.
+"""Plot the S12 sample used for the Figure 2 comparison and the update.
 
-A figure of our own, for the Sample section of the report (not a figure of the
-paper). Two panels, on one time axis: the funds (investors) and the firms left
-in each quarter after every filter of preprocess.py, the last step of its
-filter log. The area of each period of the report (PERIODS in settings.py) is
-shaded in its colour (style.PERIOD_COLORS), and its single cross section is
-marked. Each panel has its own axis, both from zero: the counts differ in
-scale, and one axis would flatten the firms.
-
-Also writes the macros the report quotes: the quarter with the fewest funds,
-the quarter of the largest rise in funds and, per period, the quarters, the
-mean funds and firms per quarter and those of its single cross section.
+Each quarter contributes counts of funds, firms and distinct fund–firm
+positions from the final preprocessing step. Quarterly lines show changes in
+coverage. Diamonds mark four-quarter means, the frequency in the paper's
+Figure 2. Shading and open circles identify the report windows and their
+cross sections. The CSV retains the quarterly counts used for both series.
 
 Reads DATA_DIR/preprocessed/filter_log/YYYYQn.parquet. Writes, in
 OUTPUT_DIR/figures/sample_coverage/:
@@ -42,7 +36,11 @@ FILTER_LOG_DIR = Path(config("DATA_DIR")) / "preprocessed/filter_log"
 FIGURE_DIR = Path(config("OUTPUT_DIR")) / "figures" / NAME
 # The last step of preprocess.py: the sample every model and benchmark uses.
 FINAL_STEP = "2d_holdings_min_degree"
-PANELS = (("funds", "Funds per quarter"), ("firms", "Firms per quarter"))
+PANELS = (
+    ("funds", "Funds"),
+    ("firms", "Firms"),
+    ("holdings", "Fund–firm positions"),
+)
 PERIOD_LABELS = {"replication": "Replication", "update": "Update"}
 
 
@@ -92,10 +90,20 @@ def position(quarter):
     return p.year + (p.quarter - 0.5) / 4
 
 
+def annual_means(table):
+    """Return equally weighted counts for complete calendar years in each window."""
+    years = pd.PeriodIndex(table["quarter"], freq="Q").year
+    groups = table.groupby(["period", years], sort=True)
+    cols = [col for col, _ in PANELS]
+    means = groups[cols].mean()
+    return means.loc[groups.size().eq(4)].droplevel("period").sort_index()
+
+
 def plot(table):
-    fig, axes = style.new_figure("stacked_lines", nrows=2, sharex=True)
+    fig, axes = style.new_figure("stacked_lines", nrows=len(PANELS), sharex=True)
     x = table["quarter"].map(position)
-    for ax, (column, title) in zip(axes, PANELS):
+    annual = annual_means(table)
+    for ax, (column, title) in zip(axes, PANELS, strict=True):
         style.style_axes(ax, baseline=True)
         for period, spec in PERIODS.items():
             first, last = spec["quarters"]
@@ -112,6 +120,16 @@ def plot(table):
             color=style.TEXT_PRIMARY,
             linewidth=style.LINE_WIDTH,
             solid_joinstyle="round",
+        )
+        ax.scatter(
+            annual.index + 0.5,
+            annual[column],
+            marker="D",
+            s=20,
+            color=style.TAB_GREEN,
+            edgecolor="white",
+            linewidth=0.5,
+            zorder=3,
         )
         # The single cross section of each period.
         for spec in PERIODS.values():
@@ -139,6 +157,7 @@ def plot(table):
         ax.set_ylim(0, table[column].max() * 1.18)
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
         style.panel_title(ax, title)
+    axes[-1].set_xlabel("Year")
     handles = [
         Patch(color=style.PERIOD_COLORS[p], alpha=style.PERIOD_ALPHA * 3)
         for p in PERIODS
@@ -150,9 +169,9 @@ def plot(table):
     style.legend(axes[0], handles, labels, loc="upper left")
     style.figure_titles(
         fig,
-        "The Sample Through Time",
-        "Funds and firms left in each quarter after preprocessing. "
-        "Circles: the single cross section of each period.",
+        "S12 Sample After Preprocessing",
+        "Lines show quarterly counts. Diamonds mark annual means. "
+        "Open circles mark the two cross sections.",
         kind="stacked_lines",
     )
     return fig
@@ -167,8 +186,7 @@ def macros(table):
         "CoverageFundsMin": f"{lowest['funds']:,}",
         "CoverageFundsJumpQuarter": jump["quarter"],
     }
-    # Per period: the quarters, the mean funds and firms per quarter, and the
-    # funds and firms of its single cross section.
+    # Counts quoted in the report for each period and its cross section.
     for period, spec in PERIODS.items():
         rows = table[table["period"].eq(period)]
         cross = rows[rows["quarter"].eq(spec["cross_section"])].iloc[0]
@@ -179,6 +197,7 @@ def macros(table):
             f"{prefix}MeanFirms": f"{rows['firms'].mean():,.0f}",
             f"{prefix}CrossFunds": f"{cross['funds']:,}",
             f"{prefix}CrossFirms": f"{cross['firms']:,}",
+            f"{prefix}CrossHoldings": f"{cross['holdings']:,}",
         }
     return "% Written by src/plots/plot_sample_coverage.py. Do not edit.\n" + "".join(
         f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in values.items()
