@@ -81,9 +81,10 @@ investors, because it counts funds rather than filers.
 \begin{table}[htbp]
   \centering\small
   \caption{Holdings, investors and firms left after each step, in the paper's
-    cross-section quarter. The firm universe removes most firms and the minimum
-    of 20 firms per investor most investors; at the end, the two sources cover
-    nearly the same firms, but S12 keeps many more investors.}
+    cross-section quarter. The firm universe removes most firms, and the minimum
+    of 20 firms per investor removes more investors than any other step; at the
+    end, the two sources cover nearly the same firms, but S12 keeps many more
+    investors.}
   \label{tab:dc-counts}
   \begin{adjustbox}{max width=\linewidth}
     \DCInput{sample_counts.tex}
@@ -98,7 +99,9 @@ of S12 around 2011; the second, in 2017Q4, is the switch of S12 to the
 strategic collection feed, which adds mutual funds from outside North
 America.\footnote{WRDS, ``Ownership Data on WRDS'', June 2020, slides 12--13;
 WRDS, ``Thomson/Refinitiv Data Feed Change from Legacy SP to Strategic
-Collection in S12 Mutual Fund Holdings'', January 2023.} The shaded band
+Collection in S12 Mutual Fund Holdings'', January 2023.} In S34, the change in
+2017Q4 comes from holdings that Thomson Reuters records under a CUSIP the
+security receives only later, which our matching leaves unmatched. The shaded band
 marks the update after the paper's sample period. The compared quarters, those of
 2022, lie after both changes. S12 also has unusually few funds in 2010Q3. The two match rates in the figure
 have different denominators. For
@@ -164,24 +167,28 @@ Table~\ref{tab:dc-summary} averages over the compared quarters, and
 Figure~\ref{fig:dc-comparison} plots the averages.
 
 \DCInput{source_comparison_findings.tex}
-% TODO after the rerun: say how the gap depends on K, from
-% Table~\ref{tab:dc-summary}, and whether it is in line with footnote 10 of the
-% paper.
-Where S12 leads only with more dimensions, one hypothesis is that a few
-dimensions capture only coarse common factors, which S34 estimates as well as
-S12, while more dimensions pick up the distinct styles of individual funds, which
-a 13F filing adds up across a manager's funds. Besides granularity, however, the
-two sources differ in coverage and in how Thomson Reuters builds them, so the gap
-measures the effect of the source as a whole. The standard errors are
-conditional on the fitted embeddings and ridge models, and the average treats the
-quarters as independent, so they understate the uncertainty.
+The gap therefore depends on the number of dimensions $K$
+(Table~\ref{tab:dc-summary}). At the smallest $K$, S34 scores as well as S12 or
+better: higher with RS-Binary and RS-Ranks, and about the same with the two RS-L
+variants. At the two larger values of $K$, S12 scores higher with every RS
+variant, in line with footnote 10 of the paper, which reports that an earlier
+version of its embeddings, built on 13F holdings, did worse than one built on
+fund-level holdings. One hypothesis is that a few dimensions capture only coarse
+common factors, which S34 estimates as well as S12 or better, while more
+dimensions pick up the distinct styles of individual funds, which a 13F filing
+adds up across a manager's funds. Besides granularity, however, the two sources
+differ in coverage and in how Thomson Reuters builds them, so the gap measures
+the effect of the source as a whole. The standard errors are conditional on the
+fitted embeddings and ridge models, and the average treats the quarters as
+independent, so they understate the uncertainty.
 
 \begin{table}[htbp]
   \centering\small
-  % TODO after the rerun: end the caption with its takeaway.
   \caption[Relative valuation with S12-only and S34-only embeddings]{Relative
     valuation with S12-only and S34-only embeddings, averaged over
-    \DCInput{source_comparison_span.tex}.}
+    \DCInput{source_comparison_span.tex}. S34 does as well as S12 or better at
+    the smallest $K$, but S12 does better with every RS variant at the two
+    larger values of $K$.}
   \label{tab:dc-summary}
   \begin{adjustbox}{max width=\linewidth}
     \DCInput{source_comparison.tex}
