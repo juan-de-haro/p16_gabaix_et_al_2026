@@ -41,7 +41,7 @@ path = "_output/notebooks/05_validate_jkp.ipynb"
 
 [notebooks.06_validate_s12]
 name = "Data validation: S12"
-description = "The checks of the S12 fund holdings: the 15 checks of every quarter, filter counts, the sample against WRDS and the paper, and coverage 2002Q1-2025Q4. Placeholder: the checks are listed, the exhibits are still to be built."
+description = "Quarterly coverage of clean S12 funds, firms and positions, the 15 validation tests, ownership flags, the five-day report rule and a reconciliation with WRDS."
 path = "_output/notebooks/06_validate_s12.ipynb"
 
 [notebooks.07_validate_s34]

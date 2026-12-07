@@ -13,32 +13,40 @@
 # ---
 
 # %% [markdown]
-# # 06. Data validation: S12 (mutual fund holdings)
+# # 06. Data validation: S12 mutual fund holdings
 #
-# S12 mutual fund holdings are an input to the holdings-based embeddings.
-# Each observation in the clean holdings table represents a fund's position
-# in a firm at quarter end. This notebook displays the definitions of the
-# checks. The underlying holdings stay in the local data directory.
-#
-# Run `uv run pytest tests/test_validation_s12.py` to check saved quarters
-# in the configured sample. Pytest reads the clean files and recomputes
-# the checks. For the WRDS comparisons, it uses the raw extraction and the
-# independent WRDS counts. Without a clean S12 quarter the tests skip.
-#
-# ## The checks
-#
-# Each row has the check's pytest ID and its fixed acceptance rule.
-# `exists` identifies an implemented test. See the pytest output to find
-# which checks ran or skipped for a given quarter.
+# How much of the holdings data reaches the clean S12 sample? Do funds'
+# positions reconcile with the extraction and with CRSP? The tables and figure
+# use committed quarterly totals and can be rebuilt without WRDS access.
+# The coverage counts describe clean fund–firm positions before model filters.
 
 # %%
-"""Document the S12 holdings checks, their tested quarters and ownership warnings."""
+"""Show S12 coverage, archived validation outcomes and the five-day filter."""
 
+import io
+
+import matplotlib.pyplot as plt
 import pandas as pd
+from IPython.display import Image, Markdown, display
+from matplotlib.ticker import StrMethodFormatter
 
-pd.set_option("display.max_colwidth", None)
+from settings import (
+    PAPER_CROSS_SECTION_QUARTER,
+    REPLICATION_QUARTERS,
+    UPDATE_QUARTERS,
+    config,
+)
 
-# %%
+HISTORY = config("BASE_DIR") / "design/s12_history"
+
+
+def read_quarters(path, columns):
+    """Read the requested aggregate columns and enforce a unique quarter key."""
+    frame = pd.read_csv(HISTORY / path, usecols=["quarter", *columns])
+    frame["quarter"] = pd.PeriodIndex(frame["quarter"], freq="Q")
+    return frame.set_index("quarter", verify_integrity=True).sort_index()
+
+
 # fmt: off
 CHECKS = [
     ("nonempty", "The fund–firm holdings table contains at least one row."),
@@ -59,76 +67,180 @@ CHECKS = [
 ]
 # fmt: on
 
-checks = pd.DataFrame(CHECKS, columns=["check", "acceptance rule"]).assign(
-    status="exists"
+# %% [markdown]
+# ## Which checks passed?
+#
+# Each test runs once per quarter. The report window is a subset of the archive,
+# so the two rows should not be added together. A firm counts once per flagged
+# quarter, regardless of how many funds held it.
+
+# %%
+test_ids = [name for name, _ in CHECKS]
+results = read_quarters(
+    "pytest_validation/quarterly_results.csv",
+    [
+        "funds",
+        "firms",
+        "fund_firm_positions",
+        "name_source",
+        "observed_flags",
+        "added_flags",
+        "cleared_flags",
+        *test_ids,
+    ],
 )
-checks
+archive = results.loc[pd.period_range("2002Q1", "2025Q4", freq="Q")]
+report = results.loc[
+    pd.period_range(REPLICATION_QUARTERS[0], UPDATE_QUARTERS[1], freq="Q")
+]
+
+
+def summarize(label, frame):
+    """Count the recorded outcomes for every expected quarter in a window."""
+    outcomes = frame[test_ids]
+    return {
+        "Window": f"{label} ({frame.index[0]}–{frame.index[-1]})",
+        "Quarters": len(frame),
+        "Passed / expected": f"{outcomes.eq('PASS').sum().sum():,} / {outcomes.size:,}",
+        "Quarters with flags": frame["observed_flags"].gt(0).sum(),
+        "Flagged firm–quarters": frame["observed_flags"].sum(),
+        "New flags": frame["added_flags"].sum(),
+        "Cleared flags": frame["cleared_flags"].sum(),
+    }
+
+
+display(
+    pd.DataFrame(
+        [summarize("Archive", archive), summarize("Report", report)]
+    ).set_index("Window")
+)
 
 # %% [markdown]
-# ## 1. The 15 checks of every quarter
+# **Interpreting a pass.** The ownership check sums holding value across funds
+# for each company and divides by CRSP firm market equity. Any ratio above
+# $1 + 10^{-6}$ must match the recorded exception list for that quarter. The
+# zero new and cleared counts mean the list reconciled. The flagged values
+# remain in the clean data and still require economic interpretation.
 #
-# `design/s12_history/validation_by_quarter.csv` summarises the build's
-# quarterly `validation.json` records for 2002Q1–2025Q4. A build warning
-# for total ownership above 100% can coexist with a passing pytest check.
-# The test requires the flagged firms in each tested quarter to match the
-# committed list in `design/s12_history/exceptions.csv`. Both a newly
-# flagged firm and a previously listed firm that drops below the threshold
-# need investigation.
+# **Brookfield illustrates what reaches training.** Its 2022Q4 ratio fell
+# from 114.69% in the clean data to 100.62% among funds used in training.
+# In a separate sensitivity check, excluding Brookfield and retraining
+# RS-Binary changed the 12-quarter mean valuation R² from 19.56% to 19.71%
+# (+0.15 percentage points). This finding applies to that firm and model.
+# [Sensitivity analysis](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/pull/80#issuecomment-7474774837).
 #
-# The full-sample pytest results are in
-# `design/s12_history/pytest_validation/quarterly_results.csv`. Each row
-# gives a quarter's coverage and the outcome of each of the 15 tests.
+# ## Coverage by quarter
+#
+# Each panel has its own scale. Shading marks the paper's replication window.
+# Quarters to the left belong only to the archive. Quarters to the right form the update.
+
+# %%
+fig, axes = plt.subplots(3, 1, figsize=(9, 6.6), sharex=True, layout="constrained")
+dates = archive.index.to_timestamp()
+for ax, (col, label) in zip(
+    axes,
+    [
+        ("funds", "Funds"),
+        ("firms", "Firms"),
+        ("fund_firm_positions", "Fund–firm positions"),
+    ],
+    strict=True,
+):
+    ax.axvspan(
+        pd.Period(REPLICATION_QUARTERS[0], freq="Q").start_time,
+        pd.Period(REPLICATION_QUARTERS[1], freq="Q").end_time,
+        color="#e5edf6",
+        zorder=0,
+    )
+    ax.plot(dates, archive[col], color="#155b75", linewidth=1.6)
+    ax.set_title(label, loc="left", fontsize=10)
+    ax.set_ylim(bottom=0)
+    ax.set_xlim(dates[0], dates[-1])
+    ax.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
+    ax.grid(axis="y", alpha=0.22)
+    ax.spines[["top", "right"]].set_visible(False)
+axes[-1].set_xlabel("Quarter")
+fig.suptitle("Clean S12 coverage by quarter", fontsize=14)
+plot = io.BytesIO()
+fig.savefig(plot, format="png", dpi=120, bbox_inches="tight")
+plt.close(fig)
+display(
+    Image(
+        data=plot.getvalue(),
+        alt="Clean S12 funds, firms and positions by quarter, with the replication years shaded.",
+    )
+)
+
+# %%
+display(
+    Markdown(
+        f"*The clean sample includes {archive.loc['2010Q3', 'funds']:,} funds in 2010Q3. "
+        f"Fund coverage rises from {archive.loc['2017Q3', 'funds']:,} in 2017Q3 to "
+        f"{archive.loc['2017Q4', 'funds']:,} in 2017Q4 when the provider changed its feed. "
+        "This change in the reporting population affects comparisons across the break.*"
+    )
+)
+source_spans = [
+    f"{g.index[0]}–{g.index[-1]} used `{source}`"
+    for source, g in archive.groupby("name_source", sort=False)
+]
+display(Markdown("**CRSP names used for matching.** " + ", ".join(source_spans) + "."))
 
 # %% [markdown]
-# ## 2. Filter counts
+# ## The five-day rule and the WRDS count
 #
-# **Table (TODO).** Funds, firms and positions after each filter of
-# `clean_s12.py` and of `preprocess.py`, for the cross-section quarter and over
-# the full history. This is the table of `sec:data-validation` in the report
-# (`tab:filter-counts`).
-#
-# *Caption (write once the check has run): what the check found, with the
-# numbers, and what it means for trusting our results.*
+# We use the latest report date in the quarter for each fund and the earliest
+# available database vintage for that report. The five-day rule requires the
+# report date to fall within five calendar days of quarter end, inclusive.
+# The database vintage (FDATE) does not establish when the holdings became public.
+
+# %%
+quarter = pd.Period(PAPER_CROSS_SECTION_QUARTER, freq="Q")
+measures = {"funds": "Funds", "firms": "Firms", "positions": "Fund–firm positions"}
+flt = read_quarters(
+    "five_day/quarterly_comparison.csv",
+    [f"{key}_{side}" for key in measures for side in ("before", "after")],
+).loc[quarter]
+counts = pd.DataFrame(
+    {
+        name: [flt[f"{key}_before"], flt[f"{key}_after"]]
+        for key, name in measures.items()
+    },
+    index=["Without five-day rule", "With five-day rule"],
+)
+counts.index.name = f"Clean sample, {quarter}"
+display(counts.style.format("{:,.0f}"))
+raw = read_quarters("quarterly_coverage.csv", ["selected_candidate_rows"]).loc[
+    quarter, "selected_candidate_rows"
+]
+q = archive.loc[quarter]
+display(
+    Markdown(
+        f"*The five-day rule removes {flt['funds_before'] - flt['funds_after']:,} funds "
+        f"in {quarter}. The extract contains {raw:,} selected raw position rows. "
+        f"The independent WRDS row-count check for the quarter returned **{q['quarter_rows_match_wrds_count']}**. "
+        f"After matching, eligibility filters and aggregation, {q['fund_firm_positions']:,} "
+        "fund–firm positions remain. The two counts describe different stages and units.*"
+    )
+)
 
 # %% [markdown]
-# ## 3. Reconciliation with the paper and with WRDS
+# **Comparison with the paper.** S12 covers mutual funds. The paper's FactSet
+# universe also includes other investor types, so equal investor counts are
+# not an acceptance criterion. The [extension notebook](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/blob/main/src/notebooks/08_data_comparison.ipynb.py)
+# compares the paper's sample with S12 and S34 and shows the subsequent model filters.
 #
-# **Table (TODO).** Our cross-section sample next to the paper's, and the WRDS
-# counts next to ours.
-#
-# *Caption (write once the check has run): what the check found, with the
-# numbers, and what it means for trusting our results.*
+# ## The 15 tests and how to repeat them
+
+# %%
+checks = pd.DataFrame(CHECKS, columns=["Test", "Acceptance rule"]).set_index("Test")
+with pd.option_context("display.max_colwidth", None):
+    display(checks)
 
 # %% [markdown]
-# ## 4. Coverage through time
-#
-# **Figure (TODO).** Funds, firms and positions per quarter, 2002Q1-2025Q4, from
-# `design/s12_history/quarterly_coverage.csv`, with the paper's window shaded.
-# This is `fig:s12-coverage` in the report.
-#
-# *Caption (write once the check has run): what the check found, with the
-# numbers, and what it means for trusting our results.*
-
-# %% [markdown]
-# ## Findings
-#
-# All 1,440 pytest cases passed on the archived files for 2002Q1–2025Q4.
-# The current project sample starts in 2005Q1. Its 84 quarters account for
-# 1,260 checks and 16 of the 25 unresolved company–quarter flags below.
-# Across 17 quarters, the 25 flagged company–quarter pairs matched the
-# existing list. No quarter gained or lost a flagged firm. The other
-# 79 quarters had no ownership flags. The company-level comparison is in
-# `design/s12_history/pytest_validation/ownership_reconciliation.csv`.
-# These firms remain flagged for economic review.
-#
-# The 2022Q4 pilot had 1,933,575 selected raw positions, exactly the
-# independent WRDS count for the quarter.
-# After cleaning there were 1,735,866 fund–firm positions. Five firms
-# exceeded the ownership threshold, all already listed. Matching the list
-# does not establish that their reported ownership is economically correct.
-#
-# In a scratch copy, adding one duplicate fund–firm row failed the key,
-# portfolio-weight and dollar-value checks. The original files were unchanged.
-# The duplicate-row experiment applies to 2022Q4. The historical coverage
-# figure, per-step minimum retention rates and comparison with the paper
-# remain open.
+# Run `uv run pytest tests/test_validation_s12.py` with the saved quarterly
+# files to repeat the tests for the configured sample. They skip without those
+# files. This notebook displays archived outcomes and makes no WRDS queries.
+# A separate 2022Q4 experiment duplicated one fund–firm row and triggered
+# the uniqueness, portfolio-weight and dollar-value checks.
+# [Run instructions and evidence](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/tree/main/design/s12_history/pytest_validation).
