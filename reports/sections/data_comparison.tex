@@ -181,7 +181,7 @@ adds up across a manager's funds. Besides granularity, however, the two sources
 differ in coverage and in how Thomson Reuters builds them, so the gap measures
 the effect of the source as a whole. The standard errors are conditional on the
 fitted embeddings and ridge models, and the average treats the quarters as
-independent, so they understate the uncertainty.
+independent, so they may not capture the full uncertainty.
 
 \begin{table}[htbp]
   \centering\small
@@ -223,10 +223,11 @@ manager; and that the comparison covers every quarter, model and number of
 dimensions, with S12 scores that reconcile with the team's benchmark.
 
 The extension stops being reliable in four places. Its comparisons cover only
-the four quarters of 2022, not the paper's whole sample period. The
-overlap audit covers only the quarters of the mapping, and the mapping links only
-part of the S12 funds. The standard errors are too small, for the reasons above. And because the sources differ in more than
-granularity, the comparison cannot attribute the S12 advantage to granularity
-alone. The natural next step would remove that last limit: add up the holdings of
-the S12 funds by their 13F manager, with the same mapping, and run the same
-benchmark, so that only granularity changes between the two samples.
+the four quarters of 2022, not the paper's whole sample period. The overlap
+audit covers only the quarters of the mapping, and the mapping links only part
+of the S12 funds. The standard errors may not capture the full uncertainty, for
+the reasons above. And because the sources differ in more than granularity, the
+comparison cannot attribute the S12 advantage to granularity alone. The natural
+next step would remove that last limit: add up the holdings of the S12 funds by
+their 13F manager, with the same mapping, and run the same benchmark, so that
+only granularity changes between the two samples.
