@@ -14,7 +14,7 @@ OUTPUT_DIR/s34_history/quarterly_coverage.csv:
     holdings_usd            total dollar value of those positions
 
 The pipeline builds the sample quarters only. design/s34_history/ keeps the same
-table for the full history, 2005Q1-2025Q4, with how it was made.
+table for the full history, 2002Q1-2025Q4, with how it was made.
 
 Usage (from the project root):
 
@@ -23,7 +23,7 @@ Usage (from the project root):
         --out design/s34_history/quarterly_coverage.csv
 
 The second command writes the full-history table when the sample in
-settings.py is 2005Q1-2025Q4.
+settings.py is 2002Q1-2025Q4.
 """
 
 import argparse

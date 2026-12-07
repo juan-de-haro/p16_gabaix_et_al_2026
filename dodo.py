@@ -42,6 +42,9 @@ DOIT_CONFIG = {
         "relative_valuation",
         "return_comovement",
         "managed_portfolio",
+        # The data-comparison extension (src/data_comparison/) is left out: it
+        # needs S34, which the default run leaves out. Run it by name,
+        # `uv run doit data_comparison`.
         "figures",
         "text_embeddings",
         "text_embeddings_k",
@@ -377,7 +380,7 @@ def task_s34_clean():
 
 
 def task_s34_history():
-    """Summarize the clean S34 data of every sample quarter (as task_s12 does)."""
+    """Summarize the clean S34 data of every sample quarter."""
     from holdings_pipeline.clean_s34 import quarter_file
     from holdings_pipeline.pull_s34 import quarter_rdate, sample_quarters
     from holdings_pipeline.s34_history import OUT_DIR, OUTPUT_FILE
@@ -394,6 +397,198 @@ def task_s34_history():
         "targets": [OUT_DIR / OUTPUT_FILE],
         "clean": True,
         "verbosity": 2,
+    }
+
+
+def task_s12type5():
+    """Download the S12 fund-to-manager mapping around the paper's quarter."""
+    from doit.tools import config_changed
+
+    from holdings_pipeline.pull_s12type5 import (
+        raw_file,
+        snapshot_quarters,
+        snapshot_window,
+    )
+
+    return {
+        "actions": [[sys.executable, "src/holdings_pipeline/pull_s12type5.py"]],
+        "file_dep": ["src/holdings_pipeline/pull_s12type5.py"],
+        "targets": [raw_file(q) for q in snapshot_quarters()],
+        "uptodate": [config_changed({"window": snapshot_window()})],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_overlap_audit():
+    """Extension: coverage and potential overlap of S12 and S34, quarter by quarter."""
+    from data_comparison.overlap_audit import (
+        OUT_DIR,
+        OUTPUT_FILES,
+        QUARTERS,
+        input_files,
+    )
+
+    script = "src/data_comparison/overlap_audit.py"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [
+            script,
+            "src/holdings_pipeline/pull_s12type5.py",
+            *(path for q in QUARTERS for path in input_files(q).values()),
+        ],
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_preprocess_s34():
+    """Apply the common sample filters to the clean S34 tables, one quarter each."""
+    from holdings_pipeline.preprocess import TABLES
+    from holdings_pipeline.preprocess_s34 import OUT_DIR, QUARTERS, input_files
+
+    script = "src/holdings_pipeline/preprocess_s34.py"
+    for q in QUARTERS:
+        yield {
+            "name": q,
+            "actions": [[sys.executable, script, "--quarter", q]],
+            "file_dep": [
+                script,
+                "src/holdings_pipeline/preprocess.py",
+                *input_files(q).values(),
+            ],
+            "targets": [OUT_DIR / table / f"{q}.parquet" for table in TABLES],
+            "clean": True,
+            "verbosity": 2,
+        }
+
+
+def task_sample_comparison():
+    """Extension: our S12 and S34 sample rules and counts next to the paper's."""
+    from data_comparison.sample_comparison import (
+        OUT_DIR,
+        OUTPUT_FILES,
+        QUARTERS,
+        log_files,
+    )
+
+    script = "src/data_comparison/sample_comparison.py"
+    logs = [
+        path
+        for q in QUARTERS
+        for layers in log_files(q).values()
+        for path in layers.values()
+    ]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [script, *logs],
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_rs_embeddings_s34():
+    """Extension: the RS embeddings of the S34-only sample, one quarter and variant."""
+    from data_comparison.s34_embeddings import IN_DIR, MODELS, output_paths
+    from holdings_pipeline.preprocess_s34 import QUARTERS
+
+    script = "src/data_comparison/s34_embeddings.py"
+    for q in QUARTERS:
+        for model in MODELS:
+            yield {
+                "name": f"{model}:{q}",
+                "actions": [[sys.executable, script, "--quarter", q, "--model", model]],
+                "file_dep": [
+                    script,
+                    "src/embeddings/make_rs_embeddings.py",
+                    IN_DIR / f"{q}.parquet",
+                ],
+                "targets": list(output_paths(q, model).values()),
+                "clean": True,
+            }
+
+
+def task_source_comparison():
+    """Extension: relative valuation with S12-only and S34-only embeddings."""
+    from benchmarks.relative_valuation.run_relative_valuation import input_paths
+    from data_comparison.source_comparison import (
+        OUT_DIR,
+        OUTPUT_FILES,
+        QUARTERS,
+        s34_input_paths,
+    )
+
+    script = "src/data_comparison/source_comparison.py"
+    code = [
+        script,
+        "src/data_comparison/s34_embeddings.py",
+        "src/benchmarks/relative_valuation/run_relative_valuation.py",
+        "src/benchmarks/relative_valuation/compare_embeddings.py",
+        "src/benchmarks/relative_valuation/relative_valuation.py",
+        "src/embeddings/make_rs_embeddings.py",
+    ]
+    inputs = []
+    for q in QUARTERS:
+        s12 = input_paths(q)
+        s34 = s34_input_paths(q)
+        inputs += [s12["firm_quarterly"], s12["holdings"]]
+        inputs += [*s12["embeddings"].values(), *s12["embedding_metadata"].values()]
+        inputs += [s34["firm_quarterly"], s34["holdings"]]
+        for files in s34["embeddings"].values():
+            inputs += [files["asset"], files["metadata"]]
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": code + inputs,
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_coverage_history():
+    """Extension: S12 and S34 coverage over the full history."""
+    from doit.tools import config_changed
+
+    from data_comparison.coverage_history import (
+        COMPARED,
+        OUT_DIR,
+        OUTPUT_FILES,
+        SOURCES,
+        UPDATE,
+    )
+
+    script = "src/data_comparison/coverage_history.py"
+    return {
+        "actions": [[sys.executable, script]],
+        "file_dep": [script, *(spec["path"] for spec in SOURCES.values())],
+        "targets": [OUT_DIR / name for name in OUTPUT_FILES],
+        # The caption names the sample, so a new sample in settings.py reruns it.
+        "uptodate": [
+            config_changed({"compared": list(COMPARED), "update": list(UPDATE)})
+        ],
+        "clean": True,
+        "verbosity": 2,
+    }
+
+
+def task_data_comparison():
+    """Extension only: its outputs, and the team benchmark its validation reads."""
+    from holdings_pipeline.preprocess_s34 import QUARTERS
+
+    return {
+        "actions": None,
+        "task_dep": [
+            *(f"relative_valuation:{q}" for q in QUARTERS),
+            "s12type5",
+            "overlap_audit",
+            "preprocess_s34",
+            "sample_comparison",
+            "rs_embeddings_s34",
+            "source_comparison",
+            "coverage_history",
+        ],
     }
 
 
@@ -1261,6 +1456,52 @@ def task_relative_valuation():
     }
 
 
+# The extension's outputs that notebook 08 reads (_data_comparison_notebook_state).
+DATA_COMPARISON_NOTEBOOK_OUTPUTS = (
+    "sample_rules.parquet",
+    "sample_counts.parquet",
+    "overlap_audit.parquet",
+    "source_comparison.parquet",
+    "source_comparison_summary.parquet",
+)
+
+
+def _data_comparison_notebook_deps():
+    """Inputs of the notebook on the data-comparison extension (08): its code and
+    the committed history tables. The extension's outputs are not file_deps (see
+    _data_comparison_notebook_state)."""
+    from data_comparison import coverage_history
+
+    return [spec["path"] for spec in coverage_history.SOURCES.values()] + [
+        "src/data_comparison/coverage_history.py",
+        "src/data_comparison/overlap_audit.py",
+        "src/data_comparison/source_comparison.py",
+    ]
+
+
+def _data_comparison_notebook_state():
+    """The extension's outputs, for notebook 08's `uptodate`.
+
+    Not file_deps: they are targets of the extension's tasks, which pull and
+    clean S34 and are not in the default run, so doit would run them to build
+    the notebook. With config_changed, the notebook runs again when the
+    extension is run or its outputs are deleted, and never triggers it. Without
+    the outputs, the notebook skips the sections that read them.
+    """
+    import hashlib
+
+    from data_comparison.source_comparison import OUT_DIR
+
+    return {
+        name: (
+            hashlib.sha256((OUT_DIR / name).read_bytes()).hexdigest()
+            if (OUT_DIR / name).exists()
+            else "missing"
+        )
+        for name in DATA_COMPARISON_NOTEBOOK_OUTPUTS
+    }
+
+
 def _text_notebook_deps(model):
     """Inputs of the notebooks on the Figure 7 text reductions (02, 03)."""
     from benchmarks.relative_valuation.run_relative_valuation import (
@@ -1331,12 +1572,17 @@ NOTEBOOK_DEPS = {
         "src/benchmarks/relative_valuation/cohere_reductions.py",
         "src/plots/text_reduction_figures.py",
     ],
+    "07_validate_s34.ipynb.py": _data_comparison_notebook_deps()
+    + ["src/data_comparison/sample_comparison.py"],
+    "08_data_comparison.ipynb.py": _data_comparison_notebook_deps(),
 }
 
 # Inputs that must not be file_deps (see _openai_check_state): the notebook
 # runs again when the value changes.
 NOTEBOOK_STATE = {
     "03_openai_embedding_dimensions.ipynb.py": _openai_check_state,
+    "07_validate_s34.ipynb.py": _data_comparison_notebook_state,
+    "08_data_comparison.ipynb.py": _data_comparison_notebook_state,
 }
 
 notebook_tasks = {
@@ -1511,6 +1757,16 @@ def task_sample_period_macros():
 
 def task_compile_latex_docs():
     """Compile the project report, reports/report.tex, to a PDF."""
+    import hashlib
+
+    from doit.tools import config_changed
+
+    from data_comparison import (
+        coverage_history,
+        overlap_audit,
+        sample_comparison,
+        source_comparison,
+    )
     from settings import PAPER_FIGURES, PAPER_TABLES, PERIODS, output_name
 
     # The project report. Its sections are in reports/sections/; it includes
@@ -1522,6 +1778,26 @@ def task_compile_latex_docs():
         "./reports/my_common_header.sty",
         "./reports/bibliography.bib",
     ]
+    # The extension's tables, figures and captions that sections/data_comparison.tex
+    # reads: the .tex and .pdf outputs of its tasks. They are not file_deps: the
+    # extension needs S34, which the default run leaves out, so doit would run it
+    # to build the report. With config_changed, the report is compiled again when
+    # the extension is run or its outputs are deleted, and never triggers it.
+    extension = {
+        name: (
+            hashlib.sha256((module.OUT_DIR / name).read_bytes()).hexdigest()
+            if (module.OUT_DIR / name).exists()
+            else "missing"
+        )
+        for module in (
+            sample_comparison,
+            coverage_history,
+            overlap_audit,
+            source_comparison,
+        )
+        for name in module.OUTPUT_FILES
+        if name.endswith((".tex", ".pdf"))
+    }
     yield {
         "name": "report",
         "actions": [
@@ -1545,6 +1821,7 @@ def task_compile_latex_docs():
                 for n in (output_name(name, period) for name in names)
             ],
         ],
+        "uptodate": [config_changed(extension)],
         "targets": ["./reports/report.pdf"],
         "clean": True,
     }

@@ -23,6 +23,7 @@ Verified annual caches in `_data/raw/s12/<year>/` are reusable across runs. The 
 | --- | --- |
 | [Quarterly coverage](quarterly_coverage.csv) | Mapping source, selected candidate rows, final funds, companies, positions and USD holdings, candidate match rate, timing and validation status for each quarter. |
 | [Validation by quarter](validation_by_quarter.csv) | Fifteen checks, including independent WRDS selected-position counts and ownership diagnostics. |
+| [Independent pytest results](pytest_validation/README.md) | Outcomes for all 15 tests in each of the 96 quarters and a company-level reconciliation of the ownership flags. |
 | [Ownership exceptions](exceptions.csv) | Each flagged company and quarter, ownership percentage and number of funds. Flagged observations remain available for review. |
 | [Final holdings reconciliation](historical_comparison.csv) | Exact comparison of the keys, schemas and every field with the independently produced PR #21 five-day outputs. |
 | [2022 timing and scope](benchmark_2022.md) | Cold downloads, timing breakdown and holdings-row counts for the old and optimized pull. |
