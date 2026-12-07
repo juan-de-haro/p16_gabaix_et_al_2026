@@ -1616,6 +1616,8 @@ NOTEBOOK_DEPS = {
         "src/benchmarks/relative_valuation/cohere_reductions.py",
         "src/plots/text_reduction_figures.py",
     ],
+    "07_validate_s34.ipynb.py": _data_comparison_notebook_deps()
+    + ["src/data_comparison/sample_comparison.py"],
     "08_data_comparison.ipynb.py": _data_comparison_notebook_deps(),
 }
 
@@ -1623,6 +1625,7 @@ NOTEBOOK_DEPS = {
 # runs again when the value changes.
 NOTEBOOK_STATE = {
     "03_openai_embedding_dimensions.ipynb.py": _openai_check_state,
+    "07_validate_s34.ipynb.py": _data_comparison_notebook_state,
     "08_data_comparison.ipynb.py": _data_comparison_notebook_state,
 }
 
