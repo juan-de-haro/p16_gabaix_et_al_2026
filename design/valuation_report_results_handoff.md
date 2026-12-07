@@ -57,6 +57,25 @@ matched the summary at floating-point precision. The CSV and PDF outputs are
 not independently regenerated here. This is the paper-period run, not an
 update through 2025.
 
+### Final integration check (2026-12-07)
+
+The checked `figures` branch at `2c56f8d394e3a8102832bc8ba1532fb8642959d9`
+still has the same historical Figure 5/6 summary and figures. The legacy
+generator from commit `47f0139` successfully rechecked their hashes, windows
+and scores. However, the current report generator expects the newer
+`replication` window in metadata and CSVs, while the saved figures run uses
+`paper`; passing these saved artifacts to the current generator fails with
+`KeyError: 'replication'`. The older verification does not establish that the
+current report pipeline accepts this snapshot. Regenerate the figures and
+metadata using the current pipeline or implement and test an explicit legacy
+conversion, then verify the final report against those exact artifacts.
+
+The current Figure 7 report generator successfully verified the saved 2022Q4
+figure CSV, results, split, predictions and metadata at that `figures` commit.
+This verifies internal consistency of the saved outputs, not the original
+uncommitted code changes or input files described above. These checks do not
+establish the 2025Q4 text update or independently regenerate the PDFs.
+
 ## Update-period integration
 
 The report has separate pending slots for updated Figures 5, 6 and 7, consistent
