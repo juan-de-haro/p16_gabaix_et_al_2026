@@ -25,7 +25,8 @@ FIGURE_DIR = OUTPUT_DIR/figures/figure12_managed_portfolio/:
 
 Usage, from the project root:
 
-    uv run python src/plots/plot_figure12.py
+    uv run python src/plots/plot_figure12.py        # the replication
+    uv run python src/plots/plot_figure12.py --period update   # in <name>_update/
 """
 
 import argparse
@@ -40,7 +41,7 @@ import pandas as pd
 
 from benchmarks.managed_portfolio import BASE_K, LABELS, LARGE_K, OUT_DIR, output_path
 from plots import style
-from settings import PAPER_CROSS_SECTION_QUARTER, config
+from settings import PAPER_CROSS_SECTION_QUARTER, PERIODS, config, output_name
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 OUT_NAME = "figure12_managed_portfolio"
@@ -184,21 +185,28 @@ def plot(table, quarter, n_cases):
     return fig
 
 
-def run(quarter=PAPER_CROSS_SECTION_QUARTER, out_dir=OUT_DIR, output_dir=FIGURE_DIR):
+def run(out_dir=OUT_DIR, output_dir=None, period="replication"):
+    """Draw the figure for the period (a key of PERIODS), in its cross section,
+    in OUTPUT_DIR/figures/<name>/, where name is OUT_NAME with the suffix of
+    the period."""
+    quarter = PERIODS[period]["cross_section"]
+    name = output_name(OUT_NAME, period)
+    if output_dir is None:
+        output_dir = OUTPUT_DIR / "figures" / name
     results = load_results(quarter, out_dir)
     table = figure_table(results)
     n_cases = int(table["n_cases"].max())
     table.insert(0, "quarter", quarter)
-    style.save_figure(plot(table, quarter, n_cases), table, output_dir, OUT_NAME)
+    style.save_figure(plot(table, quarter, n_cases), table, output_dir, name)
     return table
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--quarter", default=PAPER_CROSS_SECTION_QUARTER)
+    parser.add_argument("--period", choices=tuple(PERIODS), default="replication")
     args = parser.parse_args()
-    table = run(args.quarter)
-    print(f"Figure 12, {args.quarter}")
+    table = run(period=args.period)
+    print(f"Figure 12, {PERIODS[args.period]['cross_section']}")
     print(
         table[["label", "size", "n_dimensions", "mp", "mp_se", "paper_approx"]]
         .round(3)

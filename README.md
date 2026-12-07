@@ -9,9 +9,22 @@ A data science project
 
 ### S12 data contribution
 
-The main build pulls quarterly S12 holdings for the sample fixed in
-[`src/settings.py`](src/settings.py). Set `WRDS_USERNAME` as described in
-[Local configuration](#local-configuration) and use your existing WRDS PostgreSQL login.
+The main build includes quarterly S12 holdings from 2005Q1 through 2025Q4.
+The benchmarks, figures and tables use the two report periods defined by
+`PERIODS` in [`src/settings.py`](src/settings.py).
+
+| Report period | Quarterly sample | Single-quarter figures and tables |
+| --- | --- | --- |
+| Replication (the paper's sample) | 2005Q1–2022Q4 | 2022Q4 |
+| Update | 2023Q1–2025Q4 | 2025Q4 |
+
+Update outputs use the `_update` suffix, for example
+`_output/figures/figure09_return_comovement_update/`. Each figure script takes
+`--period replication|update`, and doit has one subtask per figure and period.
+
+For WRDS pulls, set `WRDS_USERNAME` in your Git-ignored `.env` and use your
+existing WRDS PostgreSQL login. See [Local configuration](#local-configuration)
+for setup and the rules on fixed sample dates.
 
 ```bash
 uv sync --locked
@@ -153,20 +166,25 @@ placebo embeddings, run `uv run doit relative_valuation`. Subtask
 `relative_valuation:<quarter>` scores the placebo, market-beta,
 four-characteristic and RS models of one quarter on one common set of firms, at
 4 (base), 10 (large) and 128 embedding dimensions, alone and with the four
-characteristics; `relative_valuation:summary` averages the quarters (eq. 15).
-`relative_valuation:text` scores the Cohere and OpenAI text embeddings in 2022Q4
-only, with the RS models on the same split (Figure 7): OpenAI reduced to K
+characteristics; `relative_valuation:summary` averages the quarters (eq. 15),
+in one window per period (`replication` and `update`).
+`relative_valuation:text:<quarter>` scores the Cohere and OpenAI text embeddings
+in the cross section of each period (2022Q4 and 2025Q4) only, with the RS
+models on the same split (Figure 7): OpenAI reduced to K
 dimensions by truncation and Cohere by UMAP, as in Appendix D.2 of the paper.
 Tables are saved in `_data/benchmarks/relative_valuation/<table>/<quarter>.parquet`
-(`text_2022Q4.parquet` for Figure 7) and `summary/`, and `uv run doit figures`
-draws Figures 5, 6 and 7 in `_output/figures/`. The [2022 handoff](design/relative_valuation_2022_handoff.md)
+(`text_2022Q4.parquet` and `text_2025Q4.parquet` for Figure 7) and `summary/`,
+and `uv run doit figures` draws Figures 5, 6 and 7, and their update, in
+`_output/figures/`. The [2022 handoff](design/relative_valuation_2022_handoff.md)
 describes the inputs, outputs and limits.
 
 ### Managed portfolio benchmark (Figures 12 and 13)
 
 `uv run doit managed_portfolio figures:figure12_managed_portfolio
 figures:figure13_managed_portfolio_high_dim` hides the second largest position
-of 1,067 held-out funds in 2022Q4 and scores how well each model predicts it:
+of 1,067 held-out funds in 2022Q4 (and, for the update, in 2025Q4:
+`managed_portfolio:2025Q4` and the `_update` figures) and scores how well each
+model predicts it:
 placebo, market beta, six characteristics, and the four PCA recommender systems
 re-estimated on the training funds (RS-L-Min also at 4 to 128 dimensions for
 Figure 13). It needs the preprocessed 2022Q4 tables and the placebo embeddings,
