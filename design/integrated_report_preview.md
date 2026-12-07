@@ -33,8 +33,8 @@ takeaways were unavailable during the local preview. The upstream training
 metadata records a dirty working tree; this preview does not resolve that.
 
 Local validation: legacy conversion and report components' tests passed; both
-original and converted numerical rows were checked; XeLaTeX compiled the
-combined preview twice. `doit` can load with isolated numba/llvmlite, and the
+original and converted numerical rows were checked; latexmk compiled the
+combined preview, including bibliography processing. `doit` can load with isolated numba/llvmlite, and the
 S12 count, Brookfield, coverage and frozen-figure tasks ran successfully. The
 full report target has many absent inputs and was not executed end to end.
 

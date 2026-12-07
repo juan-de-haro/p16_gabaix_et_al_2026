@@ -113,14 +113,19 @@ def build(source, destination):
     build_dir = destination / "build"
     build_dir.mkdir()
     with (build_dir / "preview.log").open("w", encoding="utf-8") as log:
-        for _ in range(2):
-            subprocess.run(
-                ["xelatex", "-interaction=nonstopmode", "-halt-on-error", "report.tex"],
-                cwd=report_dir,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                check=True,
-            )
+        subprocess.run(
+            [
+                "latexmk",
+                "-xelatex",
+                "-interaction=nonstopmode",
+                "-halt-on-error",
+                "report.tex",
+            ],
+            cwd=report_dir,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            check=True,
+        )
     shutil.copyfile(report_dir / "report.pdf", build_dir / "report.pdf")
     receipt = {
         "status": "preview only; full pipeline and missing outputs not validated",
