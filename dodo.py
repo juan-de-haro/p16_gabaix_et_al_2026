@@ -529,7 +529,13 @@ def task_coverage_history():
     """Extension: S12 and S34 coverage over the full history."""
     from doit.tools import config_changed
 
-    from data_comparison.coverage_history import OUT_DIR, OUTPUT_FILES, SAMPLE, SOURCES
+    from data_comparison.coverage_history import (
+        COMPARED,
+        OUT_DIR,
+        OUTPUT_FILES,
+        SOURCES,
+        UPDATE,
+    )
 
     script = "src/data_comparison/coverage_history.py"
     return {
@@ -537,7 +543,9 @@ def task_coverage_history():
         "file_dep": [script, *(spec["path"] for spec in SOURCES.values())],
         "targets": [OUT_DIR / name for name in OUTPUT_FILES],
         # The caption names the sample, so a new sample in settings.py reruns it.
-        "uptodate": [config_changed({"sample": list(SAMPLE)})],
+        "uptodate": [
+            config_changed({"compared": list(COMPARED), "update": list(UPDATE)})
+        ],
         "clean": True,
         "verbosity": 2,
     }
