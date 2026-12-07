@@ -46,7 +46,14 @@ identifies the following intended inputs from #39/#65:
 
 ## Integration and final checks
 
-- Resolve CRSP/JKP placeholders using the actual validation runs and evidence.
+- CRSP: `clean_firm_monthly.py` rejects duplicate selected security-months and
+  duplicate firm-months, and checks that nonmissing firm returns are finite and
+  at least -1. These are construction checks, not a separate source audit.
+- JKP: `tests/test_validation_jkp.py` checks the saved filter log's aggregation
+  step, unique quarters and observation/firm counts; it skips if that log is
+  missing. The current CRSP and JKP validation notebooks list the remaining
+  index/market-equity reconciliations and coverage checks as TODO. Confirm the
+  final runs and sample coverage before claiming any result.
 - Replace numerical placeholders with code-generated values from accepted
   versions. Distinguish passed real-data checks, CI skips and ownership warnings.
 - Reconcile filter counts only where definitions and denominators match.

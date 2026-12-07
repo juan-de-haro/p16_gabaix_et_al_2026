@@ -12,8 +12,22 @@ test alone does not establish the accuracy of the underlying data, and a
 change in coverage does not by itself identify its cause.
 
 \subsection{CRSP and JKP}
-\placeholder{Summarize the CRSP and JKP checks that actually ran, including
-their inputs, tolerances, sample coverage, findings and outstanding checks.}
+The CRSP firm-month construction checks that selected security-month and
+aggregated firm-month keys are unique and that nonmissing firm returns are
+finite and no lower than $-1$. These checks run during construction; they do
+not establish that the underlying CRSP observations are correct. The JKP
+validation tests inspect the saved filter log for one aggregation step per
+quarter and equality between its observation and firm counts. They require the
+log and skip when it is absent; the log check is not an independent audit of
+every JKP characteristic.
+
+Reconciliation of our CRSP universe with the CRSP index, comparisons of JKP
+market equity with our CRSP construction, and broader filter and coverage
+checks remain to be completed. Because JKP market equity also draws on CRSP,
+that comparison can detect construction or alignment differences, but is not
+an independent validation of CRSP itself.
+\placeholder{Confirm the data and quarter coverage of the checks actually
+run for the final build and report their outcomes.}
 
 \subsection{S12 fund holdings}
 The S12 checks examine the consistency and uniqueness of fund--security and
@@ -26,9 +40,21 @@ a flag does not by itself identify which individual position is incorrect.
 The validation checks reconcile flagged ownership ratios to documented
 exceptions; a passing reconciliation does not remove the underlying warning.
 
-\placeholder{Insert Zonglin's verified real-data test outcomes, sample
-coverage, tolerances, ownership exceptions and treatment, using code-generated
-values. Distinguish tests that passed from warnings and skipped tests.}
+The team ran the S12 test suite on saved quarterly data and independently
+recorded WRDS extraction counts. The tests recompute the diagnostics and check
+that each ownership ratio above the prescribed tolerance is on the documented
+exception list. Passing this reconciliation means that the flags match the
+list, not that the flagged ownership is economically correct; the original
+values were retained. With no saved S12 data, these data-dependent tests skip.
+\placeholder{Insert the final code-generated quarter coverage, passed-test and
+exception counts from the accepted S12 validation outputs.}
+
+The Brookfield ownership flag remains relevant to the saved embedding training
+sample. As a sensitivity check, the team excluded that firm, retrained the
+binary model, and rescored the later valuation quarters. The comparison tests
+the influence of this particular flag; it does not resolve other ownership
+exceptions. \placeholder{Report the sensitivity result from the accepted
+output and confirm the training-data provenance.}
 
 \subsection{S34 manager holdings and source coverage}
 The data-comparison extension is intended to present the S12 and S34 sample filters and
