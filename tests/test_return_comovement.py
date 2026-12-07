@@ -14,12 +14,13 @@ from benchmarks import return_comovement as rc
 from benchmarks.return_comovement import (
     CHARACTERISTICS,
     TABLES,
+    benchmark_quarters,
     bootstrap_r2,
     cv_folds,
     cv_r2,
     embedding_quarter,
     evaluate,
-    in_paper_window,
+    in_period_returns,
     load_characteristics,
     load_embeddings,
     month_scores,
@@ -139,11 +140,27 @@ def test_return_quarters_need_the_previous_quarter_in_the_sample():
     assert embedding_quarter("2023Q1") == "2022Q4"
 
 
-def test_paper_window_is_2005q2_to_2022q4():
-    assert not in_paper_window("2005Q1")
-    assert in_paper_window("2005Q2")
-    assert in_paper_window("2022Q4")
-    assert not in_paper_window("2023Q1")
+def test_return_quarters_of_each_period():
+    # t - 1 and t must both be in the period.
+    assert not in_period_returns("2005Q1", "replication")
+    assert in_period_returns("2005Q2", "replication")
+    assert in_period_returns("2022Q4", "replication")
+    assert not in_period_returns("2023Q1", "replication")
+    assert not in_period_returns("2023Q1", "update")
+    assert in_period_returns("2023Q2", "update")
+    assert in_period_returns("2025Q4", "update")
+    assert not in_period_returns("2026Q1", "update")
+
+
+def test_benchmark_quarters_skip_the_first_quarter_of_each_period(monkeypatch):
+    monkeypatch.setattr(
+        "benchmarks.return_comovement.config",
+        lambda name: {"START_DATE": "2005-01-01", "END_DATE": "2025-12-31"}[name],
+    )
+    quarters = benchmark_quarters()
+    assert quarters[0] == "2005Q2" and quarters[-1] == "2025Q4"
+    assert "2022Q4" in quarters and "2023Q1" not in quarters and "2023Q2" in quarters
+    assert len(quarters) == (18 * 4 - 1) + (3 * 4 - 1)
 
 
 def test_quarter_months_are_month_ends():
@@ -542,7 +559,7 @@ def test_summary_averages_every_month_and_pairs_the_draws(two_quarters):
     _, out_dir = two_quarters
     tables = summarize(["2022Q3", "2022Q4"], out_dir, log=_quiet)
     results = tables["results"]
-    sample = results[results["window"].eq("sample")].set_index(
+    sample = results[results["window"].eq("replication")].set_index(
         ["model", "spec", "n_dimensions"]
     )
     monthly = pd.concat(
@@ -555,7 +572,7 @@ def test_summary_averages_every_month_and_pairs_the_draws(two_quarters):
     assert (sample["rc_se"] > 0).all()
     diff = tables["differences"]
     row = diff[
-        diff["window"].eq("sample")
+        diff["window"].eq("replication")
         & diff["model_a"].eq("placebo")
         & diff["model_b"].eq("rs_l_min")
         & diff["n_dimensions_a"].eq(6)
