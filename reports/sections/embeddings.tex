@@ -1,12 +1,52 @@
 % Asset embeddings and what they capture: Figures 3 and 4 and Table 2, in the
-% replication (\ReplicationPeriod) and again in the update (\UpdatePeriod).
+% replication (\ReplicationPeriod). This section has no update.
 \section{Asset Embeddings and the Variation They Explain}
 \label{sec:embeddings}
 
 \subsection{Method}
-\placeholder{The recommender-system estimators (RS-Binary, RS-Ranks, RS-L-0,
-RS-L-Min) as principal components of the holdings matrix; the placebo; the
-text embeddings; the variance-explained measure of Section 6 of the paper.}
+An asset embedding is a short list of numbers that describes a firm by the
+investors who hold it. Firms held by similar investors get similar
+embeddings. Each investor gets an investor embedding in the same way, from the
+firms it holds. We estimate the embeddings separately in every quarter, from
+the S12 fund holdings described in Section~\ref{sec:data}.
+
+The recommender-system (RS) estimators start from a table with one row per
+fund and one column per firm. They differ in what goes in each cell:
+\begin{itemize}
+  \item \textbf{RS-Binary}: 1 if the fund holds the firm, 0 otherwise.
+  \item \textbf{RS-Ranks}: the rank of the position in the fund's portfolio,
+    scaled so that the largest position is 1; 0 if the fund does not hold
+    the firm.
+  \item \textbf{RS-L-0}: the log dollar holding, adjusted for the typical
+    position size of the fund and of the firm; 0 if the fund does not hold
+    the firm.
+  \item \textbf{RS-L-Min}: as RS-L-0, but a firm the fund does not hold gets
+    the fund's smallest value instead of 0.
+\end{itemize}
+The embeddings are the leading principal components of this table, after
+each firm's average is removed. A model with $K$ dimensions keeps the first
+$K$ components, so a small model is part of a larger one. A fifth variant,
+RS-L, is fitted to the log holdings of the positions held only; it is used in
+the benchmarks of the next sections.
+
+Two other kinds of embeddings serve as comparisons. The \emph{placebo} gives
+each firm random numbers, so it carries no information. The \emph{text
+embeddings} come from the language models of OpenAI and Cohere, applied to
+each firm's name. These models learned from recent text, so in earlier
+quarters they would bring in information from the future; as in the paper,
+they are used only in a single quarter.
+
+Figure~\ref{fig:figure03_rs_variance_explained} measures how much of the
+holdings each RS estimator captures: the share of the variation in its table
+explained by the first $K$ dimensions, averaged over the quarters of
+\ReplicationPeriod{}. Figure~\ref{fig:figure04_variance_explained_chars_text}
+asks the same question of four data sets in \PaperQuarter{}: the fund
+holdings, the JKP firm characteristics, and the two text embeddings. Each data
+set is regressed on the first $K$ factors of each representation (RS-Ranks,
+the characteristics, the two text embeddings and the placebo), and the figure
+reports the share of its variation explained.
+Table~\ref{tab:table02_openai_nearest_firms} lists, for three well-known
+firms, the ten firms whose OpenAI text embeddings are the most similar.
 
 \subsection{Replication}
 \OutputFigure{figure03_rs_variance_explained}{Variance of Holdings Explained
@@ -28,25 +68,3 @@ similarity of their OpenAI text embeddings, in \PaperQuarter{}.
 some differ.}}
 
 \placeholder{Comparison with the paper, citing Table~\ref{tab:replication-summary}.}
-
-\subsection{Update}
-\placeholder{Figure 3 averaged over \UpdatePeriod{}, and Figure 4 and Table 2
-in \UpdateQuarter{}, the latter two with text embeddings of the firms'
-descriptions of that quarter. Do the curves and the ranking of the
-representations hold? Cite Table~\ref{tab:update-summary}.}
-
-\UpdateFigure{figure03_rs_variance_explained}{Variance of Holdings Explained
-by the Recommender-System Embeddings, Update}{Figure~\ref{fig:figure03_rs_variance_explained}
-averaged over \UpdatePeriod{}; dashed lines are our replication.
-\placeholder{takeaway: whether the embeddings explain as much of the variance
-after the paper.}}
-
-\UpdateFigure{figure04_variance_explained_chars_text}{Variation Explained by
-Holdings, Characteristics and Text, Update}{Figure~\ref{fig:figure04_variance_explained_chars_text}
-in \UpdateQuarter{}. \placeholder{takeaway: whether the ranking of the
-representations holds.}}
-
-\UpdateTable{table02_openai_nearest_firms}{Nearest Firms by OpenAI Text
-Embeddings, Update}{Table~\ref{tab:table02_openai_nearest_firms} in
-\UpdateQuarter{}. \placeholder{takeaway: how many of the neighbours stay the
-same, and why some change.}}

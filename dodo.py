@@ -58,8 +58,6 @@ DOIT_CONFIG = {
         "sample_period_macros",
         # The provisional S12/S34 pilot (holdings_provisional,
         # firm_characteristics) is left out. Run it by name.
-        "summary_stats",
-        "example_plot",
         "run_notebooks",
         "compile_latex_docs",
         "build_chartbook_site",
@@ -1464,42 +1462,6 @@ def task_relative_valuation():
     }
 
 
-def task_summary_stats():
-    """Generate summary statistics tables"""
-    file_dep = ["./src/example_table.py"]
-    file_output = [
-        "example_table.tex",
-        "pandas_to_latex_simple_table1.tex",
-    ]
-    targets = [OUTPUT_DIR / file for file in file_output]
-
-    return {
-        "actions": [
-            "python ./src/example_table.py",
-            "python ./src/pandas_to_latex_demo.py",
-        ],
-        "targets": targets,
-        "file_dep": file_dep,
-        "clean": True,
-    }
-
-
-def task_example_plot():
-    """Example plots"""
-    file_dep = [Path("./src/plots") / file for file in ["example_plot.py"]]
-    file_output = ["example_plot.png"]
-    targets = [OUTPUT_DIR / file for file in file_output]
-
-    return {
-        "actions": [
-            "python ./src/plots/example_plot.py",
-        ],
-        "targets": targets,
-        "file_dep": file_dep,
-        "clean": True,
-    }
-
-
 # The extension's outputs that notebook 08 reads (_data_comparison_notebook_state).
 DATA_COMPARISON_NOTEBOOK_OUTPUTS = (
     "sample_rules.parquet",
@@ -1800,7 +1762,7 @@ def task_sample_period_macros():
 
 
 def task_compile_latex_docs():
-    """Compile the LaTeX documents to PDFs: the project report and the examples."""
+    """Compile the project report, reports/report.tex, to a PDF."""
     from settings import PAPER_FIGURES, PAPER_TABLES, PERIODS, output_name
 
     # The project report. Its sections are in reports/sections/; it includes
@@ -1836,47 +1798,6 @@ def task_compile_latex_docs():
             ],
         ],
         "targets": ["./reports/report.pdf"],
-        "clean": True,
-    }
-
-    file_dep = [
-        "./reports/report_example.tex",
-        "./reports/my_article_header.sty",
-        "./reports/slides_example.tex",
-        "./reports/my_beamer_header.sty",
-        "./reports/my_common_header.sty",
-        "./reports/report_simple_example.tex",
-        "./reports/slides_simple_example.tex",
-        # Generated inputs. The reports typeset a placeholder for a missing one
-        # instead of failing, so list them here to have doit build them first.
-        OUTPUT_DIR / "example_plot.png",
-        OUTPUT_DIR / "example_table.tex",
-        OUTPUT_DIR / "pandas_to_latex_simple_table1.tex",
-    ]
-    targets = [
-        "./reports/report_example.pdf",
-        "./reports/slides_example.pdf",
-        "./reports/report_simple_example.pdf",
-        "./reports/slides_simple_example.pdf",
-    ]
-
-    yield {
-        "name": "examples",
-        # For each .tex file: compile, then clean auxiliary files.
-        # report_example / slides_example are my custom LaTeX templates;
-        # the *_simple_* ones are small adjustments to Overleaf templates.
-        "actions": [
-            f"latexmk -xelatex -halt-on-error {flag}-cd {tex}"
-            for tex in [
-                "./reports/report_example.tex",
-                "./reports/slides_example.tex",
-                "./reports/report_simple_example.tex",
-                "./reports/slides_simple_example.tex",
-            ]
-            for flag in ["", "-c "]
-        ],
-        "targets": targets,
-        "file_dep": file_dep,
         "clean": True,
     }
 
