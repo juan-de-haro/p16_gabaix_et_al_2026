@@ -1,0 +1,22 @@
+% How we judge a replication: tolerances fixed before seeing results, and a
+% summary of every replicated output against the paper.
+\section{Replication Approach}
+\label{sec:replication-approach}
+
+The paper's values are read from the vector graphics of its figures, so they
+are exact up to the precision of the PDF. Before computing our results we fixed
+a tolerance for each output, recorded in Table~\ref{tab:tolerances} and in the
+unit tests that compare our numbers with the paper's.
+
+\placeholder{Why these tolerances: different holdings data (S12 rather than
+FactSet), sampling error of each benchmark, and the date they were fixed.}
+
+\PendingTable{tab:tolerances}{Replication Tolerances, Fixed Before Seeing
+Our Results}{\placeholder{takeaway}}{One row per replicated figure or table:
+the statistic compared, the tolerance, and the test that checks it.}
+
+\PendingTable{tab:replication-summary}{Every Replicated Output Against the
+Paper}{\placeholder{takeaway: how many match within tolerance, and which do
+not.}}{One row per figure or table: our value, the paper's value, the
+difference, and whether it is within the tolerance of
+Table~\ref{tab:tolerances}. Written by the code.}

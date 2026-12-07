@@ -312,8 +312,11 @@ CI (`.github/workflows/python_tests.yml`) runs `pytest`, `ruff check` and
   reports include. They use synthetic data.
 - `design/`: design notes and handoff documents.
 - `data_manual/`: hand-curated inputs that cannot be recreated; tracked in Git.
-- `reports/`: LaTeX headers, bibliography, and example reports and slides
-  (`*_example.tex`). `uv run doit compile_latex_docs` builds the PDFs.
+- `reports/`: the project report, `report.tex`, with one file per section in
+  `reports/sections/`; LaTeX headers, bibliography, and the template's example
+  reports and slides (`*_example.tex`). `uv run doit compile_latex_docs:report`
+  builds the report after every figure and table it includes;
+  `uv run doit compile_latex_docs` builds the examples as well.
 - `assets/`: figures made by hand rather than by code (e.g. `star_network_n_nodes`,
   an [Ipe](https://ipe.otfried.org/) drawing and its PDF). Unlike `_output/`,
   they cannot be regenerated, so they are tracked in Git.
