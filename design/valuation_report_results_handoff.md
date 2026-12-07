@@ -26,7 +26,7 @@ build must track all these inputs and the PDFs as dependencies, fail on missing
 macros or figures, and remove draft placeholders. It is not wired into `doit`
 here because the team's report interface is still being developed in #45.
 
-**Figure 7 remains provisional.** Its CSV reports 418 test firms for every row,
+**Figure 7's results and interpretation remain placeholders.** Its CSV reports 418 test firms for every row,
 but equal counts alone do not establish identical firm identities. Please check
 the 2022Q4 text benchmark's split/firm IDs, input provenance and metadata. The
 Cohere UMAP settings were selected partly by reference to paper scores. The

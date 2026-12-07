@@ -16,7 +16,7 @@
 \providecommand{\RVMinPlusScore}{\textbf{[DRAFT: RS-L-Min plus characteristics score]}}
 \providecommand{\RVFigureFiveFinding}{For each reported RS variant, the ten-dimensional score exceeds the four-dimensional score.}
 \providecommand{\RVFigureSixFinding}{Adding characteristics raises the score for each reported RS variant.}
-\providecommand{\RVFigureSevenFinding}{\textbf{[DRAFT: verify the held-out firm identities and text-model inputs.]}}
+\providecommand{\RVFigureSevenFinding}{\textbf{[DRAFT: Figure 7 result and interpretation.]}}
 % Show a visible placeholder when an output has not yet been built. The parent
 % report must depend on the actual PDF files and fail its release checks if any
 % are absent; this preview behavior is not a substitute for that check.
@@ -109,13 +109,9 @@ markers cannot by themselves identify why the results differ.
   \label{fig:rv-plus-chars}
 \end{figure}
 
-Figure~\ref{fig:rv-text} presents a draft text-based comparison for a single
-cross section, rather than a multi-quarter average. In the available plot,
-both text models have lower scores than the displayed holdings-based RS
-models at each reported dimension. This descriptive ranking is provisional
-until the underlying split, firm identities, and model inputs are checked.
-The current
-implementation reduces Cohere vectors using UMAP and uses the first requested
+Figure~\ref{fig:rv-text} presents a text-based comparison for a single
+cross section, rather than a multi-quarter average. The current implementation
+reduces Cohere vectors using UMAP and uses the first requested
 OpenAI embedding dimensions with unit normalization. The Cohere UMAP parameters
 were chosen partly by comparing the resulting scores with the paper; the
 Cohere result should therefore not be presented as an independent
