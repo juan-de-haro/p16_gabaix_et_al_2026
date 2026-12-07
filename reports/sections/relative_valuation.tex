@@ -10,10 +10,13 @@
 \providecommand{\RVOutputDir}{../_output}
 \providecommand{\RVWindow}{\textbf{[DRAFT: actual first--last quarter]}}
 \providecommand{\RVQuarterCount}{\textbf{[DRAFT: number of quarters]}}
-\providecommand{\RVFigureFiveFinding}{\textbf{[DRAFT: verified Figure 5 finding and paper comparison]}}
-\providecommand{\RVFigureSixFinding}{\textbf{[DRAFT: verified Figure 6 comparison]}}
-\providecommand{\RVFigureSevenFinding}{\textbf{[DRAFT: verified Figure 7 finding and model coverage]}}
-\providecommand{\RVResultDiscussion}{\textbf{[DRAFT: insert code-generated values and an evidence-based interpretation after the final run.]}}
+\providecommand{\RVCharsScore}{\textbf{[DRAFT: characteristics score]}}
+\providecommand{\RVMinBaseScore}{\textbf{[DRAFT: RS-L-Min base score]}}
+\providecommand{\RVMinLargeScore}{\textbf{[DRAFT: RS-L-Min large score]}}
+\providecommand{\RVMinPlusScore}{\textbf{[DRAFT: RS-L-Min plus characteristics score]}}
+\providecommand{\RVFigureFiveFinding}{For each reported RS variant, the ten-dimensional score exceeds the four-dimensional score.}
+\providecommand{\RVFigureSixFinding}{Adding characteristics raises the score for each reported RS variant.}
+\providecommand{\RVFigureSevenFinding}{\textbf{[DRAFT: verify the held-out firm identities and text-model inputs.]}}
 % Show a visible placeholder when an output has not yet been built. The parent
 % report must depend on the actual PDF files and fail its release checks if any
 % are absent; this preview behavior is not a substitute for that check.
@@ -69,7 +72,15 @@ Figures~\ref{fig:rv-base-large} and~\ref{fig:rv-plus-chars} report results for
 the actual available window, \RVWindow{} (\RVQuarterCount{} quarters). The
 reported window must be checked against the generated summary: a window named
 \emph{paper} may contain only the subset of the paper's historical period that
-was actually run. \RVResultDiscussion{}
+was actually run. In the checked historical run, the four-characteristic
+baseline scores \RVCharsScore{}. RS-L-Min scores \RVMinBaseScore{} with four
+dimensions and \RVMinLargeScore{} with ten dimensions. Adding characteristics
+to the ten-dimensional RS-L-Min model raises its score to \RVMinPlusScore{}.
+These are descriptive comparisons rather than causal estimates. All five
+reported RS variants show higher scores at ten than at four dimensions and
+higher scores with characteristics than without. Word2Vec was unavailable in
+the historical run and is omitted. Differences from the paper's approximate
+markers cannot by themselves identify why the results differ.
 
 \begin{figure}[htbp]
   \centering
@@ -98,8 +109,12 @@ was actually run. \RVResultDiscussion{}
   \label{fig:rv-plus-chars}
 \end{figure}
 
-Figure~\ref{fig:rv-text} presents the text-based comparison for the paper's
-single cross section, rather than a multi-quarter average. The current
+Figure~\ref{fig:rv-text} presents a draft text-based comparison for a single
+cross section, rather than a multi-quarter average. In the available plot,
+both text models have lower scores than the displayed holdings-based RS
+models at each reported dimension. This descriptive ranking is provisional
+until the underlying split, firm identities, and model inputs are checked.
+The current
 implementation reduces Cohere vectors using UMAP and uses the first requested
 OpenAI embedding dimensions with unit normalization. The Cohere UMAP parameters
 were chosen partly by comparing the resulting scores with the paper; the
