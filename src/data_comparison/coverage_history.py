@@ -27,8 +27,8 @@ code (KNOWN_BREAKS):
   Thomson/Refinitiv builds S12 from its strategic collection feed, which covers
   mutual funds outside North America, instead of the legacy SP feed (WRDS 2023).
 
-A shaded band marks the update: the sample quarters after the paper's sample
-period (PAPER_SAMPLE_QUARTERS), which the S12/S34 comparison leaves out.
+A shaded band marks the update: the sample quarters of the update period
+(UPDATE_QUARTERS in settings.py), which the S12/S34 comparison leaves out.
 
 S12 also has unusually few funds in 2010Q3 (1,974, against about 5,300 to 5,500
 in the quarters around it), inside the paper's window and so inside the
@@ -76,7 +76,7 @@ from matplotlib.figure import Figure
 
 from holdings_pipeline.preprocess_s34 import QUARTERS
 from holdings_pipeline.pull_s34 import sample_quarters
-from settings import PAPER_SAMPLE_QUARTERS, config
+from settings import config, in_period
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = Path(config("OUTPUT_DIR")) / "data_comparison"
@@ -117,12 +117,8 @@ MEASURES = ("investors", "firms", "match")
 FUND_DIP = "2010Q3"
 # The quarters of the S12/S34 comparison (preprocess_s34.py).
 COMPARED = QUARTERS
-# The update, shaded: the sample quarters after the paper's sample period.
-UPDATE = tuple(
-    q
-    for q in sample_quarters()
-    if pd.Period(q, freq="Q") > pd.Period(PAPER_SAMPLE_QUARTERS[1], freq="Q")
-)
+# The update, shaded: the sample quarters of the update period.
+UPDATE = tuple(q for q in sample_quarters() if in_period(q, "update"))
 
 
 def load_history(source, path=None):
