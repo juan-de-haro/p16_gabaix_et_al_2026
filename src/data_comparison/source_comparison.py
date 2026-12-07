@@ -38,7 +38,8 @@ Outputs, in OUTPUT_DIR/data_comparison/:
     source_comparison.parquet          one row per quarter, model and K
     source_comparison_summary.parquet  the average over the quarters
     source_comparison.md               the summary table, then S12 - S34 by quarter
-    source_comparison.tex              the summary table; its note names the quarters
+    source_comparison.tex              the summary table, one column group per K
+    source_comparison_note.tex         its note, which names the quarters
     source_comparison_by_quarter.tex   S12 - S34 by quarter
     source_comparison.png, .pdf        S12 and S34 bars by RS variant, at every K
 
@@ -81,6 +82,7 @@ OUTPUT_FILES = (
     f"{NAME}_summary.parquet",
     f"{NAME}.md",
     f"{NAME}.tex",
+    f"{NAME}_note.tex",
     f"{NAME}_by_quarter.tex",
     f"{NAME}.png",
     f"{NAME}.pdf",
@@ -334,20 +336,53 @@ def by_quarter_latex(results):
     return "\n".join(lines) + "\n"
 
 
-def to_latex(summary, quarters):
-    """The summary as a LaTeX tabular (booktabs)."""
+def to_latex(summary):
+    """The summary as a LaTeX tabular (booktabs), one column group per K.
+
+    The SE of S12 - S34 is on the line below it, and Beta and Chars, which do
+    not depend on K, come last. The note is a file of its own (NAME_note.tex),
+    so that the report can set it under the table at the full width.
+    """
+    ks = sorted(
+        summary.loc[summary["model"].isin(RS_VARIANTS), "n_dimensions"].unique()
+    )
+    cells = summary.set_index(["model", "n_dimensions"])
+    groups = " & ".join(rf"\multicolumn{{3}}{{c}}{{$K = {k}$}}" for k in ks)
     lines = [
-        r"\begin{tabular}{lrrrr}",
+        r"\begin{tabular}{l" + "rrr" * len(ks) + "}",
         r"\toprule",
-        r"Model & $K$ & S12 & S34 & S12 $-$ S34 (SE) \\",
+        rf" & {groups} \\",
+        " ".join(rf"\cmidrule(lr){{{2 + 3 * i}-{4 + 3 * i}}}" for i in range(len(ks))),
+        "Model & " + " & ".join([r"S12 & S34 & S12 $-$ S34"] * len(ks)) + r" \\",
         r"\midrule",
     ]
-    lines += [" & ".join(_cells(r)) + r" \\" for r in summary.itertuples()]
-    lines += [
-        r"\bottomrule",
-        rf"\multicolumn{{5}}{{p{{7cm}}}}{{\footnotesize {note(quarters)}}} \\",
-        r"\end{tabular}",
-    ]
+    for model in [*RS_VARIANTS, "placebo"]:
+        values, ses = [LABELS.get(model, model)], [""]
+        for k in ks:
+            if (model, k) not in cells.index:
+                values += ["", "", ""]
+                ses += ["", "", ""]
+                continue
+            r = cells.loc[(model, k)]
+            has_se = not np.isnan(r["difference_se"])
+            values += [
+                f"{r['s12_rv']:.3f}",
+                f"{r['s34_rv']:.3f}",
+                f"{r['difference']:.3f}" if has_se else "",
+            ]
+            ses += ["", "", f"({r['difference_se']:.3f})" if has_se else ""]
+        lines.append(" & ".join(values) + r" \\")
+        if any(ses[1:]):
+            lines.append(" & ".join(ses) + r" \\[2pt]")
+    baselines = summary[summary["model"].isin(["beta", "chars"])]
+    if not baselines.empty:
+        lines.append(r"\midrule")
+        for r in baselines.itertuples():
+            label = f"{LABELS.get(r.model, r.model)} ({int(r.n_dimensions)})"
+            rest = [""] * (3 * len(ks) - 2)
+            values = [label, f"{r.s12_rv:.3f}", f"{r.s34_rv:.3f}", *rest]
+            lines.append(" & ".join(values) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
     return "\n".join(lines) + "\n"
 
 
@@ -382,7 +417,8 @@ def write_outputs(results, summary, out_dir=OUT_DIR):
     quarters = sorted(results["quarter"].unique())
     outputs = {
         f"{NAME}.md": to_markdown(summary, results),
-        f"{NAME}.tex": to_latex(summary, quarters),
+        f"{NAME}.tex": to_latex(summary),
+        f"{NAME}_note.tex": note(quarters) + "\n",
         f"{NAME}_by_quarter.tex": by_quarter_latex(results),
     }
     for name, text in outputs.items():

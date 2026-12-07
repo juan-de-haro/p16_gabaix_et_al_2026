@@ -1,0 +1,224 @@
+% Data-comparison extension: section for inclusion in the team's final report.
+% Requires: \usepackage{graphicx,booktabs,tabularx,array,adjustbox}. The parent
+% report inputs this file with a working directory in which \DCOutputDir points
+% to OUTPUT_DIR/data_comparison; it may override the default before \input:
+%   \newcommand{\DCOutputDir}{../_output/data_comparison}
+% Every table, the coverage caption and every number in them are written by the
+% extension's code (`uv run doit data_comparison`); this text states no number of
+% its own. Its findings were checked against the run on the real data; check them
+% again after the final run. A missing output shows a visible DRAFT box, which
+% must not survive into the submitted report.
+
+\providecommand{\DCOutputDir}{../_output/data_comparison}
+\providecommand{\DCInput}[1]{%
+  \IfFileExists{\DCOutputDir/#1}{\input{\DCOutputDir/#1}}{%
+    \fbox{\parbox{0.9\linewidth}{\centering
+      \textbf{DRAFT: \texttt{\detokenize{#1}} not available}\\
+      Run \texttt{uv run doit data\_comparison} before building the report.}}}%
+}
+\providecommand{\DCIncludeFigure}[1]{%
+  \IfFileExists{\DCOutputDir/#1}{\includegraphics[width=\linewidth]{\DCOutputDir/#1}}{%
+    \fbox{\parbox[c][0.18\textheight][c]{0.9\linewidth}{\centering
+      \textbf{DRAFT: figure \texttt{\detokenize{#1}} not available}\\[0.5em]
+      Run \texttt{uv run doit data\_comparison} before building the report.}}}%
+}
+
+\section{Extension: Thomson Reuters S12 and S34 in place of FactSet}
+\label{sec:data-comparison}
+
+The paper uses FactSet holdings: fund by fund for mutual funds, ETFs and other
+funds, and from 13F filings for hedge funds. We have Thomson Reuters instead, in
+two sources: S12, the holdings of mutual funds, fund by fund, and S34, the
+holdings of every 13F institution (banks, insurers, pension funds and hedge
+funds as well as fund managers), filer by filer. The extension asks how far
+these two sources stand in for the paper's data, in three parts: how their
+samples differ from the paper's (Section~\ref{sec:dc-samples}), how far they
+could overlap if they were stacked (Section~\ref{sec:dc-overlap}), and whether
+fund-level holdings give better embeddings than 13F holdings, as the paper's
+footnote 10 reports (Section~\ref{sec:dc-valuation}).
+
+Every comparison uses the sample period in \texttt{settings.py}. Only the
+coverage figure spans the full history, from history tables committed to the
+repository, and the overlap audit is further limited to the quarters for which
+the fund-to-manager mapping was pulled. The command \texttt{uv run doit
+data\_comparison} rebuilds every table and figure in this section.
+
+\subsection{The samples}
+\label{sec:dc-samples}
+
+Tables~\ref{tab:dc-rules-data} and~\ref{tab:dc-rules-filters} set each data rule
+that the paper discloses next to what we do with S12 and with S34. Both sources
+go through the same cleaning and the same common-sample preprocessing as the
+team's benchmarks, with one difference: S12 keeps a fund's report only if it is
+dated within five days of the quarter end, so that its holdings line up with
+quarter-end prices, while 13F reports are already dated at calendar quarter
+ends. Table~\ref{tab:dc-counts} counts the holdings, investors and firms that
+each step leaves in the paper's cross-section quarter. After the common-sample
+filters, the two sources cover nearly the same firms, but S12 keeps many more
+investors, because it counts funds rather than filers.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{The paper's data rules, next to S12 and S34. We follow each as
+    written or adapt it, except the paper's rollup of 13F filers into entities:
+    Thomson Reuters has none, so each S34 filer is one investor.}
+  \label{tab:dc-rules-data}
+  \DCInput{sample_rules_data.tex}
+\end{table}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{The paper's firm universe and sample filters, next to S12 and S34.
+    Both sources go through every filter, as written or adapted; the last block
+    lists the Thomson Reuters data issues that the paper's FactSet data do not
+    have.}
+  \label{tab:dc-rules-filters}
+  \DCInput{sample_rules_filters.tex}
+\end{table}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Holdings, investors and firms left after each step, in the paper's
+    cross-section quarter. The firm universe removes most firms and the minimum
+    of 20 firms per investor most investors; at the end, the two sources cover
+    nearly the same firms, but S12 keeps many more investors.}
+  \label{tab:dc-counts}
+  \begin{adjustbox}{max width=\linewidth}
+    \DCInput{sample_counts.tex}
+  \end{adjustbox}
+\end{table}
+
+Figure~\ref{fig:dc-coverage} draws the coverage of both sources over the full
+history, and Table~\ref{tab:dc-breaks} gives the values on both sides of the two
+changes that come from Thomson Reuters rather than from our code. The first, in
+2011Q1, follows the data quality issues that WRDS reports in the legacy SP feed
+of S12 around 2011; the second, in 2017Q4, is the switch of S12 to the
+strategic collection feed, which adds mutual funds from outside North
+America.\footnote{WRDS, ``Ownership Data on WRDS'', June 2020, slides 12--13;
+WRDS, ``Thomson/Refinitiv Data Feed Change from Legacy SP to Strategic
+Collection in S12 Mutual Fund Holdings'', January 2023.} Our sample lies after
+both changes. The two match rates in the figure have different denominators. For
+S12, they are the positions whose CUSIP the SQL pull has already found in the
+CRSP names table; for S34, all reported positions. A position whose CUSIP is not
+in CRSP is unmatched in S34 but never enters S12, so the S12 level is
+mechanically higher, and only each source's changes over time are comparable.
+
+\begin{figure}[htbp]
+  \centering
+  \DCIncludeFigure{coverage_history.pdf}
+  \caption[Coverage of S12 and S34 by quarter]{\DCInput{coverage_caption.tex}}
+  \label{fig:dc-coverage}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{The two changes that come from Thomson Reuters, in the quarter
+    before and the quarter of each change: S12 loses firms in 2011Q1, and both
+    sources lose matched positions and firms in 2017Q4, when S12 also adds many
+    funds.}
+  \label{tab:dc-breaks}
+  \DCInput{coverage_breaks.tex}
+\end{table}
+
+\subsection{The overlap of S12 and S34}
+\label{sec:dc-overlap}
+
+If S12 and S34 were stacked, a fund's holdings could appear twice: once as the
+fund's own holdings in S12, and once inside its manager's 13F holdings in S34.
+The audit in Table~\ref{tab:dc-overlap} links each S12 fund to the 13F manager
+that files for it, with Thomson Reuters' fund-to-manager mapping (S12TYPE5), and
+compares the two sources' holdings in the manager--firm groups that both hold.
+The smaller-value rows are a mechanical comparable-value statistic, not an
+estimate or a bound of actual duplication: the mapping, the 13F filing scope and
+the timing of the two sources have not been independently validated. The
+mapping was pulled only around the paper's cross section, so the audit does not
+cover the full historical sample.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{The key statistics of the overlap audit, in the paper's
+    cross-section quarter. Only part of the S12 funds can be linked to a 13F
+    manager in S34, but in the manager--firm groups that both sources hold, the
+    smaller of the two values is a large share of S12's value: stacking the
+    sources without removing the overlap could count much of it twice.}
+  \label{tab:dc-overlap}
+  \DCInput{overlap_audit.tex}
+\end{table}
+
+\subsection{Fund-level versus 13F holdings in the relative valuation benchmark}
+\label{sec:dc-valuation}
+
+We estimate the RS embeddings on S12 alone and on S34 alone, with the team's
+code, and run the relative valuation benchmark on both, with the same firms,
+target, train--test split and placebo. Every S12 firm is also in S34, so the
+common sample is the S12 sample, and the S12 scores equal those of the team's
+relative valuation benchmark (Section~\ref{sec:relative-valuation}).
+Table~\ref{tab:dc-summary} averages over the sample quarters,
+Table~\ref{tab:dc-by-quarter} shows S12 $-$ S34 in each quarter, and
+Figure~\ref{fig:dc-comparison} plots the averages.
+
+With ten or more dimensions, the fund-level S12 embeddings score higher than the
+13F-level S34 embeddings for every RS variant and in every quarter, in line with
+footnote 10. With four dimensions, S34 does as well or better. One hypothesis is
+that a few dimensions capture only coarse common factors, which S34 estimates as
+well as S12, while more dimensions pick up the distinct styles of individual
+funds, which a 13F filing adds up across a manager's funds. Besides granularity,
+however, the two sources differ in coverage and in how Thomson Reuters builds
+them, so the gap measures the effect of the source as a whole. The standard
+errors are conditional on the fitted embeddings and ridge models, and the
+average treats the quarters as independent, so they understate the uncertainty.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Relative valuation with S12-only and S34-only embeddings, averaged
+    over the sample quarters. With ten or more dimensions, S12 scores higher for
+    every RS variant; with four, S34 does as well or better. Both beat the
+    characteristics.}
+  \label{tab:dc-summary}
+  \begin{adjustbox}{max width=\linewidth}
+    \DCInput{source_comparison.tex}
+  \end{adjustbox}
+  \par\smallskip
+  \parbox{\linewidth}{\footnotesize Standard errors of S12 $-$ S34 in
+    parentheses; Beta and Chars do not depend on $K$.
+    \DCInput{source_comparison_note.tex}}
+\end{table}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{S12 $-$ S34 in each quarter: the S12 advantage with ten or more
+    dimensions holds in every quarter.}
+  \label{tab:dc-by-quarter}
+  \DCInput{source_comparison_by_quarter.tex}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \DCIncludeFigure{source_comparison.pdf}
+  \caption{The averages of Table~\ref{tab:dc-summary}, by RS variant and
+    number of dimensions $K$: S34 does as well or better at $K = 4$, and S12 leads
+    at $K = 10$ and 128. The dashed line is the four characteristics.}
+  \label{fig:dc-comparison}
+\end{figure}
+
+\subsection{Validation, limitations and next steps}
+\label{sec:dc-limits}
+
+Four validation tests run on the real data and skip in continuous integration,
+which has no access to WRDS. They check that the counts in
+Table~\ref{tab:dc-counts} never rise from one step to the next and that the
+cleaning and preprocessing layers agree; that the history tables cover every
+quarter, move by more than their limits only at the documented changes, and
+match the pipeline in the sample quarters; that the mapping snapshot of the
+paper's cross section matches an independent pull and gives each fund one
+manager; and that the comparison covers every quarter, model and number of
+dimensions, with S12 scores that reconcile with the team's benchmark.
+
+The extension stops being reliable in four places. Its comparisons cover only
+the sample period. The overlap audit covers only the quarters of the mapping,
+and the mapping links only part of the S12 funds. The standard errors are too
+small, for the reasons above. And because the sources differ in more than
+granularity, the comparison cannot attribute the S12 advantage to granularity
+alone. The natural next step would remove that last limit: add up the holdings of
+the S12 funds by their 13F manager, with the same mapping, and run the same
+benchmark, so that only granularity changes between the two samples.

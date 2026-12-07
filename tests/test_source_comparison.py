@@ -128,3 +128,10 @@ def test_outputs(results, tmp_path):
     sc.write_outputs(results, summary, tmp_path)
     assert sorted(f.name for f in tmp_path.iterdir()) == sorted(sc.OUTPUT_FILES)
     assert "| RS-L-Min | 2 |" in (tmp_path / "source_comparison.md").read_text()
+
+
+def test_the_latex_summary_has_one_column_group_per_k(results):
+    latex = sc.to_latex(sc.summarize(results))
+    rs = results[results["model"].isin(sc.RS_VARIANTS)]
+    assert latex.count(r"\multicolumn{3}{c}") == rs["n_dimensions"].nunique()
+    assert "Placebo" in latex and "Chars" in latex

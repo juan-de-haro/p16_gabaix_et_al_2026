@@ -27,7 +27,7 @@ code (KNOWN_BREAKS):
   Thomson/Refinitiv builds S12 from its strategic collection feed, which covers
   mutual funds outside North America, instead of the legacy SP feed (WRDS 2023).
 
-A shaded band marks our sample, START_DATE to END_DATE in settings.py.
+A shaded band marks our sample (SAMPLE), START_DATE to END_DATE in settings.py.
 
 S12 also has unusually few funds in 2010Q3 (1,974, against about 5,300 to 5,500
 in the quarters around it), outside our sample. Until 2010Q2, most fund reports
@@ -41,8 +41,10 @@ Sources: WRDS, "Ownership Data on WRDS", June 2020, slides 12-13; WRDS,
 "Thomson/Refinitiv Data Feed Change from Legacy SP to Strategic Collection in
 S12 Mutual Fund Holdings", January 2023.
 
-The caption ends with where our sample (START_DATE to END_DATE in settings.py)
-lies relative to these changes, with its match rates read from the tables.
+The caption, written for the report, is short: what the figure shows and what to
+take from it, ending with where our sample (START_DATE to END_DATE in
+settings.py) lies relative to the two changes. The details are in this
+docstring.
 
 Outside these quarters, the number of firms changes by less than FIRM_LIMIT and
 the match rate by less than MATCH_LIMIT from one quarter to the next in both
@@ -186,61 +188,32 @@ def _value(measure, x):
 LABELS = {"investors": "Investors", "firms": "Firms", "match": "Matched (%)"}
 
 
-def sample_sentence(histories, sample=SAMPLE):
-    """Where our sample lies relative to the documented changes, from the data."""
+def sample_sentence(sample=SAMPLE):
+    """Where our sample lies relative to the documented changes."""
     years = sorted({q[:4] for q in sample})
     span = years[0] if len(years) == 1 else f"{years[0]}-{years[-1]}"
-    last = max(q for _, q in KNOWN_BREAKS)
-    if min(sample) <= last:
-        return (
-            f"Our benchmarks use {span} (the shaded band), which is not entirely "
-            "after these changes."
-        )
-    before = str(pd.Period(last, freq="Q") - 1)
-    rates = {s: h.set_index("quarter")["match"] for s, h in histories.items()}
-    now = {s: r.reindex(list(sample)).mean() for s, r in rates.items()}
-    then = {s: r.get(before) for s, r in rates.items()}
-    if any(pd.isna(x) for x in [*now.values(), *then.values()]):
-        return f"Our benchmarks use {span} (the shaded band), after both changes."
-    now_text = " and ".join(f"{now[s]:.1f}% in {s.upper()}" for s in SOURCES)
-    then_text = " and ".join(f"{then[s]:.1f}%" for s in SOURCES)
-    return (
-        f"Our benchmarks use {span} (the shaded band), after both changes. Their "
-        "mean match rate is "
-        f"{now_text}, against {then_text} in {before}, before the {last} drop."
-    )
+    if min(sample) <= max(q for _, q in KNOWN_BREAKS):
+        return f"Our sample ({span}, shaded) is not entirely after these changes."
+    return f"Our sample ({span}, shaded) lies after both changes."
 
 
-def caption(histories):
-    """What the figure shows and what it means for the results."""
+def caption():
+    """What the figure shows and what to take from it, for the report."""
+    first, last = sorted({q for _, q in KNOWN_BREAKS})
     return (
-        "Coverage of the clean S12 and S34 data by quarter, based on the history "
-        "tables in design/. The two match rates have different denominators. S12 "
-        "uses the preselected candidate positions, those whose CUSIP the SQL pull "
-        "finds in the CRSP names table; S34 uses all reported positions with "
-        "positive shares. A position whose CUSIP is not in CRSP counts as unmatched "
-        "in S34 but never enters S12, so the S12 level is mechanically higher. The "
-        "levels are therefore not comparable across sources: each match rate is "
-        "comparable only with itself over time. Except in 2011Q1 and 2017Q4, the "
+        "Coverage of the clean S12 and S34 data by quarter. Outside the two changes "
+        f"that come from Thomson Reuters (dashed lines, {first} and {last}), the "
         f"number of firms changes by less than {FIRM_LIMIT:.0%} and the match rate "
-        f"by less than {MATCH_LIMIT:.0f} percentage points from one quarter to the "
-        "next in both sources. The two exceptions both come from Thomson Reuters. "
-        "In 2011Q1, after TR regenerated its data, S12 has fewer firms. In 2017Q4, "
-        "holdings recorded under CUSIPs that the securities only received later "
-        "lower the match rate and the number of firms in both sources, while S12 "
-        "adds many funds: from 2017Q4, Thomson/Refinitiv builds S12 from its "
-        "strategic collection feed, which includes mutual funds outside North "
-        "America (WRDS 2023). Averages over quarters on both sides of these dates "
-        "therefore mix data of different quality. The dip in S12 funds in 2010Q3 "
-        "lies outside our sample; WRDS (2020) reports data quality issues in the "
-        "legacy SP feed around 2011. " + sample_sentence(histories)
+        f"by less than {MATCH_LIMIT:.0f} percentage points a quarter. The two match "
+        "rates have different denominators, so only their changes over time are "
+        "comparable. " + sample_sentence()
     )
 
 
-def breaks_markdown(table, histories):
+def breaks_markdown(table):
     """The caption, then the documented changes as a Markdown table."""
     lines = [
-        caption(histories),
+        caption(),
         "",
         "| Source | Quarter | Measure | Quarter before | Quarter of the change |",
         "|---|---|---|---:|---:|",
@@ -346,13 +319,13 @@ def main(paths=None, out_dir=OUT_DIR):
         fig.savefig(out_dir / f"coverage_history.{ext}", dpi=150)
     table = breaks_table(histories)
     outputs = {
-        "coverage_caption.tex": caption(histories).replace("%", r"\%") + "\n",
-        "coverage_breaks.md": breaks_markdown(table, histories),
+        "coverage_caption.tex": caption().replace("%", r"\%") + "\n",
+        "coverage_breaks.md": breaks_markdown(table),
         "coverage_breaks.tex": breaks_latex(table),
     }
     for name, text in outputs.items():
         (out_dir / name).write_text(text, encoding="utf-8")
-    print(breaks_markdown(table, histories))
+    print(breaks_markdown(table))
 
 
 if __name__ == "__main__":
