@@ -279,6 +279,21 @@ uv add <package>      # add a dependency
 uv run doit list      # list the pipeline tasks
 ```
 
+Alternatively, activate a fresh Python 3.12 virtual environment and install the
+locked dependencies with pip. This includes pytest and Ruff.
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+After running `uv add` or `uv lock`, regenerate `requirements.txt` from the
+repository root and commit it along with any lockfile changes. CI uses uv
+0.13.6 to check that the export matches.
+
+```bash
+uv export --locked --format requirements-txt --no-hashes --no-emit-project -o requirements.txt
+```
+
 Compiling LaTeX reports in `reports/` requires TeX Live (or another LaTeX
 distribution) on your path.
 

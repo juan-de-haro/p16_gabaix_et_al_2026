@@ -12,6 +12,12 @@ jobs:
       uses: astral-sh/setup-uv@v5
       with:
         enable-cache: true
+        version: "0.13.6"
+    - name: Check requirements.txt matches uv.lock
+      run: |
+        test -f requirements.txt
+        uv export --locked --format requirements-txt --no-hashes --no-emit-project -o requirements.txt
+        git diff --exit-code -- requirements.txt
     - name: Install Python environment
       run: uv sync --locked
     - name: Test with pytest
