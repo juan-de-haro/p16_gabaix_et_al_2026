@@ -15,16 +15,16 @@ PYTHONPATH=src uv run python -m benchmarks.relative_valuation.report_macros \
   --figure6 _output/figures/figure06_relative_valuation_emb_plus_chars/figure06_relative_valuation_emb_plus_chars.csv \
   --summary _data/benchmarks/relative_valuation/summary/results.parquet \
   --metadata _data/benchmarks/relative_valuation/summary/metadata.json \
-  --output _output/relative_valuation_report_macros.tex
+  --output _output/figures/figure05_relative_valuation/relative_valuation_macros.tex
 ```
 
-The parent must `\input{.../relative_valuation_report_macros.tex}` before it
-inputs the section. Adjust paths for its working directory. The generator checks
+`doit relative_valuation_macros` generates the file; the project report task
+depends on it and `reports/report.tex` inputs it before the section. The
+generator checks
 the summary hash, figure values, window and the comparative claims in the
 prose, and rejects runs that no longer support those claims. The final report
-build must track all these inputs and the PDFs as dependencies, fail on missing
-macros or figures, and remove draft placeholders. It is not wired into `doit`
-here because the team's report interface is still being developed in #45.
+build tracks these inputs and the PDFs as dependencies. Figure 7 and other
+report sections still contain placeholders that must be resolved before release.
 
 **Figure 7's results and interpretation remain placeholders.** Its CSV reports 418 test firms for every row,
 but equal counts alone do not establish identical firm identities. Please check

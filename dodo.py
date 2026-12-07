@@ -64,6 +64,9 @@ MANUAL_DATA_DIR = config("MANUAL_DATA_DIR")
 OUTPUT_DIR = config("OUTPUT_DIR")
 OS_TYPE = config("OS_TYPE")
 USER = config("USER")
+RV_REPORT_MACROS = (
+    OUTPUT_DIR / "figures/figure05_relative_valuation/relative_valuation_macros.tex"
+)
 
 ## Helpers for handling Jupyter Notebook tasks
 environ["PYDEVD_DISABLE_FILE_VALIDATION"] = "1"
@@ -1468,6 +1471,43 @@ def task_run_notebooks():
 ###############################################################
 
 
+def task_relative_valuation_macros():
+    """Generate checked numerical macros for the relative valuation report."""
+    figure5 = (
+        OUTPUT_DIR
+        / "figures/figure05_relative_valuation/figure05_relative_valuation.csv"
+    )
+    figure6 = (
+        OUTPUT_DIR
+        / "figures/figure06_relative_valuation_emb_plus_chars"
+        / "figure06_relative_valuation_emb_plus_chars.csv"
+    )
+    summary = DATA_DIR / "benchmarks/relative_valuation/summary"
+    script = "src/benchmarks/relative_valuation/report_macros.py"
+    results, metadata = summary / "results.parquet", summary / "metadata.json"
+    return {
+        "actions": [
+            [
+                sys.executable,
+                script,
+                "--figure5",
+                figure5,
+                "--figure6",
+                figure6,
+                "--summary",
+                results,
+                "--metadata",
+                metadata,
+                "--output",
+                RV_REPORT_MACROS,
+            ]
+        ],
+        "file_dep": [figure5, figure6, results, metadata, script],
+        "targets": [RV_REPORT_MACROS],
+        "clean": True,
+    }
+
+
 def task_compile_latex_docs():
     """Compile the LaTeX documents to PDFs: the project report and the examples."""
     from settings import PAPER_FIGURES, PAPER_TABLES
@@ -1493,6 +1533,7 @@ def task_compile_latex_docs():
             *sorted(Path("reports/sections").glob("*.tex")),
             *[OUTPUT_DIR / "figures" / n / f"{n}.pdf" for n in PAPER_FIGURES],
             *[OUTPUT_DIR / "tables" / n / f"{n}.tex" for n in PAPER_TABLES],
+            RV_REPORT_MACROS,
         ],
         "targets": ["./reports/report.pdf"],
         "clean": True,
