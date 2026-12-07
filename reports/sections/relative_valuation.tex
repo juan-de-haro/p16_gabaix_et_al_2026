@@ -1,36 +1,26 @@
-% Relative valuation: draft section for inclusion in the team's final report.
-% Requires: \usepackage{amsmath,graphicx}. Compile the parent with a working
-% directory in which \RVOutputDir points to the pipeline's OUTPUT_DIR.
-% Before \input, the parent may override the default, for example:
-%   \newcommand{\RVOutputDir}{../_output}
-% Final numbers and captions must be produced from the verified pipeline run.
-% The visible [DRAFT: ...] markers and missing-figure boxes must be resolved
-% before submission. See the Markdown handoff for ChartBook and review details.
+% Relative valuation: Figures 5-7. Input by reports/report.tex, which defines
+% \placeholder, \OutputFigure and \PendingFigure and loads the macros written by
+% benchmarks/relative_valuation/report_macros.py before this section.
+% Like every benchmark section, it has three parts: method, replication and
+% update. Final numbers and captions must be produced from the verified
+% pipeline run. The defaults below are visible placeholders, used only while
+% the macro file is missing, and must be resolved before submission. See the
+% Markdown handoff for ChartBook and review details.
 
-\providecommand{\RVOutputDir}{../_output}
-\providecommand{\RVWindow}{\textbf{[DRAFT: actual first--last quarter]}}
-\providecommand{\RVQuarterCount}{\textbf{[DRAFT: number of quarters]}}
-\providecommand{\RVCharsScore}{\textbf{[DRAFT: characteristics score]}}
-\providecommand{\RVMinBaseScore}{\textbf{[DRAFT: RS-L-Min base score]}}
-\providecommand{\RVMinLargeScore}{\textbf{[DRAFT: RS-L-Min large score]}}
-\providecommand{\RVMinPlusScore}{\textbf{[DRAFT: RS-L-Min plus characteristics score]}}
+\providecommand{\RVWindow}{\placeholder{actual first--last quarter}}
+\providecommand{\RVQuarterCount}{\placeholder{number of quarters}}
+\providecommand{\RVCharsScore}{\placeholder{characteristics score}}
+\providecommand{\RVMinBaseScore}{\placeholder{RS-L-Min base score}}
+\providecommand{\RVMinLargeScore}{\placeholder{RS-L-Min large score}}
+\providecommand{\RVMinPlusScore}{\placeholder{RS-L-Min plus characteristics score}}
 \providecommand{\RVFigureFiveFinding}{For each reported RS variant, the ten-dimensional score exceeds the four-dimensional score.}
 \providecommand{\RVFigureSixFinding}{Adding characteristics raises the score for each reported RS variant.}
-\providecommand{\RVFigureSevenFinding}{\textbf{[DRAFT: Figure 7 result and interpretation.]}}
-% Show a visible placeholder when an output has not yet been built. The parent
-% report must depend on the actual PDF files and fail its release checks if any
-% are absent; this preview behavior is not a substitute for that check.
-\providecommand{\RVIncludeFigure}[1]{%
-  \IfFileExists{#1}{\includegraphics[width=\linewidth]{#1}}{%
-    \fbox{\parbox[c][0.18\textheight][c]{0.9\linewidth}{\centering
-      \textbf{DRAFT: figure output not available}\\[0.5em]
-      Build the corresponding figure before submitting the report.}}}%
-}
+\providecommand{\RVFigureSevenFinding}{\placeholder{Figure 7 result and interpretation.}}
 
 \section{Relative Valuation}
 \label{sec:relative-valuation}
 
-\subsection{Objective and data}
+\subsection{Method}
 We evaluate whether holdings-based asset embeddings help explain cross-sectional
 variation in firms' market valuations. The main analysis uses Thomson Reuters
 S12 fund holdings, historically linked to CRSP company identifiers, together
@@ -39,9 +29,8 @@ applies the firm and investor screens before the embeddings are estimated and
 the benchmark is run. Within each quarter, available models are evaluated on a
 common eligible company sample, with the same valuation target and train--test
 split. The data sources, sample filters, and identifier-linking procedures are
-described elsewhere in this report.
+described in Section~\ref{sec:data}.
 
-\subsection{Method}
 For each quarter, we regress log market equity on log book equity, with an
 intercept, across the eligible firm cross section. The residual from this
 regression is the relative-valuation target. We divide firms into training and
@@ -67,8 +56,9 @@ conventional sum-of-squared-errors \(R^2\) is retained separately as a
 diagnostic. Multi-quarter results are arithmetic averages of the quarter-level
 scores over the included window.
 
-\subsection{Results}
-Figures~\ref{fig:rv-base-large} and~\ref{fig:rv-plus-chars} report results for
+\subsection{Replication}
+Figures~\ref{fig:figure05_relative_valuation}
+and~\ref{fig:figure06_relative_valuation_emb_plus_chars} report results for
 the actual available window, \RVWindow{} (\RVQuarterCount{} quarters). The
 reported window must be checked against the generated summary: a window named
 \emph{paper} may contain only the subset of the paper's historical period that
@@ -82,54 +72,41 @@ higher scores with characteristics than without. Word2Vec was unavailable in
 the historical run and is omitted. Differences from the paper's approximate
 markers cannot by themselves identify why the results differ.
 
-\begin{figure}[htbp]
-  \centering
-  \RVIncludeFigure{\RVOutputDir/figures/figure05_relative_valuation/figure05_relative_valuation.pdf}
-  \caption{Relative valuation: base and large embeddings. Each bar shows the
-    average quarterly held-out variance score over \RVWindow{}
-    (\RVQuarterCount{} quarters). The base and large embedding specifications
-    have four and ten dimensions, respectively; placebo, beta, and firm
-    characteristics provide baseline comparisons. Paper markers are approximate
-    values for the paper's historical window and need not use our sample.
-    \RVFigureFiveFinding{} Where displayed, error bars are 1.96 times the
-    standard error of the mean across quarters, not paired comparison intervals.}
-  \label{fig:rv-base-large}
-\end{figure}
+\OutputFigure{figure05_relative_valuation}{Relative Valuation: Base and Large
+Embeddings}{Each bar shows the average quarterly held-out variance score over
+\RVWindow{} (\RVQuarterCount{} quarters). The base and large embedding
+specifications have four and ten dimensions, respectively; placebo, beta, and
+firm characteristics provide baseline comparisons. Paper markers are
+approximate values for the paper's historical window and need not use our
+sample. \RVFigureFiveFinding{} Where displayed, error bars are 1.96 times the
+standard error of the mean across quarters, not paired comparison intervals.}
 
-\begin{figure}[htbp]
-  \centering
-  \RVIncludeFigure{\RVOutputDir/figures/figure06_relative_valuation_emb_plus_chars/figure06_relative_valuation_emb_plus_chars.pdf}
-  \caption{Relative valuation: embeddings with and without characteristics.
-    Each pair compares a ten-dimensional embedding-only model with the same
-    embedding combined with four characteristics, averaged over \RVWindow{}
-    (\RVQuarterCount{} quarters). Placebo, beta, and characteristics alone are
-    baselines. Paper markers are approximate values for the paper's window.
-    \RVFigureSixFinding{} The comparison is not a causal estimate of the
-    contribution of characteristics.}
-  \label{fig:rv-plus-chars}
-\end{figure}
+\OutputFigure{figure06_relative_valuation_emb_plus_chars}{Relative Valuation:
+Embeddings With and Without Characteristics}{Each pair compares a
+ten-dimensional embedding-only model with the same embedding combined with four
+characteristics, averaged over \RVWindow{} (\RVQuarterCount{} quarters).
+Placebo, beta, and characteristics alone are baselines. Paper markers are
+approximate values for the paper's window. \RVFigureSixFinding{} The comparison
+is not a causal estimate of the contribution of characteristics.}
 
-Figure~\ref{fig:rv-text} presents a text-based comparison for a single
-cross section, rather than a multi-quarter average. The current implementation
-reduces Cohere vectors using UMAP and uses the first requested
-OpenAI embedding dimensions with unit normalization. The Cohere UMAP parameters
-were chosen partly by comparing the resulting scores with the paper; the
-Cohere result should therefore not be presented as an independent
-out-of-sample replication. The final report should state the selected parameters,
-include any available sensitivity analysis, and identify omitted models.
+Figure~\ref{fig:figure07_relative_valuation_text} presents a text-based
+comparison for a single cross section, rather than a multi-quarter average. The
+current implementation reduces Cohere vectors using UMAP and uses the first
+requested OpenAI embedding dimensions with unit normalization. The Cohere UMAP
+parameters were chosen partly by comparing the resulting scores with the paper;
+the Cohere result should therefore not be presented as an independent
+out-of-sample replication. The final report should state the selected
+parameters, include any available sensitivity analysis, and identify omitted
+models.
 
-\begin{figure}[htbp]
-  \centering
-  \RVIncludeFigure{\RVOutputDir/figures/figure07_relative_valuation_text/figure07_relative_valuation_text.pdf}
-  \caption{Relative valuation: text-based and holdings-based embeddings.
-    The figure reports a single \(2022\mathrm{Q}4\) cross section, with four-
-    and ten-dimensional specifications where available. Dark markers indicate
-    approximate paper values. Cohere UMAP parameters were selected partly by
-    reference to the paper's scores. \RVFigureSevenFinding{}}
-  \label{fig:rv-text}
-\end{figure}
+\OutputFigure{figure07_relative_valuation_text}{Relative Valuation: Text-Based
+and Holdings-Based Embeddings}{The figure reports a single
+\(2022\mathrm{Q}4\) cross section, with four- and ten-dimensional
+specifications where available. Dark markers indicate approximate paper values.
+Cohere UMAP parameters were selected partly by reference to the paper's scores.
+\RVFigureSevenFinding{}}
 
-\subsection{Interpretation and limitations}
+\paragraph{Interpretation and limitations.}
 This is a within-quarter cross-sectional evaluation. The initial valuation
 regression and characteristic clipping use the full eligible quarter, including
 firms later assigned to the test set; holdings-based embeddings also use the
@@ -139,3 +116,12 @@ reflect data sources, investor coverage, sample filters, reporting vintages, and
 implementation choices. We do not attribute an observed gap to any one cause
 without further evidence. The paper-window comparison, the actual included
 sample, and any post-paper update must be identified separately.
+
+\subsection{Update}
+\placeholder{Figures 5 and 6 averaged over the full history through the last
+quarter, and Figure 7 in the latest quarter, identified separately from the
+paper-window comparison. Does the ranking of models hold?}
+
+\PendingFigure{fig:figure05-update}{Relative Valuation, Updated Through
+\placeholder{last quarter}}{\placeholder{takeaway}}{Figure 5 averaged over the
+full history.}
