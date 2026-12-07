@@ -6,6 +6,11 @@ the same run as the figures and loaded **before** the section. The checked
 reference is the `figures` branch at commit `7621f602f18d3c654e5c7c81e1de4b3fe0e64503`:
 2005Q1–2022Q4, 72 quarters; `paper` and `sample` cover the same quarters. The
 summary metadata records that Word2Vec was not saved in any quarter.
+On 6 December Juan confirmed that his earlier reference to 2002–2022 was
+the broader pipeline data range; the plots use 2005Q1–2022Q4. This agrees
+with the 72-quarter window in the checked summary metadata and figure CSVs.
+That confirmation does not independently verify the quarterly input hashes or
+the changes in the dirty working tree.
 
 With that run's files present at their normal paths, for example:
 
