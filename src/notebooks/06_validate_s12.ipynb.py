@@ -32,7 +32,7 @@
 # which checks ran or skipped for a given quarter.
 
 # %%
-"""Outline planned checks for S12 mutual fund holdings and quarterly coverage."""
+"""Document the S12 holdings checks, their tested quarters and ownership warnings."""
 
 import pandas as pd
 
@@ -112,7 +112,9 @@ checks
 # %% [markdown]
 # ## Findings
 #
-# All 1,440 pytest cases passed on the saved files for 2002Q1–2025Q4.
+# All 1,440 pytest cases passed on the archived files for 2002Q1–2025Q4.
+# The current project sample starts in 2005Q1. Its 84 quarters account for
+# 1,260 checks and 16 of the 25 unresolved company–quarter flags below.
 # Across 17 quarters, the 25 flagged company–quarter pairs matched the
 # existing list. No quarter gained or lost a flagged firm. The other
 # 79 quarters had no ownership flags. The company-level comparison is in

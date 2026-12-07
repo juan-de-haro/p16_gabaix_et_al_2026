@@ -1,6 +1,6 @@
 # S12 validation with pytest, 2002Q1–2025Q4
 
-All 15 checks passed in each of the 96 quarters. The tests cover 84,944,987 final fund–firm positions. They recompute the checks from the saved files and compare the selected raw row counts with the independent WRDS counts saved during extraction. This run made no new WRDS queries.
+All 15 checks passed in each of the 96 archived quarters from 2002Q1 through 2025Q4. The tests cover 84,944,987 final fund–firm positions. They recompute the checks from the saved files and compare the selected raw row counts with the independent WRDS counts saved during extraction. This run made no new WRDS queries.
 
 | CRSP names table | Quarters | Passed / run | Quarters with ownership flags | Flagged company–quarters | Added | Cleared |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -23,7 +23,11 @@ Set `DATA_DIR` to the existing S12 data directory and run the following command 
 uv run pytest tests/test_validation_s12.py
 ```
 
-Pytest discovers saved quarters within the configured sample. To reproduce this full report, the data directory must contain all 96 clean quarter directories, the 24 annual raw extracts and their independent WRDS count receipts. With no clean quarter present, all 15 checks skip. A partially populated data directory tests only the quarters present, so check the quarter count when comparing runs. The [validation notebook](../../../src/notebooks/06_validate_s12.ipynb.py) lists every test and its acceptance rule.
+Pytest discovers saved quarters within the sample fixed in `src/settings.py`. After syncing with `main` at `5869d2c`, we reran the checks on the saved files for the current sample, 2005Q1 through 2025Q4. All 1,260 checks passed across those 84 quarters. They account for 16 of the 25 unresolved ownership flags. The other nine flags occurred in five of the 12 quarters before 2005.
+
+To reproduce the full 96-quarter run, use a separate checkout of [the archived validation revision](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/tree/7733b9c32d2bcfbe13a2c2a569ce78d6b71fd42f), set `DATA_DIR` to the saved data and run the same command. That revision starts in 2002Q1. The full archive requires 96 clean quarter directories, 24 annual raw extracts and their independent WRDS count receipts. With no clean quarter present, all 15 checks skip. A partially populated data directory tests only the quarters present, so check the quarter count when comparing runs. The [validation notebook](../../../src/notebooks/06_validate_s12.ipynb.py) lists every test and its acceptance rule.
+
+The independent review reran the 15 checks for each quarter of 2022 (60 passes) and reconciled the committed 96-quarter summary and exception counts. Its direct test of the holdings files covered those four quarters.
 
 ## 2022Q4 cross-check
 
