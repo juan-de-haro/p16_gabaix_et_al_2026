@@ -218,11 +218,10 @@ if AUDIT.exists():
         Markdown(
             f"*In {qa}, {share['s12_funds_in_snapshot']:.0%} of the clean S12 funds "
             f"are in the mapping, and {findings['overlap'].split(', ', 1)[1]} "
-            f"({spread}). This is a mechanical "
-            "statistic, not an estimate of duplication, but it means that stacking "
-            "S12 and S34 without removing the overlap would count much of the same "
-            "holdings twice. The extension therefore compares the two sources side "
-            f"by side instead of combining them. {overlap_audit.NOTE}*"
+            f"({spread}). This is a mechanical comparable-value statistic, not an "
+            "estimate or a bound of duplication: it shows only that the overlap "
+            "cannot be ruled out. The extension therefore compares the two sources "
+            f"side by side instead of combining them. {overlap_audit.NOTE}*"
         )
     )
 else:
