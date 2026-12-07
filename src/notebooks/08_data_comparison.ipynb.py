@@ -13,7 +13,7 @@
 # ---
 
 # %% [markdown]
-# # 04. The data-comparison extension: S12 and S34 in place of FactSet
+# # 08. The data-comparison extension: S12 and S34 in place of FactSet
 #
 # Gabaix, Koijen, Richmond and Yogo estimate their embeddings on **FactSet**
 # holdings: fund by fund for mutual funds, ETFs and other funds, and from 13F

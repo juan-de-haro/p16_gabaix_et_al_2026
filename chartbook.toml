@@ -36,10 +36,10 @@ name = "Smaller OpenAI embeddings: truncation, the API and PCA (Figure 7)"
 description = "Why Figure 7 reduces the 3,072-dimensional OpenAI embeddings to 4 and 10 dimensions; why asking the API for K dimensions, the paper's method, is the same as truncating, which is what Figure 7 does; and why PCA, a diagnostic, scores higher."
 path = "_output/notebooks/03_openai_embedding_dimensions.ipynb"
 
-[notebooks.04_data_comparison]
+[notebooks.08_data_comparison]
 name = "The data-comparison extension: S12 and S34"
 description = "Sample construction, coverage, overlap diagnostics, and relative valuation comparisons using S12 and S34 holdings."
-path = "_output/notebooks/04_data_comparison.ipynb"
+path = "_output/notebooks/08_data_comparison.ipynb"
 
 [dataframes]
 

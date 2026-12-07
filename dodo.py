@@ -1619,7 +1619,7 @@ NOTEBOOK_DEPS = {
         "src/benchmarks/relative_valuation/cohere_reductions.py",
         "src/plots/text_reduction_figures.py",
     ],
-    "04_data_comparison.ipynb.py": _data_comparison_notebook_deps(),
+    "08_data_comparison.ipynb.py": _data_comparison_notebook_deps(),
 }
 
 # Inputs that must not be file_deps (see _openai_check_state): the notebook
