@@ -1572,6 +1572,12 @@ NOTEBOOK_DEPS = {
         "src/benchmarks/relative_valuation/cohere_reductions.py",
         "src/plots/text_reduction_figures.py",
     ],
+    "06_validate_s12.ipynb.py": [
+        "src/settings.py",
+        "design/s12_history/pytest_validation/quarterly_results.csv",
+        "design/s12_history/five_day/quarterly_comparison.csv",
+        "design/s12_history/quarterly_coverage.csv",
+    ],
     "07_validate_s34.ipynb.py": _data_comparison_notebook_deps()
     + ["src/data_comparison/sample_comparison.py"],
     "08_data_comparison.ipynb.py": _data_comparison_notebook_deps(),
