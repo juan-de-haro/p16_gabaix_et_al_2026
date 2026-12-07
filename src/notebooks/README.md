@@ -76,6 +76,8 @@ Start from this header, then alternate markdown and code cells:
 # What the notebook shows, and the question it answers.
 
 # %%
+"""Compare replicated estimates with the results in the paper."""
+
 import plotly.io as pio
 
 from settings import PAPER_CROSS_SECTION_QUARTER

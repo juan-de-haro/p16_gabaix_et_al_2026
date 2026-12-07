@@ -23,8 +23,10 @@ Steps for one quarter:
     5. Eq. (15), for the quarter: RV = 1 - Var(test error) / Var(test target).
 
 `summarize` pools the quarters: eq. (15) averages the RV of each quarter, over
-two windows: `paper`, the quarters of PAPER_SAMPLE_QUARTERS (2005Q1-2022Q4)
-that are in the sample (Figures 5 and 6), and `sample`, every quarter scored.
+one window per period of the report (PERIODS in settings.py): `replication`,
+the quarters of REPLICATION_QUARTERS (2005Q1-2022Q4), and `update`, those of
+UPDATE_QUARTERS (2023Q1-2025Q4), each with the quarters of the period that are
+scored (Figures 5 and 6, and their update).
 
 The ridge regressions are small (about 1,700 firms), so the run keeps BLAS to
 one thread: with a thread per core, the threads compete and a quarter takes
@@ -61,8 +63,10 @@ Writes, in DATA_DIR/benchmarks/relative_valuation/:
 and, with --summary, summary/results.parquet and summary/metadata.json.
 
 With --text, the text-based embeddings of Figure 7 (Section 7.1): Cohere and
-OpenAI, scored in PAPER_CROSS_SECTION_QUARTER (2022Q4) only, the quarter of
-their snapshot, at K = 4 and 10 with the RS variants, on the same firms, target,
+OpenAI, scored in the single cross section of a period only (--period:
+PAPER_CROSS_SECTION_QUARTER, 2022Q4, for the replication, and
+UPDATE_CROSS_SECTION_QUARTER, 2025Q4, for the update), the quarter of their
+snapshot, at K = 4 and 10 with the RS variants, on the same firms, target,
 split and placebo. It reads them already reduced to K, as saved by
 src/embeddings/make_text_embeddings_k.py (`uv run doit text_embeddings_k`):
 OpenAI by its first K dimensions at unit length, which is what the paper
@@ -87,7 +91,8 @@ Usage, from the project root (or `uv run doit relative_valuation`):
     SCRIPT=src/benchmarks/relative_valuation/run_relative_valuation.py
     uv run python $SCRIPT --quarter 2022Q4
     uv run python $SCRIPT --summary
-    uv run python $SCRIPT --text
+    uv run python $SCRIPT --text                    # 2022Q4, the replication
+    uv run python $SCRIPT --text --period update    # 2025Q4
 """
 
 import argparse
@@ -114,7 +119,7 @@ from embeddings import make_text_embeddings_k as text_k
 from embeddings.make_rs_embeddings import file_sha256, git_state
 from embeddings.text_embeddings import load_names, names_sha256
 from holdings_pipeline.pull_s12 import sample_dates
-from settings import PAPER_CROSS_SECTION_QUARTER, PAPER_SAMPLE_QUARTERS, config
+from settings import PAPER_CROSS_SECTION_QUARTER, PERIODS, config, in_period
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUT_DIR = DATA_DIR / "benchmarks" / "relative_valuation"
@@ -160,8 +165,8 @@ SPECS = ("embeddings", "plus_chars")
 # A placebo RV this far above zero means the target or the split leaks.
 PLACEBO_WARN = 0.02
 
-# The text-based embeddings of Figure 7, scored in PAPER_CROSS_SECTION_QUARTER
-# only, at K = 4 and 10, as reduced and saved by make_text_embeddings_k.py
+# The text-based embeddings of Figure 7, scored in the cross section of each
+# period only, at K = 4 and 10, as reduced and saved by make_text_embeddings_k.py
 # (text_k.REDUCTIONS: how each is reduced). The paper reduces Cohere by UMAP
 # and downloads OpenAI at K dimensions (Appendix D.2).
 TEXT_MODELS = tuple(text_k.REDUCTIONS)
@@ -188,10 +193,10 @@ def sample_quarters():
     ]
 
 
-def in_paper_window(quarter):
-    """Whether the quarter is in the paper's sample (Figures 5 and 6)."""
-    first, last = (pd.Period(q, freq="Q") for q in PAPER_SAMPLE_QUARTERS)
-    return first <= pd.Period(quarter, freq="Q") <= last
+def text_quarter(period):
+    """The quarter of the text-based embeddings in the period: its single cross
+    section."""
+    return PERIODS[period]["cross_section"]
 
 
 # ---------------------------------------------------------------- paths
@@ -632,8 +637,9 @@ def check_text_quarter(quarter=PAPER_CROSS_SECTION_QUARTER, quarters=None):
     if quarter not in quarters:
         raise ValueError(
             f"The text-based embeddings (Figure 7) are scored in {quarter} "
-            "(PAPER_CROSS_SECTION_QUARTER), which is not in the sample period: "
-            "set START_DATE and END_DATE in src/settings.py to include it."
+            "(the cross section of a period, PERIODS in settings.py), which is "
+            "not in the sample period: set START_DATE and END_DATE in "
+            "src/settings.py to include it."
         )
 
 
@@ -854,8 +860,8 @@ def summarize_window(results, quarters):
 def summarize(quarters=None, out_dir=OUT_DIR, log=print):
     """Pool the saved quarters into the summary table (Figures 5 and 6).
 
-    Two windows: `paper`, the quarters of PAPER_SAMPLE_QUARTERS, and `sample`,
-    every quarter given (default: sample_quarters). A window with no quarter is
+    One window per period (PERIODS): the quarters given (default:
+    sample_quarters) that are in the period. A window with no quarter is
     skipped. Raises if a quarter has no saved results.
     """
     quarters = sorted(quarters if quarters is not None else sample_quarters())
@@ -871,10 +877,7 @@ def summarize(quarters=None, out_dir=OUT_DIR, log=print):
         [pd.read_parquet(output_path("results", q, out_dir)) for q in quarters],
         ignore_index=True,
     )
-    windows = {
-        "paper": [q for q in quarters if in_paper_window(q)],
-        "sample": quarters,
-    }
+    windows = {p: [q for q in quarters if in_period(q, p)] for p in PERIODS}
     pooled, notes, left_out = [], {}, {}
     for window, qs in windows.items():
         if not qs:
@@ -899,7 +902,7 @@ def summarize(quarters=None, out_dir=OUT_DIR, log=print):
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "quarters": quarters,
         "windows": windows,
-        "paper_sample_quarters": list(PAPER_SAMPLE_QUARTERS),
+        "periods": {p: list(PERIODS[p]["quarters"]) for p in PERIODS},
         "score": "eq. (15): mean over the quarters of the RV of each quarter",
         "notes": notes,
         # By window, the results left out of the summary: what the figures may
@@ -942,8 +945,14 @@ if __name__ == "__main__":
     group.add_argument(
         "--text",
         action="store_true",
-        help=f"score the text-based embeddings in {PAPER_CROSS_SECTION_QUARTER} "
+        help="score the text-based embeddings in the cross section of --period "
         "(Figure 7)",
+    )
+    parser.add_argument(
+        "--period",
+        choices=tuple(PERIODS),
+        default="replication",
+        help="with --text: the period, whose cross section is scored",
     )
     parser.add_argument(
         "--quarters",
@@ -953,6 +962,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.quarters and not args.summary:
         parser.error("--quarters goes with --summary")
+    if args.period != "replication" and not args.text:
+        parser.error("--period goes with --text")
 
     start = time.perf_counter()
     if args.summary:
@@ -960,12 +971,10 @@ if __name__ == "__main__":
         results = summarize(args.quarters)
         columns = ["window", "label", "spec", "n_dimensions", "rv", "rv_se_quarters"]
     elif args.text:
-        check_text_quarter()
-        print(
-            f"Relative valuation benchmark, text-based embeddings, "
-            f"{PAPER_CROSS_SECTION_QUARTER}"
-        )
-        tables, checks = run_text()
+        quarter = text_quarter(args.period)
+        check_text_quarter(quarter)
+        print(f"Relative valuation benchmark, text-based embeddings, {quarter}")
+        tables, checks = run_text(quarter)
         results = tables["results"]
         columns = ["label", "spec", "n_dimensions", "rv", "alpha", "r2_sse"]
         for message in checks["warnings"]:

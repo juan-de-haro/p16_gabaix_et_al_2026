@@ -13,16 +13,17 @@ placebo embeddings, run `uv run doit relative_valuation`, then
 benchmarks (return comovement, managed portfolio):
 
 - `relative_valuation:<quarter>`, one subtask per quarter of the sample
-  (`sample_quarters()`, the quarters `task_preprocess` builds), scores K=4
+  (`sample_quarters()`, 2005Q1-2025Q4, the quarters `task_preprocess` builds), scores K=4
   (base), K=10 (large) and K=128 and writes
   `_data/benchmarks/relative_valuation/{split,predictions,results}/<quarter>.parquet`
   and `metadata/<quarter>.json`. A changed input reruns only its quarter.
-- `relative_valuation:summary` averages the quarterly RV (eq. 15) over two
-  windows, `paper` (quarters within `PAPER_SAMPLE_QUARTERS`, 2005Q1-2022Q4)
-  and `sample` (every quarter), in `summary/results.parquet`.
+- `relative_valuation:summary` averages the quarterly RV (eq. 15) over one
+  window per period (`PERIODS` in `settings.py`), `replication` (2005Q1-2022Q4)
+  and `update` (2023Q1-2025Q4), in `summary/results.parquet`.
 - `figures:figure05_relative_valuation` and
   `figures:figure06_relative_valuation_emb_plus_chars` draw Figures 5 and 6
-  from the `paper` window, in `_output/figures/<name>/`.
+  from the `replication` window, in `_output/figures/<name>/`; the subtasks
+  with `_update` added draw them from the `update` window.
 
 Paths come from `settings.py` (`DATA_DIR`, `OUTPUT_DIR`, `START_DATE`,
 `END_DATE`). Metadata records input and output hashes, the git commit and

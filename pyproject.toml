@@ -59,7 +59,7 @@ line-length = 88
 extend-exclude = [".claude"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I"]
+select = ["E", "F", "I", "D100", "D104"]
 
 [tool.ruff.lint.per-file-ignores]
 # Notebook markdown (tables, links) cannot wrap; `ruff format` still wraps the

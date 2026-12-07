@@ -1,4 +1,5 @@
-% Asset embeddings and what they capture: Figures 3 and 4 and Table 2.
+% Asset embeddings and what they capture: Figures 3 and 4 and Table 2, in the
+% replication (\ReplicationPeriod) and again in the update (\UpdatePeriod).
 \section{Asset Embeddings and the Variation They Explain}
 \label{sec:embeddings}
 
@@ -10,28 +11,42 @@ text embeddings; the variance-explained measure of Section 6 of the paper.}
 \subsection{Replication}
 \OutputFigure{figure03_rs_variance_explained}{Variance of Holdings Explained
 by the Recommender-System Embeddings}{Share of the cross-sectional variance of
-holdings explained by each embedding, by dimension, averaged over the paper's
-window; dashed lines are the paper's. \placeholder{takeaway: how close our
-curves are and why they differ.}}
+holdings explained by each embedding, by dimension, averaged over
+\ReplicationPeriod{}; dashed lines are the paper's. \placeholder{takeaway: how close
+our curves are and why they differ.}}
 
 \OutputFigure{figure04_variance_explained_chars_text}{Variation Explained by
 Holdings, Characteristics and Text}{Variation in each data set explained by the
 first $K$ factors of holdings embeddings, JKP characteristics, text embeddings
-and a placebo. \placeholder{takeaway: which representation explains most, and
-whether this matches the paper.}}
+and a placebo, in \PaperQuarter{}. \placeholder{takeaway: which
+representation explains most, and whether this matches the paper.}}
 
 \OutputTable{table02_openai_nearest_firms}{Nearest Firms by OpenAI Text
 Embeddings}{The ten firms closest to Apple, Citigroup and Walmart by the cosine
-similarity of their OpenAI text embeddings, \placeholder{quarter macro}.
+similarity of their OpenAI text embeddings, in \PaperQuarter{}.
 \placeholder{takeaway: how many of the paper's neighbours we recover, and why
 some differ.}}
 
 \placeholder{Comparison with the paper, citing Table~\ref{tab:replication-summary}.}
 
 \subsection{Update}
-\placeholder{Figures 3 and 4 averaged over the full history, and Table~2 in
-the latest quarter; does the result hold?}
+\placeholder{Figure 3 averaged over \UpdatePeriod{}, and Figure 4 and Table 2
+in \UpdateQuarter{}, the latter two with text embeddings of the firms'
+descriptions of that quarter. Do the curves and the ranking of the
+representations hold? Cite Table~\ref{tab:update-summary}.}
 
-\PendingFigure{fig:figure03-update}{Variance of Holdings Explained, Updated
-Through \placeholder{last quarter}}{\placeholder{takeaway}}{Figure 3 updated
-through the last quarter.}
+\UpdateFigure{figure03_rs_variance_explained}{Variance of Holdings Explained
+by the Recommender-System Embeddings, Update}{Figure~\ref{fig:figure03_rs_variance_explained}
+averaged over \UpdatePeriod{}; dashed lines are our replication.
+\placeholder{takeaway: whether the embeddings explain as much of the variance
+after the paper.}}
+
+\UpdateFigure{figure04_variance_explained_chars_text}{Variation Explained by
+Holdings, Characteristics and Text, Update}{Figure~\ref{fig:figure04_variance_explained_chars_text}
+in \UpdateQuarter{}. \placeholder{takeaway: whether the ranking of the
+representations holds.}}
+
+\UpdateTable{table02_openai_nearest_firms}{Nearest Firms by OpenAI Text
+Embeddings, Update}{Table~\ref{tab:table02_openai_nearest_firms} in
+\UpdateQuarter{}. \placeholder{takeaway: how many of the neighbours stay the
+same, and why some change.}}
