@@ -2,6 +2,32 @@
 
 How long do the company vectors learned from 2022Q4 S12 holdings retain information about relative valuation? This evaluation keeps the **same 2022Q4 asset embeddings** in every quarter from 2023Q1 through 2025Q4. Each model uses its first four dimensions. RS-Binary is the primary result from [Shuxin's pilot](../frozen_valuation_pilot.md). RS-Ranks, RS-L-0 and RS-L-Min use the same protocol.
 
+## Rebuild the report and ChartBook exhibit
+
+From the repository root, run the following command in the project environment.
+On Windows, if `USER` is unset, set it for the session (for example,
+`$env:USER = $env:USERNAME` in PowerShell) before invoking the repository's tasks.
+
+```shell
+uv run doit frozen_valuation_figure
+```
+
+This task reads only the committed [quarterly aggregate CSV](quarterly_results.csv).
+It requires no WRDS connection, local holdings, or model retraining.
+It writes the report PDF, a PNG, a self-contained HTML chart with an accessible
+quarterly table, and the numerical LaTeX macros to
+`_output/figures/frozen_valuation_update/`. Open `frozen_valuation_update.html`
+in a browser for a standalone preview. The upper panel shows matched firms
+divided by eligible firms. The lower panel shows the held-out valuation scores.
+
+The project report includes this figure in the relative valuation section,
+alongside the separate quarterly-refit update once both branches are integrated.
+`uv run doit compile_latex_docs:report` builds the project report and
+`uv run doit build_chartbook_site` builds the local ChartBook, including the
+registered chart. These project-wide tasks also require the other report or
+site inputs. The [verification notes](verification/README.md) cover the
+reference run hashes, the 12-quarter firm intersection and 2026 data availability.
+
 ## Results
 
 | Evaluation year | Mean coverage | RS-Binary | Four characteristics | RS-Binary + characteristics |

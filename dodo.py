@@ -131,6 +131,39 @@ def copy_file(origin_path, destination_path, mkdir=True):
 ##################################
 
 
+FROZEN_VALUATION_DIR = OUTPUT_DIR / "figures" / "frozen_valuation_update"
+FROZEN_VALUATION_PDF = FROZEN_VALUATION_DIR / "frozen_valuation_update.pdf"
+FROZEN_VALUATION_PNG = FROZEN_VALUATION_DIR / "frozen_valuation_update.png"
+FROZEN_VALUATION_HTML = FROZEN_VALUATION_DIR / "frozen_valuation_update.html"
+FROZEN_VALUATION_MACROS = FROZEN_VALUATION_DIR / "frozen_valuation_macros.tex"
+
+
+def task_frozen_valuation_figure():
+    """Render the fixed-2022Q4 valuation update from the committed aggregates."""
+    script = "src/plots/frozen_valuation_update.py"
+    summary = "design/frozen_valuation_update/quarterly_results.csv"
+    return {
+        "actions": [
+            [
+                sys.executable,
+                script,
+                "--input",
+                summary,
+                "--output-dir",
+                str(FROZEN_VALUATION_DIR),
+            ]
+        ],
+        "file_dep": [script, summary],
+        "targets": [
+            FROZEN_VALUATION_PDF,
+            FROZEN_VALUATION_PNG,
+            FROZEN_VALUATION_HTML,
+            FROZEN_VALUATION_MACROS,
+        ],
+        "clean": True,
+    }
+
+
 def task_config():
     """Create the data and output directories, and a folder per paper figure and table.
 
@@ -1489,6 +1522,8 @@ def task_compile_latex_docs():
         ],
         "file_dep": [
             "./reports/report.tex",
+            FROZEN_VALUATION_PDF,
+            FROZEN_VALUATION_MACROS,
             *headers,
             *sorted(Path("reports/sections").glob("*.tex")),
             *[OUTPUT_DIR / "figures" / n / f"{n}.pdf" for n in PAPER_FIGURES],
@@ -1553,6 +1588,7 @@ def task_build_chartbook_site():
     file_dep = [
         "./README.md",
         "./chartbook.toml",
+        FROZEN_VALUATION_HTML,
         *notebook_scripts,
     ]
 

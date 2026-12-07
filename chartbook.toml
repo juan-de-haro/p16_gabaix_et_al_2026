@@ -177,5 +177,39 @@ Written by `src/benchmarks/managed_portfolio.py`; method in
 """
 
 
+[dataframes.frozen_valuation_quarterly]
+name = "Quarterly valuation scores with fixed 2022Q4 embeddings"
+description = "Quarterly match counts and held-out relative valuation scores for 2023Q1 through 2025Q4."
+path = "design/frozen_valuation_update/quarterly_results.csv"
+sources = ["WRDS Thomson Reuters S12 mutual fund holdings", "CRSP", "JKP characteristics"]
+tags = ["Relative valuation", "Holdings embeddings", "Post-2022 update"]
+docs = """
+Each row summarizes one evaluation quarter. Coverage is the number of eligible
+firms with a saved 2022Q4 embedding divided by all eligible firms that quarter.
+Score columns are fractions of held-out valuation variance explained under
+equation (15). All specifications use the same firms and train/test split
+within each quarter. The table contains only quarterly aggregates.
+"""
+
 [charts]
 
+[charts.frozen_valuation_update]
+name = "How well do fixed 2022Q4 embeddings explain later valuations?"
+description = "Quarterly matching coverage and held-out valuation scores from 2023Q1 through 2025Q4."
+dataframe = "frozen_valuation_quarterly"
+path = "_output/figures/frozen_valuation_update/frozen_valuation_update.html"
+tags = ["Relative valuation", "Holdings embeddings", "Post-2022 update"]
+frequency = "Quarterly"
+units = "Percent"
+docs = """
+The upper panel shows the share of eligible firms that match to a 2022Q4
+embedding. The lower panel compares four-dimensional RS-Binary embeddings,
+four current firm characteristics, and both together. Only the embeddings
+stay fixed. The target and ridge regression are re-estimated each quarter.
+Coverage and the firms being scored also change, so differences across
+quarters can reflect changes in sample composition.
+
+Coverage fell throughout the window. The combination outscored characteristics
+alone in every quarter. This figure complements the separate update that
+re-estimates embeddings each quarter.
+"""
