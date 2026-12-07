@@ -86,7 +86,7 @@ def figure_table(results):
     return pd.DataFrame(rows)
 
 
-def plot(table):
+def plot(table, period=WINDOW):
     fig, ax = style.new_figure("lines")
     k = table["n_dimensions"].to_numpy()
     style.our_line(ax, k, table["rc"], COLORS["rs_l_min"], band=table["rc_se"])
@@ -106,7 +106,7 @@ def plot(table):
         style.series_handle(COLORS["rs_l_min"]),
         style.series_handle(COLORS["os_bert"]),
     ]
-    keys, key_labels = style.line_key_handles(PAPER_PERIOD)
+    keys, key_labels = style.line_key_handles(PAPER_PERIOD, style.ours_label(period))
     style.legend(
         ax,
         handles + keys,
@@ -136,7 +136,7 @@ def run(out_dir=OUT_DIR, output_dir=None, period=WINDOW):
         output_dir = OUTPUT_DIR / "figures" / name
     table = figure_table(load_results(out_dir, period))
     table.insert(0, "window", period)
-    style.save_figure(plot(table), table, output_dir, name)
+    style.save_figure(plot(table, period), table, output_dir, name)
     return table
 
 
