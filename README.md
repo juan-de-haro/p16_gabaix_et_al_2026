@@ -18,61 +18,65 @@ fixed in `PERIODS` in [`src/settings.py`](src/settings.py):
 | Replication | 2005Q1–2022Q4 | 2022Q4 | the paper |
 | Update | 2023Q1–2025Q4 | 2025Q4 | our replication |
 
-The results are written up in [`reports/report.tex`](reports/report.tex), and
-the documentation site is at
-<https://juan-de-haro.github.io/p16_gabaix_et_al_2026-site/>.
+The report source is [`reports/report.tex`](reports/report.tex). The project
+has a [GitHub Pages site](https://juan-de-haro.github.io/p16_gabaix_et_al_2026-site/)
+for publication.
 
-Team: Juan de Haro, Shuxin Zhang, Yanne Guo, Zonglin Li.
+Team members are Juan de Haro, Shuxin Zhang, Yanne Guo and Zonglin Li.
 
 ## Setup
 
-1. Install the environment with [uv](https://docs.astral.sh/uv/):
+1. From the repository root, install the locked environment with
+   [uv](https://docs.astral.sh/uv/).
 
    ```bash
    uv sync --locked
    ```
 
-2. Copy [`.env.example`](.env.example) to `.env` and set `WRDS_USERNAME`, your
-   WRDS account. `OPENAI_API_KEY` and `COHERE_API_KEY` are only needed for the
-   text embeddings. On Windows, also set `USER`. Git ignores `.env`. The sample
-   dates are fixed in `src/settings.py`; setting them in `.env` or on the
-   command line raises an error.
+2. Copy [`.env.example`](.env.example) to `.env` and set `WRDS_USERNAME` for
+   WRDS pulls. Set `OPENAI_API_KEY` and `COHERE_API_KEY` if you need to
+   generate the text embeddings. On Windows, set `USER` if it is unset.
+   Git ignores `.env`. The sample dates are fixed in
+   [`src/settings.py`](src/settings.py).
+3. Install LaTeX with `latexmk` and XeLaTeX on your path.
 
-3. To compile the report, install a LaTeX distribution such as TeX Live.
+### Build the report and ChartBook locally
 
-Run the pipeline:
+Run these commands in order. The first builds the S12/S34 extension using
+the 2022 comparison inputs. The default run then uses the available
+extension exhibits when it builds the report and notebooks.
 
 ```bash
-uv run doit data_comparison  # extension first; needs S34 and the 2022 comparison inputs
-uv run doit                  # replication, update, report and local ChartBook
-uv run doit list             # every task, to run one by name
+uv run doit data_comparison
+uv run doit
 ```
 
-The extension is not part of the default run. Build it before the report so its
-tables and figures are available when LaTeX reads them. A full first run can
-take several hours and depends on WRDS and embedding inputs; the previously
-recorded approximately three-hour run covered 2005Q1–2022Q4, not the full
-2005Q1–2025Q4 sample. Check the generated report for pending items and missing
-exhibits; a successful CI run does not establish a complete real-data build.
+Open **`reports/report.pdf`** and **`docs/index.html`** locally. Check for
+missing figures, tables and pending text in the PDF. These commands do not
+publish the site. A first run needs WRDS data and embedding inputs. The
+previously recorded three-hour run covered 2005Q1–2022Q4. The full run also
+includes the update through 2025Q4 and can take longer. CI alone does not
+verify a complete build with real data.
 
-Tests and formatting, which CI also runs on every push:
+**Where to find things.** [`src/`](src/) contains the pipelines, models and
+notebooks. [`design/`](design/README.md) documents the methods, and
+[`reports/`](reports/) contains the LaTeX source. By default, `_data/` holds
+local research data and `_output/` holds generated figures and tables.
+Run `uv run doit list` to see the individual tasks.
+
+To run the tests and formatting checks independently, use the following commands.
 
 ```bash
 uv run pytest
-uv run ruff check . --fix
-uv run ruff format .
+uv run ruff check .
+uv run ruff format --check .
 ```
 
-Publish the documentation site:
-
-```bash
-uv run doit build_chartbook_site
-uv run python src/publish_site.py
-```
-
-Before publishing, inspect the generated site for licensed row-level data and
-run the public-site checks provided by the final merged ChartBook configuration.
-The public Pages repository must contain only reviewed outputs.
+Publishing is a separate step. Use the [public catalog and safety checks
+from PR #40](https://github.com/juan-de-haro/p16_gabaix_et_al_2026/pull/40).
+Inspect the rendered pages, notebooks and `docs/index.json` for licensed
+row-level data and local file paths before using the
+[publishing script](src/publish_site.py).
 
 ## Replicate
 
@@ -88,6 +92,10 @@ described in [`design/`](design/README.md).
 Each figure goes in `_output/figures/<name>/` as PNG, PDF and CSV, with the
 paper's values drawn next to ours. The figure scripts are in `src/plots/` and
 share their style through `src/plots/style.py`.
+
+The [S12 validation archive](design/s12_history/README.md) covers 96 quarters
+from 2002Q1 through 2025Q4. The replication figures use the shorter period
+in the table above.
 
 ## Update
 
@@ -107,8 +115,8 @@ The extension agreed at the consultation has two parts:
 
 1. **S12 in place of FactSet.** The paper uses FactSet holdings. We build the
    whole replication and update on Thomson Reuters S12 mutual fund holdings.
-2. **How S34 could have been integrated.** S34 holds the 13F filings of every
-   institution. We compare the S12 and S34 samples with the paper's, measure
+2. **How S34 could have been integrated.** S34 covers holdings reported by
+   institutional managers that file Form 13F. We compare the S12 and S34 samples with the paper's, measure
    potential overlap (S34 includes fund families also in S12), and compare
    relative valuation with S12-only and S34-only embeddings. The valuation
    comparison covers 2022Q1–2022Q4. The overlap audit is limited by the
