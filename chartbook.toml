@@ -52,6 +52,8 @@ name = "Data validation: S34"
 description = "The checks of the S34 13F holdings: filter counts, ownership, overlap with S12 and coverage through time. Placeholder: the checks are listed, the exhibits (PRs #9 and #39) are still to be added."
 path = "_output/notebooks/07_validate_s34.ipynb"
 
+[dataframes]
+
 #####################################################################
 ## Layer 2: clean tables (design/02_data_processing.md)
 #####################################################################
