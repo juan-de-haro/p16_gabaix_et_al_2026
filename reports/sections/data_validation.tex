@@ -1,0 +1,39 @@
+% Data validation: checks of the data against independent facts, each run as a
+% test with a tolerance fixed in advance, and at least one table and one
+% figure of our own showing what they found.
+\section{Data Validation}
+\label{sec:data-validation}
+
+Unit tests check the code against inputs we built; the checks in this section
+check the data against facts we know independently. Each runs as a test in the
+pipeline, with a tolerance fixed before we saw the result.
+
+\placeholder{One paragraph per check, every count a macro:}
+\begin{itemize}
+  \item \placeholder{Reconciliation with a second source: e.g.\ S12 holdings
+    against CRSP shares outstanding, or our sample against the paper's counts.}
+  \item \placeholder{Identities: ownership of a firm by all funds at most one;
+    portfolio weights sum to one.}
+  \item \placeholder{Filters: observations removed by each filter, against
+    what we expected.}
+  \item \placeholder{Coverage through time: no unexplained breaks in funds,
+    firms or holdings per quarter.}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Observations removed by each sample filter. \placeholder{takeaway:
+  which filter removes most, and whether that matches expectations.}}
+  \label{tab:filter-counts}
+  \PendingOutput{Funds, firms and holdings before and after each filter, for
+  the cross-section quarter and over the full history.}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \PendingOutput{S12 coverage through time: funds, firms and holdings per
+  quarter, with the paper's window marked.}
+  \caption{S12 coverage through time. \placeholder{takeaway: any breaks, and
+  what they mean for trusting the results.}}
+  \label{fig:s12-coverage}
+\end{figure}
