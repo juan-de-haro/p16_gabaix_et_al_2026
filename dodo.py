@@ -46,6 +46,7 @@ DOIT_CONFIG = {
         "text_embeddings",
         "text_embeddings_k",
         "tables",
+        "sample_period_macros",
         # The provisional S12/S34 pilot (holdings_provisional,
         # firm_characteristics) is left out. Run it by name.
         "summary_stats",
@@ -130,6 +131,29 @@ def copy_file(origin_path, destination_path, mkdir=True):
         shutil.copy2(origin, dest)
 
     return _copy_file
+
+
+def cross_section_quarters():
+    """The single cross section of each period (PERIODS in settings.py): the
+    quarters of the text embeddings, Figures 4, 7, 12 and 13 and Table 2."""
+    from settings import PERIODS
+
+    return [spec["cross_section"] for spec in PERIODS.values()]
+
+
+def cross_section_problem(quarter):
+    """Why a cross section cannot be run (it is not in the sample), or None."""
+    from holdings_pipeline.pull_s12 import sample_dates
+
+    start, end = sample_dates()
+    period = pd.Period(quarter, freq="Q")
+    if period.start_time < start or period.end_time.normalize() > end:
+        return (
+            f"The cross section {quarter} (PERIODS in settings.py) is not in the "
+            f"sample period ({start:%Y-%m-%d} to {end:%Y-%m-%d}). Extend "
+            "START_DATE and END_DATE in settings.py so that the sample includes it."
+        )
+    return None
 
 
 ##################################
@@ -574,12 +598,13 @@ def task_firm_monthly():
 
 
 def task_return_comovement():
-    """Run the return comovement benchmark (Figure 9), one return quarter each.
+    """Run the return comovement benchmark (Figures 9-11), one return quarter each.
 
     Subtask return_comovement:<t> explains the monthly returns of quarter t
     (firm_monthly) by the asset embeddings and characteristics of t - 1, for
-    every t with t - 1 and t in the sample; return_comovement:summary pools
-    them. Writes _data/benchmarks/return_comovement/<table>/<t>.* and
+    every t with t - 1 and t in one period of the report (benchmark_quarters:
+    2005Q2-2022Q4 and 2023Q2-2025Q4); return_comovement:summary pools them,
+    one window per period. Writes _data/benchmarks/return_comovement/<table>/<t>.* and
     summary/* (see src/benchmarks/return_comovement.py). RS-L and Word2Vec are
     scored only where their embeddings are saved.
     """
@@ -591,14 +616,14 @@ def task_return_comovement():
         PER_K,
         SUMMARY_TABLES,
         TABLES,
+        benchmark_quarters,
         input_paths,
         output_path,
-        sample_quarters,
         summary_path,
     )
 
     script = "src/benchmarks/return_comovement.py"
-    quarters = sample_quarters()
+    quarters = benchmark_quarters()
     for q in quarters:
         inputs = input_paths(q, DATA_DIR)
         # The per-K models (RS-L, Word2Vec) are optional: depend on their files
@@ -632,8 +657,8 @@ def task_return_comovement():
         # Fail when run, not when dodo.py loads, so other tasks still work.
         problem = (
             "The sample has no return quarter: the return comovement benchmark "
-            "needs two consecutive quarters (t - 1 and t) inside START_DATE to "
-            "END_DATE in settings.py."
+            "needs two consecutive quarters (t - 1 and t) of one period (PERIODS) "
+            "inside START_DATE to END_DATE in settings.py."
         )
         summary = [lambda problem=problem: TaskFailed(problem)]
     yield {
@@ -652,214 +677,147 @@ def task_return_comovement():
     }
 
 
-def task_figures():
-    """Plot the figures of the paper, one subtask per figure.
-
-    Each subtask is named after its folder in _output/figures/ (such as
-    figures:figure03_rs_variance_explained) and writes its files there.
-    """
-    from plots import plot_figure3
-
-    # Every figure draws with the colours and helpers of src/plots/style.py.
-    STYLE = "src/plots/style.py"
-
-    # Figure 3: holdings variance explained by the RS embeddings. Averages the
-    # components tables estimated by task_rs_embeddings for the quarters of the
-    # paper's sample period (PAPER_SAMPLE_QUARTERS), as Figures 5, 6 and 9.
-    script = "src/plots/plot_figure3.py"
-    components = [
-        target
-        for task in task_rs_embeddings()
-        for target in task["targets"]
-        if target.parent.name == "components"
-        and plot_figure3.in_paper_window(target.stem)
+def figure_targets(name):
+    """The files a figure script writes: <name>.{png,pdf,csv} in its folder."""
+    return [
+        Path(OUTPUT_DIR) / "figures" / name / f"{name}.{ext}"
+        for ext in ("png", "pdf", "csv")
     ]
-    yield {
-        "name": plot_figure3.OUT_NAME,
-        "doc": "Figure 3: holdings variance explained by the RS embeddings",
-        "actions": [[sys.executable, script]],
-        "file_dep": components + [script, STYLE],
-        "targets": [
-            plot_figure3.FIGURE_DIR / f"{plot_figure3.OUT_NAME}.{ext}"
-            for ext in ("png", "pdf", "csv")
-        ],
-        "clean": True,
-    }
 
-    # Figure 4: holdings, JKP characteristics and text embeddings explained by
-    # one another. One cross section, PAPER_CROSS_SECTION_QUARTER, the only
-    # quarter with text embeddings (task_text_embeddings).
-    from plots import plot_figure4
-    from settings import PAPER_CROSS_SECTION_QUARTER
 
-    script = "src/plots/plot_figure4.py"
-    q = PAPER_CROSS_SECTION_QUARTER
-    data = Path(DATA_DIR)
-    models = (plot_figure4.HOLDINGS_MODEL, "placebo", "cohere", "openai")
-    yield {
-        "name": plot_figure4.OUT_NAME,
-        "doc": "Figure 4: variance explained by holdings, characteristics and text",
-        "actions": [[sys.executable, script]],
-        "file_dep": [
-            data / "preprocessed" / "holdings" / f"{q}.parquet",
-            data / "preprocessed" / "firm_quarterly_jkp_full" / f"{q}.parquet",
-            *(
-                data / "embeddings" / model / "asset" / f"{q}.parquet"
-                for model in models
-            ),
-            script,
-            "src/embeddings/pca.py",
-            STYLE,
-        ],
-        "targets": [
-            plot_figure4.FIGURE_DIR / f"{plot_figure4.OUT_NAME}.{ext}"
-            for ext in ("png", "pdf", "csv")
-        ],
-        "clean": True,
-    }
+def task_figures():
+    """Plot the figures of the paper, one subtask per figure and period.
 
-    # Figures 5 and 6: the relative valuation benchmark, from the summary table
-    # of task_relative_valuation (the quarters of the paper's sample period
-    # that are in the sample), and its metadata, which lists the results left
-    # out (read by relative_valuation_bars.py, the bar logic of Figures 5-7).
-    from benchmarks.relative_valuation.run_relative_valuation import (
-        summary_metadata_path as rv_summary_metadata_path,
-    )
-    from benchmarks.relative_valuation.run_relative_valuation import (
-        summary_path as rv_summary_path,
-    )
-    from plots import plot_figure5, plot_figure6
-
-    RV_BARS = "src/plots/relative_valuation_bars.py"
-
-    for module, doc in (
-        (plot_figure5, "Figure 5: relative valuation benchmark, base and large"),
-        (plot_figure6, "Figure 6: relative valuation, embeddings plus chars"),
-    ):
-        script = f"src/plots/{module.__name__.split('.')[-1]}.py"
-        file_dep = [
-            rv_summary_path("results"),
-            rv_summary_metadata_path(),
-            script,
-            RV_BARS,
-            STYLE,
-        ]
-        if module is not plot_figure5:
-            # Figure 6 imports the style and loader of Figure 5.
-            file_dep.append("src/plots/plot_figure5.py")
-        yield {
-            "name": module.OUT_NAME,
-            "doc": doc,
-            "actions": [[sys.executable, script]],
-            "file_dep": file_dep,
-            "targets": [
-                module.FIGURE_DIR / f"{module.OUT_NAME}.{ext}"
-                for ext in ("png", "pdf", "csv")
-            ],
-            "clean": True,
-        }
-
-    # Figure 7: the text-based embeddings in the relative valuation benchmark,
-    # from the text-based run of task_relative_valuation (2022Q4 only), and
-    # its metadata, which lists the results left out.
+    Each subtask is named after its folder in _output/figures/: the
+    replication's after the figure (figures:figure03_rs_variance_explained),
+    the update's with "_update" added (figures:figure03_rs_variance_explained_update),
+    and runs the figure's script with --period (PERIODS in settings.py).
+    """
+    from benchmarks.managed_portfolio import output_path as mp_output_path
     from benchmarks.relative_valuation.run_relative_valuation import (
         metadata_path as rv_metadata_path,
     )
     from benchmarks.relative_valuation.run_relative_valuation import (
         output_path as rv_output_path,
     )
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        summary_metadata_path as rv_summary_metadata_path,
+    )
+    from benchmarks.relative_valuation.run_relative_valuation import (
+        summary_path as rv_summary_path,
+    )
     from benchmarks.relative_valuation.run_relative_valuation import text_stem
-    from plots import plot_figure7
-
-    script = "src/plots/plot_figure7.py"
-    yield {
-        "name": plot_figure7.OUT_NAME,
-        "doc": "Figure 7: relative valuation, text-based embeddings (2022Q4)",
-        "actions": [[sys.executable, script]],
-        # Figure 7 imports the bars and labels of Figure 5.
-        "file_dep": [
-            rv_output_path("results", text_stem(q)),
-            rv_metadata_path(text_stem(q)),
-            script,
-            "src/plots/plot_figure5.py",
-            RV_BARS,
-            STYLE,
-        ],
-        "targets": [
-            plot_figure7.FIGURE_DIR / f"{plot_figure7.OUT_NAME}.{ext}"
-            for ext in ("png", "pdf", "csv")
-        ],
-        "clean": True,
-    }
-
-    # Figures 9-11: the return comovement benchmark, from the summary table of
-    # task_return_comovement (the return quarters of the paper's sample period
-    # that are in the sample).
     from benchmarks.return_comovement import summary_path as rc_summary_path
-    from plots import plot_figure9, plot_figure10, plot_figure11
+    from plots import (
+        plot_figure3,
+        plot_figure4,
+        plot_figure5,
+        plot_figure6,
+        plot_figure7,
+        plot_figure9,
+        plot_figure10,
+        plot_figure11,
+        plot_figure12,
+        plot_figure13,
+    )
+    from settings import PERIODS, in_period, output_name
 
-    for module, doc in (
-        (plot_figure9, "Figure 9: return comovement benchmark, base and large"),
-        (plot_figure10, "Figure 10: return comovement, embeddings plus chars"),
-        (plot_figure11, "Figure 11: return comovement, high dimensions"),
-    ):
-        script = f"src/plots/{module.__name__.split('.')[-1]}.py"
-        file_dep = [rc_summary_path("results"), script, STYLE]
-        if module is not plot_figure9:
-            # Figures 10 and 11 import the style and loader of Figure 9.
-            file_dep.append("src/plots/plot_figure9.py")
-        yield {
-            "name": module.OUT_NAME,
-            "doc": doc,
-            "actions": [[sys.executable, script]],
-            "file_dep": file_dep,
-            "targets": [
-                module.FIGURE_DIR / f"{module.OUT_NAME}.{ext}"
-                for ext in ("png", "pdf", "csv")
+    # Every figure draws with the colours and helpers of src/plots/style.py.
+    STYLE = "src/plots/style.py"
+    # The bar logic of Figures 5-7.
+    RV_BARS = "src/plots/relative_valuation_bars.py"
+    data = Path(DATA_DIR)
+    # The components tables estimated by task_rs_embeddings (Figure 3).
+    components = [
+        target
+        for task in task_rs_embeddings()
+        for target in task["targets"]
+        if target.parent.name == "components"
+    ]
+
+    def script(module):
+        return f"src/plots/{module.__name__.split('.')[-1]}.py"
+
+    for period, spec in PERIODS.items():
+        # The single cross section of the period: Figures 4, 7, 12 and 13.
+        q = spec["cross_section"]
+        # The inputs of each figure in the period, beyond its script and STYLE.
+        inputs = {
+            # Figure 3: holdings variance explained by the RS embeddings,
+            # averaged over the quarters of the period.
+            plot_figure3: [c for c in components if in_period(c.stem, period)],
+            # Figure 4: holdings, JKP characteristics and text embeddings
+            # explained by one another, in the cross section.
+            plot_figure4: [
+                data / "preprocessed" / "holdings" / f"{q}.parquet",
+                data / "preprocessed" / "firm_quarterly_jkp_full" / f"{q}.parquet",
+                *(
+                    data / "embeddings" / model / "asset" / f"{q}.parquet"
+                    for model in (
+                        plot_figure4.HOLDINGS_MODEL,
+                        "placebo",
+                        "cohere",
+                        "openai",
+                    )
+                ),
+                "src/embeddings/pca.py",
             ],
-            "clean": True,
-        }
-
-    # Figures 12 and 13: the managed portfolio benchmark, from the results
-    # table of task_managed_portfolio (PAPER_CROSS_SECTION_QUARTER only).
-    from benchmarks.managed_portfolio import output_path
-    from plots import plot_figure12, plot_figure13
-
-    results = output_path("results", q)
-    for module, doc in (
-        (plot_figure12, "Figure 12: managed portfolio benchmark, base and large"),
-        (plot_figure13, "Figure 13: managed portfolio benchmark, high dimensions"),
-    ):
-        script = f"src/plots/{module.__name__.split('.')[-1]}.py"
-        file_dep = [results, script, STYLE]
-        if module is plot_figure13:
-            # Figure 13 imports the style and loader of Figure 12.
-            file_dep.append("src/plots/plot_figure12.py")
-        yield {
-            "name": module.OUT_NAME,
-            "doc": doc,
-            "actions": [[sys.executable, script]],
-            "file_dep": file_dep,
-            "targets": [
-                module.FIGURE_DIR / f"{module.OUT_NAME}.{ext}"
-                for ext in ("png", "pdf", "csv")
+            # Figures 5 and 6: the relative valuation summary (the window of
+            # the period) and its metadata, which lists the results left out.
+            plot_figure5: [
+                rv_summary_path("results"),
+                rv_summary_metadata_path(),
+                RV_BARS,
             ],
-            "clean": True,
+            plot_figure6: [
+                rv_summary_path("results"),
+                rv_summary_metadata_path(),
+                RV_BARS,
+                script(plot_figure5),  # imports its style and loader
+            ],
+            # Figure 7: the text-based run of relative valuation in the cross
+            # section, and its metadata.
+            plot_figure7: [
+                rv_output_path("results", text_stem(q)),
+                rv_metadata_path(text_stem(q)),
+                RV_BARS,
+                script(plot_figure5),  # imports its bars and labels
+            ],
+            # Figures 9-11: the return comovement summary (the window of the
+            # period).
+            plot_figure9: [rc_summary_path("results")],
+            plot_figure10: [rc_summary_path("results"), script(plot_figure9)],
+            plot_figure11: [rc_summary_path("results"), script(plot_figure9)],
+            # Figures 12 and 13: the managed portfolio results of the cross
+            # section.
+            plot_figure12: [mp_output_path("results", q)],
+            plot_figure13: [mp_output_path("results", q), script(plot_figure12)],
         }
+        for module, file_dep in inputs.items():
+            name = output_name(module.OUT_NAME, period)
+            yield {
+                "name": name,
+                "doc": f"{module.__doc__.splitlines()[0]} ({period})",
+                "actions": [[sys.executable, script(module), "--period", period]],
+                "file_dep": file_dep + [script(module), STYLE],
+                "targets": figure_targets(name),
+                "clean": True,
+            }
 
 
 def task_text_embeddings():
-    """Download the OpenAI and Cohere embeddings of the firm names, 2022Q4.
+    """Download the OpenAI and Cohere embeddings of the firm names, 2022Q4 and 2025Q4.
 
-    One subtask per provider, each with its own script, so they can run in
-    parallel: `uv run doit -n 2 -P thread text_embeddings`. Reads
+    One subtask per provider and quarter, each provider with its own script, so
+    they can run in parallel: `uv run doit -n 2 -P thread text_embeddings`. Reads
     _data/preprocessed/firm_names/YYYYQn.parquet and writes
     _data/embeddings/{openai,cohere}/{asset,metadata}/YYYYQn.*.
 
-    Only PAPER_CROSS_SECTION_QUARTER (settings.py): the text embeddings are
-    current snapshots, and the paper uses them in 2022Q4 only (Section 5.2).
-    A subtask fails with a clear message if that quarter is not in the sample
-    period, or if its key (OPENAI_API_KEY, COHERE_API_KEY) is not in .env.
+    Only the cross section of each period (PERIODS in settings.py): the text
+    embeddings are current snapshots, and the paper uses them in 2022Q4 only
+    (Section 5.2); the update uses them in 2025Q4. A subtask fails with a
+    clear message if that quarter is not in the sample period, or if its key
+    (OPENAI_API_KEY, COHERE_API_KEY) is not in .env.
 
     The saved embeddings are never replaced on their own: if the firm names
     change, a subtask stops with a message instead of downloading them again
@@ -872,49 +830,39 @@ def task_text_embeddings():
     from doit.exceptions import TaskFailed
 
     from embeddings.text_embeddings import METADATA, TABLES
-    from holdings_pipeline.pull_s12 import sample_dates
-    from settings import PAPER_CROSS_SECTION_QUARTER
 
     shared = "src/embeddings/text_embeddings.py"
-    quarter = PAPER_CROSS_SECTION_QUARTER
-    names = Path(DATA_DIR) / "preprocessed" / "firm_names" / f"{quarter}.parquet"
-    start, end = sample_dates()
-    period = pd.Period(quarter, freq="Q")
-    if period.start_time < start or period.end_time.normalize() > end:
-        problem = (
-            f"PAPER_CROSS_SECTION_QUARTER = {quarter} is not in the sample period "
-            f"({start:%Y-%m-%d} to {end:%Y-%m-%d}). Extend START_DATE and END_DATE "
-            "in settings.py so that the sample includes it."
-        )
-    else:
-        problem = None
     providers = (
         ("openai", "src/embeddings/make_openai_embeddings.py"),
         ("cohere", "src/embeddings/make_cohere_embeddings.py"),
     )
-    for model, script in providers:
-        out = Path(DATA_DIR) / "embeddings" / model
-        task = {
-            "name": f"{model}:{quarter}",
-            "doc": f"Download {model} embeddings of the firm names for {quarter}",
-            "actions": [[sys.executable, script, "--quarter", quarter]],
-            "file_dep": [names, script, shared],
-            "targets": [out / table / f"{quarter}.parquet" for table in TABLES]
-            + [out / METADATA / f"{quarter}.json"],
-            "clean": [],
-        }
-        if problem:
-            # Fail when run, not when dodo.py loads, so other tasks still work.
-            task["actions"] = [lambda problem=problem: TaskFailed(problem)]
-            task["file_dep"] = []
-        yield task
+    for quarter in cross_section_quarters():
+        names = Path(DATA_DIR) / "preprocessed" / "firm_names" / f"{quarter}.parquet"
+        problem = cross_section_problem(quarter)
+        for model, script in providers:
+            out = Path(DATA_DIR) / "embeddings" / model
+            task = {
+                "name": f"{model}:{quarter}",
+                "doc": f"Download {model} embeddings of the firm names for {quarter}",
+                "actions": [[sys.executable, script, "--quarter", quarter]],
+                "file_dep": [names, script, shared],
+                "targets": [out / table / f"{quarter}.parquet" for table in TABLES]
+                + [out / METADATA / f"{quarter}.json"],
+                "clean": [],
+            }
+            if problem:
+                # Fail when run, not when dodo.py loads, so other tasks still work.
+                task["actions"] = [lambda problem=problem: TaskFailed(problem)]
+                task["file_dep"] = []
+            yield task
 
 
 def task_text_embeddings_k():
-    """Reduce the text embeddings to K = 4 and 10 dimensions (Figure 7), 2022Q4.
+    """Reduce the text embeddings to K = 4 and 10 dimensions (Figure 7), each period.
 
-    One subtask per reduced model and K, text_embeddings_k:<source>:<method>_k<K>
-    (text_embeddings_k:cohere:umap_k4): OpenAI by its first K dimensions at
+    One subtask per reduced model, K and quarter,
+    text_embeddings_k:<source>:<method>_k<K>:<quarter>
+    (text_embeddings_k:cohere:umap_k4:2022Q4): OpenAI by its first K dimensions at
     unit length, Cohere by UMAP, and each by its first K principal components
     (diagnostics). No API call: reads the saved embeddings of
     task_text_embeddings and _data/preprocessed/firm_names/YYYYQn.parquet, and
@@ -922,9 +870,9 @@ def task_text_embeddings_k():
     _data/embeddings/cohere/{umap,pca}_k{4,10}/ and
     _data/embeddings/openai/{truncate,pca}_k{4,10}/, each with
     {asset,metadata}/YYYYQn.* (src/embeddings/make_text_embeddings_k.py).
-    The relative valuation benchmark reads them (relative_valuation:text).
+    The relative valuation benchmark reads them (relative_valuation:text:<quarter>).
 
-    Only PAPER_CROSS_SECTION_QUARTER, the quarter of the text embeddings.
+    Only the cross section of each period, the quarters of the text embeddings.
     """
     from embeddings.make_text_embeddings_k import (
         DIMENSIONS,
@@ -934,21 +882,22 @@ def task_text_embeddings_k():
         output_paths,
         source_paths,
     )
-    from settings import PAPER_CROSS_SECTION_QUARTER as quarter
 
     script = "src/embeddings/make_text_embeddings_k.py"
-    sources = source_paths(quarter, DATA_DIR)
     code = [
         script,
         "src/embeddings/text_embeddings.py",
         "src/embeddings/pca.py",
         "src/embeddings/make_rs_embeddings.py",
     ]
-    for k in DIMENSIONS:
-        for name, (source, _) in REDUCTIONS.items():
+    for quarter in cross_section_quarters():
+        sources = source_paths(quarter, DATA_DIR)
+        for k, (name, (source, _)) in (
+            (k, reduction) for k in DIMENSIONS for reduction in REDUCTIONS.items()
+        ):
             outputs = output_paths(name, k, quarter, DATA_DIR)
             yield {
-                "name": model_name(name, k).replace("/", ":"),
+                "name": f"{model_name(name, k).replace('/', ':')}:{quarter}",
                 "doc": f"Reduce the {source} embeddings to {model_name(name, k)}, "
                 f"{quarter}",
                 "actions": [
@@ -1012,12 +961,13 @@ def task_openai_dimension_check():
 
 
 def task_managed_portfolio():
-    """Run the managed portfolio benchmark (Figures 12 and 13), 2022Q4.
+    """Run the managed portfolio benchmark (Figures 12 and 13), 2022Q4 and 2025Q4.
 
-    Only PAPER_CROSS_SECTION_QUARTER (settings.py): the paper reports the
-    benchmark for 2022Q4 only. Reads the preprocessed holdings and firm
-    characteristics and the placebo embeddings; re-estimates the RS embeddings
-    on the training investors itself. Writes
+    One subtask per period, in its cross section (PERIODS in settings.py): the
+    paper reports the benchmark for 2022Q4 only; the update, for 2025Q4.
+    Reads the preprocessed holdings and firm characteristics and the placebo
+    embeddings; re-estimates the RS embeddings on the training investors
+    itself. Writes
     _data/benchmarks/managed_portfolio/<table>/YYYYQn.* (see
     src/benchmarks/managed_portfolio.py). Fails with a clear message if the
     quarter is not in the sample period.
@@ -1033,68 +983,69 @@ def task_managed_portfolio():
         input_paths,
         output_path,
     )
-    from holdings_pipeline.pull_s12 import sample_dates
-    from settings import PAPER_CROSS_SECTION_QUARTER
 
     script = "src/benchmarks/managed_portfolio.py"
-    quarter = PAPER_CROSS_SECTION_QUARTER
-    inputs = input_paths(quarter, DATA_DIR)
     # Its functions are imported: build_matrix and pca_embeddings estimate the
     # RS embeddings. RS-L joins once its module is on this branch.
     code = [script, "src/embeddings/make_rs_embeddings.py"]
     rs_l = Path("src/embeddings/make_rs_l_embeddings.py")
     if rs_l.exists():
         code.append(rs_l)
-    start, end = sample_dates()
-    period = pd.Period(quarter, freq="Q")
-    task = {
-        "name": quarter,
-        "doc": f"Managed portfolio benchmark for {quarter}",
-        "actions": [[sys.executable, script, "--quarter", quarter]],
-        "file_dep": list(inputs.values()) + code,
-        "targets": [output_path(table, quarter) for table in TABLES]
-        + [audit_path(model, quarter) for model in RS_VARIANTS]
-        + [OUT_DIR / METADATA / f"{quarter}.json"],
-        "clean": [],
-    }
-    if period.start_time < start or period.end_time.normalize() > end:
-        problem = (
-            f"PAPER_CROSS_SECTION_QUARTER = {quarter} is not in the sample period "
-            f"({start:%Y-%m-%d} to {end:%Y-%m-%d}). Extend START_DATE and END_DATE "
-            "in settings.py so that the sample includes it."
-        )
-        # Fail when run, not when dodo.py loads, so other tasks still work.
-        task["actions"] = [lambda problem=problem: TaskFailed(problem)]
-        task["file_dep"] = []
-    yield task
+    for quarter in cross_section_quarters():
+        inputs = input_paths(quarter, DATA_DIR)
+        task = {
+            "name": quarter,
+            "doc": f"Managed portfolio benchmark for {quarter}",
+            "actions": [[sys.executable, script, "--quarter", quarter]],
+            "file_dep": list(inputs.values()) + code,
+            "targets": [output_path(table, quarter) for table in TABLES]
+            + [audit_path(model, quarter) for model in RS_VARIANTS]
+            + [OUT_DIR / METADATA / f"{quarter}.json"],
+            "clean": [],
+        }
+        problem = cross_section_problem(quarter)
+        if problem:
+            # Fail when run, not when dodo.py loads, so other tasks still work.
+            task["actions"] = [lambda problem=problem: TaskFailed(problem)]
+            task["file_dep"] = []
+        yield task
 
 
 def task_tables():
-    """Make the tables of the paper, one subtask per table.
+    """Make the tables of the paper, one subtask per table and period.
 
     Each subtask is named after its folder in _output/tables/ (such as
-    tables:table02_openai_nearest_firms) and writes its files there.
+    tables:table02_openai_nearest_firms, and tables:table02_openai_nearest_firms_update
+    for the update) and writes its files there.
     """
     from embeddings import make_table2
-    from settings import PAPER_CROSS_SECTION_QUARTER
+    from settings import PERIODS, output_name
 
     # Table 2: the ten closest firms to Apple, Citigroup and Walmart, by their
-    # OpenAI embeddings written by task_text_embeddings.
+    # OpenAI embeddings written by task_text_embeddings, in the cross section of
+    # the period.
     script = "src/embeddings/make_table2.py"
-    quarter = PAPER_CROSS_SECTION_QUARTER
-    stem = make_table2.TABLE_DIR / make_table2.OUT_NAME
-    yield {
-        "name": make_table2.OUT_NAME,
-        "doc": "Table 2: the ten closest firms by their OpenAI embeddings",
-        "actions": [[sys.executable, script]],
-        "file_dep": [
-            Path(DATA_DIR) / "embeddings" / "openai" / "asset" / f"{quarter}.parquet",
-            Path(DATA_DIR) / "preprocessed" / "firm_names" / f"{quarter}.parquet",
-            script,
-        ],
-        "targets": [Path(f"{stem}.csv"), Path(f"{stem}.tex")],
-        "clean": True,
-    }
+    for period, spec in PERIODS.items():
+        quarter = spec["cross_section"]
+        name = output_name(make_table2.OUT_NAME, period)
+        stem = Path(OUTPUT_DIR) / "tables" / name / name
+        yield {
+            "name": name,
+            "doc": "Table 2: the ten closest firms by their OpenAI embeddings "
+            f"({period})",
+            "actions": [[sys.executable, script, "--period", period]],
+            "file_dep": [
+                Path(DATA_DIR)
+                / "embeddings"
+                / "openai"
+                / "asset"
+                / f"{quarter}.parquet",
+                Path(DATA_DIR) / "preprocessed" / "firm_names" / f"{quarter}.parquet",
+                script,
+            ],
+            "targets": [Path(f"{stem}.csv"), Path(f"{stem}.tex")],
+            "clean": True,
+        }
 
 
 def task_holdings_provisional():
@@ -1173,8 +1124,10 @@ def task_relative_valuation():
 
     Subtask relative_valuation:<q> explains the valuation residual of quarter q
     (firm_quarterly) by the asset embeddings of q, for every quarter of the
-    sample; relative_valuation:summary pools them; relative_valuation:text
-    scores the text-based embeddings in PAPER_CROSS_SECTION_QUARTER (Figure 7). Writes
+    sample (2005Q1-2025Q4);
+    relative_valuation:summary pools them, one window per period;
+    relative_valuation:text:<q> scores the text-based embeddings in the cross
+    section q of each period, 2022Q4 and 2025Q4 (Figure 7 and its update). Writes
     _data/benchmarks/relative_valuation/<table>/<q>.* and summary/* (see
     src/benchmarks/relative_valuation/run_relative_valuation.py).
 
@@ -1247,57 +1200,61 @@ def task_relative_valuation():
             "a whole quarter inside START_DATE to END_DATE in settings.py."
         )
         summary = [lambda problem=problem: TaskFailed(problem)]
-    # The text-based embeddings of Figure 7, in PAPER_CROSS_SECTION_QUARTER
-    # only (the quarter of task_text_embeddings), with the RS variants: the
+    # The text-based embeddings of Figure 7, in the cross section of each period
+    # only (the quarters of task_text_embeddings), with the RS variants: the
     # models reduced to K by task_text_embeddings_k.
     from benchmarks.relative_valuation.run_relative_valuation import (
         check_text_quarter,
         text_input_paths,
         text_names_path,
+        text_quarter,
         text_source_paths,
         text_stem,
     )
-    from settings import PAPER_CROSS_SECTION_QUARTER
+    from settings import PERIODS
 
-    q = PAPER_CROSS_SECTION_QUARTER
-    try:
-        check_text_quarter(q, quarters)
-        text_action = [sys.executable, script, "--text"]
-    except ValueError as error:
-        # Fail when run, not when dodo.py loads, so other tasks still work.
-        text_action = lambda problem=str(error): TaskFailed(problem)  # noqa: E731
-    inputs = input_paths(q, DATA_DIR)
-    yield {
-        "name": "text",
-        "doc": f"Relative valuation benchmark, text-based embeddings, {q} (Figure 7)",
-        "actions": [text_action],
-        "file_dep": [inputs["firm_quarterly"], inputs["holdings"]]
-        + list(inputs["embeddings"].values())
-        + list(inputs["embedding_metadata"].values())
-        + [
-            path
-            for files in text_input_paths(q, DATA_DIR).values()
-            for path in files.values()
-        ]
-        # The firm names and the full-size text embeddings the reduced models
-        # must come from (load_text checks them), text_embeddings.py, whose
-        # names_sha256 it uses, and make_text_embeddings_k.py, whose paths
-        # and model names it imports.
-        + [text_names_path(q, DATA_DIR)]
-        + [files["asset"] for files in text_source_paths(q, DATA_DIR).values()]
-        + code
-        + [
-            "src/embeddings/text_embeddings.py",
-            "src/embeddings/make_text_embeddings_k.py",
-        ],
-        "uptodate": [saved_estimates(q)],
-        "targets": [output_path(table, text_stem(q)) for table in TABLES]
-        + [OUT_DIR / METADATA / f"{text_stem(q)}.json"],
-        "clean": [],
-    }
+    for period in PERIODS:
+        q = text_quarter(period)
+        try:
+            check_text_quarter(q, quarters)
+            text_action = [sys.executable, script, "--text", "--period", period]
+        except ValueError as error:
+            # Fail when run, not when dodo.py loads, so other tasks still work.
+            text_action = lambda problem=str(error): TaskFailed(problem)  # noqa: E731
+        inputs = input_paths(q, DATA_DIR)
+        yield {
+            "name": f"text:{q}",
+            "doc": f"Relative valuation benchmark, text-based embeddings, {q} "
+            "(Figure 7)",
+            "actions": [text_action],
+            "file_dep": [inputs["firm_quarterly"], inputs["holdings"]]
+            + list(inputs["embeddings"].values())
+            + list(inputs["embedding_metadata"].values())
+            + [
+                path
+                for files in text_input_paths(q, DATA_DIR).values()
+                for path in files.values()
+            ]
+            # The firm names and the full-size text embeddings the reduced
+            # models must come from (load_text checks them), text_embeddings.py,
+            # whose names_sha256 it uses, and make_text_embeddings_k.py, whose
+            # paths and model names it imports.
+            + [text_names_path(q, DATA_DIR)]
+            + [files["asset"] for files in text_source_paths(q, DATA_DIR).values()]
+            + code
+            + [
+                "src/embeddings/text_embeddings.py",
+                "src/embeddings/make_text_embeddings_k.py",
+            ],
+            "uptodate": [saved_estimates(q)],
+            "targets": [output_path(table, text_stem(q)) for table in TABLES]
+            + [OUT_DIR / METADATA / f"{text_stem(q)}.json"],
+            "clean": [],
+        }
     yield {
         "name": "summary",
-        "doc": "Relative valuation benchmark, pooled over the quarters (Figure 5)",
+        "doc": "Relative valuation benchmark, pooled over the quarters, one window "
+        "per period (Figures 5 and 6)",
         "actions": summary,
         "file_dep": [output_path("results", q) for q in quarters] + [script],
         "targets": [summary_path(table) for table in SUMMARY_TABLES]
@@ -1541,9 +1498,58 @@ def task_figure7_report_macros():
     }
 
 
+SAMPLE_PERIOD_MACROS = Path(OUTPUT_DIR) / "sample_period_macros.tex"
+
+
+def sample_period_macros():
+    """The macros of the report's periods, from PERIODS in settings.py."""
+    from settings import PERIODS
+
+    def span(quarters):
+        first, last = quarters
+        return first if first == last else f"{first}--{last}"
+
+    replication, update = PERIODS["replication"], PERIODS["update"]
+    macros = {
+        "ReplicationPeriod": span(replication["quarters"]),
+        "PaperQuarter": replication["cross_section"],
+        "UpdatePeriod": span(update["quarters"]),
+        "UpdateQuarter": update["cross_section"],
+    }
+    return (
+        "% Written by dodo.py (task_sample_period_macros) from PERIODS in "
+        "src/settings.py. Do not edit.\n"
+        + "".join(
+            f"\\newcommand{{\\{name}}}{{{value}}}\n" for name, value in macros.items()
+        )
+    )
+
+
+def task_sample_period_macros():
+    """Write the macros of the report's periods, _output/sample_period_macros.tex.
+
+    \\ReplicationPeriod, \\PaperQuarter, \\UpdatePeriod and \\UpdateQuarter, from
+    PERIODS in settings.py, so the report never types a period by hand.
+    """
+    from doit.tools import config_changed
+
+    text = sample_period_macros()
+
+    def write():
+        SAMPLE_PERIOD_MACROS.parent.mkdir(parents=True, exist_ok=True)
+        SAMPLE_PERIOD_MACROS.write_text(text)
+
+    return {
+        "actions": [write],
+        "targets": [SAMPLE_PERIOD_MACROS],
+        "uptodate": [config_changed(text)],
+        "clean": True,
+    }
+
+
 def task_compile_latex_docs():
     """Compile the LaTeX documents to PDFs: the project report and the examples."""
-    from settings import PAPER_FIGURES, PAPER_TABLES
+    from settings import PAPER_FIGURES, PAPER_TABLES, PERIODS, output_name
 
     # The project report. Its sections are in reports/sections/; it includes
     # every figure and table of the paper, so they are listed here and doit
@@ -1564,10 +1570,18 @@ def task_compile_latex_docs():
             "./reports/report.tex",
             *headers,
             *sorted(Path("reports/sections").glob("*.tex")),
-            *[OUTPUT_DIR / "figures" / n / f"{n}.pdf" for n in PAPER_FIGURES],
-            *[OUTPUT_DIR / "tables" / n / f"{n}.tex" for n in PAPER_TABLES],
             RV_REPORT_MACROS,
             RV_FIGURE7_MACROS,
+            SAMPLE_PERIOD_MACROS,
+            *[
+                OUTPUT_DIR / kind / n / f"{n}.{ext}"
+                for period in PERIODS
+                for kind, names, ext in (
+                    ("figures", PAPER_FIGURES, "pdf"),
+                    ("tables", PAPER_TABLES, "tex"),
+                )
+                for n in (output_name(name, period) for name in names)
+            ],
         ],
         "targets": ["./reports/report.pdf"],
         "clean": True,

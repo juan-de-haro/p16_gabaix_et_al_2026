@@ -21,7 +21,7 @@ def report_inputs(tmp_path):
         ):
             records.append(
                 dict(
-                    window="paper",
+                    window="replication",
                     model=model,
                     spec=spec,
                     n_dimensions=k,
@@ -33,7 +33,7 @@ def report_inputs(tmp_path):
             )
     records.append(
         dict(
-            window="paper",
+            window="replication",
             model="chars",
             spec="embeddings",
             n_dimensions=4,
@@ -53,14 +53,14 @@ def report_inputs(tmp_path):
     metadata.write_text(
         json.dumps(
             {
-                "windows": {"paper": ["2022Q1"]},
+                "windows": {"replication": ["2022Q1"]},
                 "outputs": {
                     "results": {
                         "sha256": hashlib.sha256(summary.read_bytes()).hexdigest()
                     }
                 },
                 "left_out": {
-                    "paper": [
+                    "replication": [
                         {"model": "word2vec", "n_dimensions": k, "n_quarters_scored": 0}
                         for k in (4, 10)
                     ]
