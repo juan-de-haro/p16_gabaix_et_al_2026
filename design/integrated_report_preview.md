@@ -22,6 +22,8 @@ Brookfield sensitivity paragraph, S12/S34 coverage exhibits and the frozen
 valuation update figure from committed aggregate inputs. The output receipt
 records hashes and identifies limitations. The PDF is explicitly marked as a
 draft preview. Historical PDFs are copied, not independently regenerated.
+The two data and filter rule tables come from the extension's rule definitions;
+generating those tables does not require or validate real-data filter counts.
 
 The conversion is an isolated, opt-in report path. It does not alter the normal
 `doit` dependency graph, which expects current-format benchmark files and all

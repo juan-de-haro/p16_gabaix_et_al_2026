@@ -17,6 +17,7 @@ from benchmarks.relative_valuation.figure7_report_macros import (
     generate as figure7_macros,
 )
 from data_comparison.coverage_history import main as coverage_history
+from data_comparison.sample_comparison import RULE_TABLES, rules_latex, rules_table
 from holdings_pipeline.brookfield_report import paragraph as brookfield_paragraph
 from holdings_pipeline.s12_validation_report import render as s12_macros
 from plots.frozen_valuation_update import build as frozen_figure
@@ -96,6 +97,12 @@ def build(source, destination):
         output / "figures/frozen_valuation_update",
     )
     coverage_history(out_dir=output / "data_comparison")
+    rules = rules_table()
+    for name, sections in RULE_TABLES.items():
+        part = rules.loc[rules["section"].isin(sections)]
+        (output / "data_comparison" / f"{name}.tex").write_text(
+            rules_latex(part), encoding="utf-8"
+        )
     replication, update = PERIODS["replication"], PERIODS["update"]
     period_values = {
         "ReplicationPeriod": "--".join(replication["quarters"]),
