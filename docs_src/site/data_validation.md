@@ -39,7 +39,7 @@ The tables of the S12 checks, run on every quarter, are on
 |---|---|
 | Tests on the real data (skip without it, e.g. in CI) | `tests/test_validation_<dataset>.py` |
 | Checks run during the build | `clean_*.py`, `s12_reporter.py` (`_output/s12/<quarter>/validation.json`) |
-| Second-source data (never committed or published) | `_data/benchmarks/<dataset>/` |
+| Second-source data (never committed or published) | `_data/validation/<dataset>/` |
 | Notebooks (tables, figures, captions) | `src/notebooks/04_validate_crsp.ipynb.py` ... `07_validate_s34.ipynb.py` |
 | Report section | `reports/sections/data_validation.tex` |
 

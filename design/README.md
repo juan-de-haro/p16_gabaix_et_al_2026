@@ -23,6 +23,8 @@ Each layer reads **only** from the layer before it. No layer 3 or layer 4 script
 
 **Figures and tables** are not data: each one is written to its own folder, `_output/figures/{figure}/` or `_output/tables/{table}/`, created by `doit config` (`PAPER_FIGURES` and `PAPER_TABLES` in `settings.py`).
 
+**Data validation** checks the data of each source against identities, filter counts, a second source and coverage through time. The structure (one notebook and one test file per dataset), where each check goes, and how the open PRs fit into it are in [05_data_validation.md](05_data_validation.md).
+
 **Where each step of Appendix D runs.** The rule: a step goes in layer 3 if every model and benchmark needs it, and in layer 4 if only some do.
 
 | Step (paper) | Layer |
