@@ -140,6 +140,15 @@ def copy_file(origin_path, destination_path, mkdir=True):
     return _copy_file
 
 
+def chart_html_action(png_path):
+    """Python action writing the HTML page of a chart.
+
+    write_chart_html returns the page's Path, which doit does not accept as
+    an action's result, so this returns None.
+    """
+    write_chart_html(png_path)
+
+
 def cross_section_quarters():
     """The single cross section of each period (PERIODS in settings.py): the
     quarters of the text embeddings, Figures 4, 7, 12 and 13 and Table 2."""
@@ -1167,7 +1176,7 @@ def task_figures():
                 "doc": f"{module.__doc__.splitlines()[0]} ({period})",
                 "actions": [
                     [sys.executable, script(module), "--period", period],
-                    (write_chart_html, [figure_targets(name)[0]]),
+                    (chart_html_action, [figure_targets(name)[0]]),
                 ],
                 "file_dep": file_dep + [script(module), STYLE, "src/chart_html.py"],
                 "targets": figure_targets(name),
